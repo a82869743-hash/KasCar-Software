@@ -94,6 +94,7 @@ app.use('/api/inspections', require('./routes/inspections'));
 app.use('/api/estimate-jobs', require('./routes/estimateJobs'));
 app.use('/api/settings', require('./routes/settings'));
 app.use('/api/service-reminders', require('./routes/serviceReminders'));
+app.use('/api/warranties', require('./routes/warranties'));
 
 // ── Public routes (NO auth) ──
 app.use('/api/public', require('./routes/publicTracking'));
@@ -120,5 +121,6 @@ app.get('*', (req, res) => {
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  require('./utils/reminderSender').startReminderSender();
 });
 // Nodemon trigger comment

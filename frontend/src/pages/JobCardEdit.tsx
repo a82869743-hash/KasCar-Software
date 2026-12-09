@@ -12,6 +12,7 @@ import { formatCurrency, formatNumber } from '../utils/format';
 import { JOB_CATEGORY_PRESETS } from './JobCardNew';
 
 import { BRAND } from '../config/brand';
+import WarrantyPanel from '../components/WarrantyPanel';
 interface Service {
   id?: number;
   _uid?: string;
@@ -284,67 +285,9 @@ export default function JobCardEdit() {
     );
   };
 
-  // ─── Service Reminder Popup State ───
-  const [showReminderPopup, setShowReminderPopup] = useState(false);
-  const [reminderDate, setReminderDate] = useState('');
-  const [reminderType, setReminderType] = useState('');
-  const [reminderNotes, setReminderNotes] = useState('');
-  const [reminderKm, setReminderKm] = useState('');
-  const [reminderNotifyVia, setReminderNotifyVia] = useState<string[]>(['whatsapp']);
-  const [savingReminder, setSavingReminder] = useState(false);
-  const [customReminderType, setCustomReminderType] = useState('');
+  // ─── Warranty & Maintenance prompt (opens after a job is invoiced) ───
+  const [warrantyPromptKey, setWarrantyPromptKey] = useState(0);
 
-  const REMINDER_TYPES = [
-    'Engine oil change', 'General service', 'AC service',
-    'PUC renewal', 'Tyre rotation', 'Brake pad check',
-    'Coolant flush', 'Battery check', 'Other'
-  ];
-
-  const handleSaveReminder = async () => {
-    if (!reminderDate) {
-      showToast('Please select a reminder date', 'error');
-      return;
-    }
-    setSavingReminder(true);
-    try {
-      await api.post('/service-reminders', {
-        job_card_id: parseInt(id!),
-        vehicle_reg_no: job.reg_no,
-        job_no: job.job_no,
-        customer_name: job.owner_name || job.cust_name,
-        customer_mobile: job.mobile_no || job.cust_mobile,
-        reminder_type: (reminderType === 'Other' ? customReminderType : reminderType) || null,
-        reminder_date: reminderDate,
-        notes: reminderNotes || null,
-        km_at_next: reminderKm ? parseInt(reminderKm) : null,
-        notify_via: reminderNotifyVia.join(',')
-      });
-      showToast('Service reminder saved!', 'success');
-      setShowReminderPopup(false);
-      resetReminderForm();
-    } catch (err: any) {
-      showToast(err.response?.data?.error || 'Failed to save reminder', 'error');
-    } finally {
-      setSavingReminder(false);
-    }
-  };
-
-  const resetReminderForm = () => {
-    setReminderDate('');
-    setReminderType('');
-    setCustomReminderType('');
-    setReminderNotes('');
-    setReminderKm('');
-    setReminderNotifyVia(['whatsapp']);
-  };
-
-  const toggleNotifyVia = (channel: string) => {
-    setReminderNotifyVia(prev =>
-      prev.includes(channel)
-        ? prev.filter(c => c !== channel)
-        : [...prev, channel]
-    );
-  };
 
   // Manual Job States
   const [manualCategory, setManualCategory] = useState('Mechanic');
@@ -1248,9 +1191,8 @@ export default function JobCardEdit() {
       setManualInvoiceNo('');
       fetchJob();
 
-      // Show next-service reminder popup after successful invoice
-      resetReminderForm();
-      setShowReminderPopup(true);
+      // Every ended job: ask for warranty & maintenance (can be filled later)
+      setWarrantyPromptKey(k => k + 1);
     } catch (err: any) {
       showToast(err.response?.data?.error || 'Failed', 'error');
     }
@@ -2629,6 +2571,9 @@ export default function JobCardEdit() {
         </div>
       )}
 
+      {/* ═══ Warranty & Maintenance ═══ */}
+      <WarrantyPanel jobId={Number(id)} job={job} carName={job.car_name} promptKey={warrantyPromptKey} />
+
       {/* ═══ Modals ═══ */}
       {showModal && (
         <Modal 
@@ -3250,135 +3195,6 @@ export default function JobCardEdit() {
                 </motion.button>
               </>
             )}
-          </div>
-        </Modal>
-      )}
-
-      {/* ═══ Next Service Reminder Popup ═══ */}
-      {showReminderPopup && (
-        <Modal title="Next Service Reminder" onClose={() => { setShowReminderPopup(false); resetReminderForm(); }} maxWidth="max-w-lg">
-          <div className="space-y-4">
-            {/* Job context bar */}
-            <div className="bg-primary-50 border border-primary/15 rounded-xl p-3 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
-                <span className="material-symbols-outlined text-primary text-lg">directions_car</span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold text-primary truncate">{job?.job_no}</p>
-                <p className="text-[11px] text-on-surface-variant truncate">
-                  {job?.reg_no} · {job?.owner_name || job?.cust_name}
-                </p>
-              </div>
-              <span className="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">Invoiced</span>
-            </div>
-
-            <p className="text-xs text-on-surface-variant">Optionally schedule a follow-up reminder for this customer. You can skip this step.</p>
-
-            {/* Reminder date + type */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="input-label">Reminder date <span className="text-red-500">*</span></label>
-                <input
-                  type="date"
-                  value={reminderDate}
-                  onChange={e => setReminderDate(e.target.value)}
-                  className="input-field"
-                />
-              </div>
-              <div>
-                <label className="input-label">Reminder type</label>
-                <select
-                  value={REMINDER_TYPES.includes(reminderType) || reminderType === '' ? reminderType : 'Other'}
-                  onChange={e => { setReminderType(e.target.value); if (e.target.value !== 'Other') setCustomReminderType(''); }}
-                  className="input-field appearance-none cursor-pointer"
-                >
-                  <option value="">Select type...</option>
-                  {REMINDER_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-                </select>
-                {(reminderType === 'Other' || (!REMINDER_TYPES.includes(reminderType) && reminderType !== '')) && (
-                  <input
-                    type="text"
-                    value={customReminderType}
-                    onChange={e => setCustomReminderType(e.target.value)}
-                    placeholder="Enter custom service type..."
-                    className="input-field mt-2"
-                    autoFocus
-                  />
-                )}
-              </div>
-            </div>
-
-            {/* Notes */}
-            <div>
-              <label className="input-label">Notes for customer</label>
-              <textarea
-                value={reminderNotes}
-                onChange={e => setReminderNotes(e.target.value)}
-                placeholder="e.g. Next engine oil change due at 45,000 km. Brake pads to be checked on next visit."
-                rows={3}
-                className="input-field resize-y"
-              />
-            </div>
-
-            {/* Notify via + Km */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="input-label">Notify via</label>
-                <div className="flex items-center gap-4 mt-1">
-                  {['whatsapp', 'sms', 'dashboard'].map(ch => (
-                    <label key={ch} className="flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={reminderNotifyVia.includes(ch)}
-                        onChange={() => toggleNotifyVia(ch)}
-                        className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary accent-primary"
-                      />
-                      <span className="text-xs font-medium text-on-surface capitalize">{ch === 'dashboard' ? 'Dashboard only' : ch === 'whatsapp' ? 'WhatsApp' : 'SMS'}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <label className="input-label">Km at next service (optional)</label>
-                <input
-                  type="number"
-                  value={reminderKm}
-                  onChange={e => setReminderKm(e.target.value)}
-                  placeholder="e.g. 45000"
-                  className="input-field"
-                />
-                {job?.odometer && (
-                  <div className="mt-1.5 flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 border border-blue-200 rounded-lg w-fit">
-                    <span className="material-symbols-outlined text-blue-500 text-sm">speed</span>
-                    <span className="text-[11px] font-bold text-blue-700">Current KM: {parseInt(job.odometer).toLocaleString()}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Buttons */}
-            <div className="flex items-center gap-3 pt-2">
-              <motion.button
-                whileTap={{ scale: 0.97 }}
-                onClick={handleSaveReminder}
-                disabled={savingReminder}
-                className="btn-primary flex-1 py-3 shadow-md flex items-center justify-center gap-2"
-              >
-                <span className="material-symbols-outlined text-lg">notifications_active</span>
-                <span>{savingReminder ? 'Saving...' : 'Save Reminder'}</span>
-              </motion.button>
-              <button
-                type="button"
-                onClick={() => { setShowReminderPopup(false); resetReminderForm(); }}
-                className="px-5 py-3 text-sm font-bold text-on-surface-variant hover:text-on-surface bg-surface-hover rounded-xl transition-colors"
-              >
-                Skip
-              </button>
-            </div>
-
-            <p className="text-[10px] text-on-surface-muted text-center">
-              A WhatsApp message is automatically sent to the customer's registered mobile on the reminder date, with the job card number, vehicle number, reminder type, and your notes.
-            </p>
           </div>
         </Modal>
       )}

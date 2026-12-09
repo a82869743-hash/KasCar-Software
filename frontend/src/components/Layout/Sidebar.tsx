@@ -13,6 +13,7 @@ const navSections = [
       { path: '/job-cards?quick=true', icon: 'bolt',         label: 'Quick Job Card' },
       { path: '/advance-bookings', icon: 'calendar_month',   label: 'Advance Bookings' },
       { path: '/service-reminders', icon: 'notifications_active', label: 'Service Reminders' },
+      { path: '/warranties', icon: 'verified_user', label: 'Warranties' },
     ],
   },
   {
