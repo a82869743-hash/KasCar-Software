@@ -74,3 +74,16 @@ test('campaigns are never a blast: spread over at least 7 working days inside wo
   // three people still take a week
   assert.equal(new Set(spreadSchedule(3, s, { minDays: 7, perDay: 10, now }).map((x) => x.slice(0, 10))).size, 3);
 });
+
+test('campaign layouts: every reshaped version keeps the facts and fits its layout', async () => {
+  const { CAMPAIGN_LAYOUTS, shapeToLayout, fitsLayout, keepsFacts: kf, cleanWhatsAppFormat } = await import('../src/safety.js');
+  const t = 'Hi Meet, ceramic coating from 14,999 till 31 Dec. Free foam wash with it. Reply SLOT to book.';
+  for (const l of CAMPAIGN_LAYOUTS) {
+    const v = shapeToLayout(t, l.id, () => 0.3);
+    assert.ok(fitsLayout(v, l.id), `${l.id}: ${v}`);
+    assert.ok(kf(t, v), `${l.id} lost a fact: ${v}`);
+  }
+  const long = 'Hi Meet, our full ceramic coating package with interior detailing is now 14,999 till 31 Dec. Reply SLOT.';
+  assert.equal(shapeToLayout(long, 'headline').replace(/[*\n]/g, ' ').replace(/\s+/g, ' ').replace(' Reply', '. Reply').trim(), long);
+  assert.equal(cleanWhatsAppFormat('## Offer\n**Big** day\n\n\n\nok'), 'Offer\n*Big* day\n\nok');
+});

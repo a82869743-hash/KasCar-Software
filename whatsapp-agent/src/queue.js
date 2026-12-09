@@ -1,7 +1,8 @@
 // Outgoing WhatsApp queues: reply (bot answers, first) > high (alerts) > bulk (campaigns/outreach).
 import { logEvent, q } from './db.js';
 import { getSettings } from './settings.js';
-import { firstName, inWorkingHours, istIn, keepsFacts, normalizePhone, personalize, similarity } from './safety.js';
+import { readBeforeReply, runTypingPlan, typingPlan } from './human.js';
+import { cleanWhatsAppFormat, fitsLayout, pickLayout, shapeToLayout, firstName, inWorkingHours, istIn, keepsFacts, normalizePhone, personalize, similarity } from './safety.js';
 import { rewriteCampaign } from './ai.js';
 import { config } from './config.js';
 import { SPEED, lookup, rememberSent, wa } from './whatsapp.js';
@@ -86,10 +87,10 @@ export async function bulkBlock(s, kind = 'bulk') {
 async function rawSend(item, kind) {
   const sock = wa.sock;
   if (!sock || !['connected', 'restricted'].includes(wa.status)) throw new NotConnectedError();
+  if (kind === 'reply' && !item.meta?.noRead) await readBeforeReply(sock, item.phone); // read a customer's message before answering it
   await sock.presenceSubscribe(item.jid).catch(() => {});
-  await sock.sendPresenceUpdate('composing', item.jid).catch(() => {});
-  await sleep(rand(700, 1800) + Math.min(2500, item.text.length * 15));
-  await sock.sendPresenceUpdate('paused', item.jid).catch(() => {});
+  await sleep(rand(700, 1800));
+  await runTypingPlan(sock, item.jid, typingPlan(item.text, kind));
   const sent = await sock.sendMessage(item.jid, item.content || { text: item.text }, {}); // content: e.g. a PDF document
   const id = sent?.key?.id || null;
   rememberSent(id, item.phone, item.text);
@@ -156,23 +157,52 @@ async function sentInCampaign(row) {
   return rows.map((r) => r.sent_text);
 }
 
-export async function campaignText(row, s, { loadSent = sentInCampaign } = {}) {
+/** Layouts used for the last people of this campaign, newest first. */
+async function recentLayouts(row) {
+  const rows = await q(
+    row.campaign_id
+      ? "SELECT layout FROM wa_campaign_queue WHERE campaign_id = ? AND status = 'sent' AND layout IS NOT NULL ORDER BY sent_at DESC, id DESC LIMIT 6"
+      : "SELECT layout FROM wa_campaign_queue WHERE campaign_id IS NULL AND message = ? AND status = 'sent' AND layout IS NOT NULL ORDER BY sent_at DESC, id DESC LIMIT 6",
+    [row.campaign_id || row.message],
+  );
+  return rows.map((r) => r.layout);
+}
+
+/**
+ * The message this person gets, also in a different SHAPE from the last people of the same campaign
+ * (bold headline, bullets, emoji lines, a question first, spaced lines, one line...). The layout used is
+ * put on row.layout so it can be saved.
+ */
+export async function campaignText(row, s, { loadSent = sentInCampaign, loadLayouts = recentLayouts, layout = null } = {}) {
   const base = String(row.message || '').trim();
   const baseFilled = personalize(base, row.name).trim();
-  if (!s.campaign_unique_messages) return baseFilled;
-  const sentBefore = await loadSent(row);
+  row.layout = layout || pickLayout(await loadLayouts(row).catch(() => []));
   const opt = String(s.campaign_optout_line || '').trim();
   const body = (t) => (opt ? String(t).replace(opt, '') : String(t)).trim();
+  // the AI wrote it in a different layout: reshape the same words (facts are checked again below)
+  const inLayout = (t) => {
+    const c = cleanWhatsAppFormat(body(t));
+    if (fitsLayout(c, row.layout)) return c;
+    const shaped = shapeToLayout(c, row.layout);
+    return fitsLayout(shaped, row.layout) ? shaped : c;
+  };
+  if (!s.campaign_unique_messages) {
+    const shaped = inLayout(baseFilled);
+    return keepsFacts(baseFilled, shaped) ? shaped : baseFilled;
+  }
+  const sentBefore = await loadSent(row);
   const tooClose = (t) => sentBefore.some((p) => similarity(body(t), body(p)) > 0.5);
   for (let attempt = 0; attempt < 3; attempt++) {
     let t;
     try {
-      t = String(await rewriteCampaign(s, personalize(base, null), { name: firstName(row.name), previous: sentBefore.map(body) })).trim();
+      t = String(await rewriteCampaign(s, personalize(base, null), { name: firstName(row.name), previous: sentBefore.map(body), layout: row.layout })).trim();
     } catch (e) {
       await logEvent('warn', 'campaign_rewrite', `#${row.id}: ${e.message}`);
       return null;
     }
-    if (t && t.length <= 700 && keepsFacts(baseFilled, t) && !tooClose(t)) return t;
+    if (!t) continue;
+    t = inLayout(t);
+    if (t.length <= 700 && keepsFacts(baseFilled, t) && !tooClose(t)) return t;
   }
   await logEvent('warn', 'campaign_rewrite', `#${row.id}: no version kept every fact and read differently - trying again later`);
   return null;
@@ -223,7 +253,7 @@ async function sendCampaignRow(row) {
   try {
     const id = await rawSend({ jid, phone: row.phone, text }, 'campaign');
     await mark('sent', null, id);
-    await q('UPDATE wa_campaign_queue SET sent_text = ? WHERE id = ?', [text, row.id]);
+    await q('UPDATE wa_campaign_queue SET sent_text = ?, layout = ? WHERE id = ?', [text, row.layout || null, row.id]);
     // log to the conversation so the bot has context if they reply
     const { getOrCreateConversation, saveMessage } = await import('./inbox.js');
     const conv = await getOrCreateConversation(row.phone, jid);

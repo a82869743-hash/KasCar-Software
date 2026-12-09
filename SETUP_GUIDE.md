@@ -58,6 +58,12 @@ Without `GROQ_API_KEY`: job card messages and reminders still go out, replies us
 keyword rules, and campaigns are scheduled but wait for the key.
 
 Keep `whatsapp-agent/auth_state/` private and backed up: whoever has it controls the number.
+
+How the agent behaves like a person (from `baileys-antiban`): it reads a customer's message just
+before answering it (unanswered chats stay unread on the phone so staff notice them), shows "typing…"
+at a human typing speed with short pauses (slower late at night), keeps one fixed device identity
+for the linked number, and can use a fixed proxy (`WA_PROXY_URLS`, optional) with automatic failover.
+Campaign messages get different wording and a different look for each person.
 To stay safe from bans, campaigns are spread over at least 7 working days (max 10 a day).
 Start with a few customers who know the garage.
 

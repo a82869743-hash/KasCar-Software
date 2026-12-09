@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { humanize } from './safety.js';
+import { humanize, layoutRule } from './safety.js';
 
 const STYLE = `HOW YOU WRITE (WhatsApp, not email):
 - You are a real person on the {company} team chatting on WhatsApp. Warm, relaxed, helpful. Never robotic.
@@ -129,7 +129,7 @@ Max 2-3 short lines. No links, no prices yet, no "Dear customer". Write in Hingl
  * Campaign creativity: the same offer, written fresh for each person.
  * Every fact (prices, %, dates, reply keywords, links) stays exactly as staff wrote it; only the wording changes.
  */
-export async function rewriteCampaign(s, base, { name = null, previous = [] } = {}) {
+export async function rewriteCampaign(s, base, { name = null, previous = [], layout = null } = {}) {
   const prev = previous.slice(-8).map((t, i) => `${i + 1}. ${t}`).join('\n');
   const ask = `Staff wrote this WhatsApp campaign message:
 """${base}"""
@@ -139,8 +139,9 @@ RULES:
 - Same offer and meaning. Keep EVERY fact exactly: prices, numbers, percentages, dates, reply keywords in CAPITALS (like SLOT), and any link, word for word.
 - Do not add any new offer, price, number, date, claim or link.
 - Same language and script as the staff message.
-- Fresh opening, fresh sentence structure and a different emoji choice (or none) from the earlier versions below. 1-3 short lines.
-- Plain WhatsApp text. No headings, no lists, no sign-off.
+- Fresh opening, fresh sentence structure and a different emoji choice (or none) from the earlier versions below.
+- LAYOUT for this person: ${layout ? layoutRule(layout) : '1-3 short lines.'}
+- WhatsApp formatting only: *bold*, _italics_, emoji, line breaks, "• " bullets. No # headings, no **double stars**, no number emojis (like 1️⃣), no sign-off.
 ${prev ? `EARLIER VERSIONS (yours must read clearly different from all of them):\n${prev}` : ''}
 Return the JSON format with the message in "reply".`;
   const out = await complete(s, [

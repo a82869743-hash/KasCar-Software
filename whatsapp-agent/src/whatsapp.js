@@ -17,7 +17,8 @@ import { config } from './config.js';
 import { logEvent, notifyManagers } from './db.js';
 import { describeDisconnect, monitor, reconnectThrottle } from './health.js';
 import { getSettings, updateSettings } from './settings.js';
-import { normalizePhone, typingDelayMs } from './safety.js';
+import { normalizePhone } from './safety.js';
+import { deviceBrowser, forgetUnread, proxyFailed, proxySocketOptions, readBeforeReply, rememberUnread, runTypingPlan, typingPlan } from './human.js';
 
 // AUTOMATION_TEST=1 shrinks human-like delays so the automated tests run in seconds
 export const SPEED = process.env.AUTOMATION_TEST ? 0.001 : 1;
@@ -87,12 +88,14 @@ export async function start() {
     version,
     auth: state,
     logger,
-    browser: Browsers.macOS('Chrome'),
+    browser: deviceBrowser(Browsers.macOS('Chrome')), // one fixed real-browser identity per linked number
+    ...proxySocketOptions(), // WA_PROXY_URLS, if set
     markOnlineOnConnect: false, // keep phone notifications working, look like a normal linked device
     syncFullHistory: false,
     generateHighQualityLinkPreview: false,
   });
   wa.sock = sock;
+  let opened = false;
 
   sock.ev.on('creds.update', saveCreds);
 
@@ -113,6 +116,7 @@ export async function start() {
       }
     }
     if (u.connection === 'open') {
+      opened = true;
       wa.status = wa.reachoutLock?.isActive ? 'restricted' : 'connected';
       wa.qr = null;
       wa.reconnectAttempts = 0;
@@ -141,6 +145,13 @@ export async function start() {
       wa.sock = null;
       wa.lastError = `${code || ''} ${u.lastDisconnect?.error?.message || ''}`.trim();
       monitor.recordDisconnect(code || 'unknown');
+      if (!opened && code !== DisconnectReason.loggedOut) {
+        const next = proxyFailed();
+        if (next) await logEvent('warn', 'wa_proxy', `Could not connect through the proxy; trying ${next}`);
+        if (next && wa.reconnectAttempts === 3) {
+          await notifyManagers('⚠️ WhatsApp proxy not working', 'WhatsApp could not connect through any proxy in WA_PROXY_URLS. Check the proxy, or remove WA_PROXY_URLS to connect directly. Messages are saved meanwhile.');
+        }
+      }
       reconnectThrottle.onDisconnect();
       if (wa.status === 'qr' && code === DisconnectReason.timedOut) {
         // nobody scanned the QR: stop here instead of generating new QR codes forever
@@ -245,10 +256,12 @@ async function handleRaw(m) {
   const text = textOf(m);
   if (m.key.fromMe) {
     if (isEcho(m.key.id, phone, text)) return; // our own bot message
+    forgetUnread(phone); // staff answered on the phone, so the chat is read there
     // a real staff message typed on the studio phone / WhatsApp Web -> bot backs off in this chat
     await wa.onMessage?.({ phone, jid, text: text || '[media]', from_me: true, id: m.key.id, key: m.key });
     return;
   }
+  rememberUnread(phone, m.key); // marked read only when we answer
   if (!text) return; // text only: media without a caption is skipped
   await wa.onMessage?.({ phone, jid, text, from_me: false, id: m.key.id, key: m.key, name: m.pushName || null });
 }
@@ -263,15 +276,12 @@ export function canSendNow(maxPerMinute) {
 export async function sendHuman(jid, text, { readKey = null } = {}) {
   const sock = wa.sock;
   if (!sock || wa.status !== 'connected') throw new Error(`WhatsApp not connected (${wa.status})`);
-  if (readKey) {
-    await sleep(1500 + Math.random() * 4000);
-    await sock.readMessages([readKey]).catch(() => {});
-  }
+  const phone = normalizePhone(jid.split('@')[0]);
+  if (readKey) rememberUnread(phone, readKey);
+  await readBeforeReply(sock, phone);
   await sock.presenceSubscribe(jid).catch(() => {});
   await sleep(800 + Math.random() * 1500);
-  await sock.sendPresenceUpdate('composing', jid).catch(() => {});
-  await sleep(typingDelayMs(text));
-  await sock.sendPresenceUpdate('paused', jid).catch(() => {});
+  await runTypingPlan(sock, jid, typingPlan(text, 'reply'));
   const sent = await sock.sendMessage(jid, { text }, {});
   rememberSent(sent?.key?.id, normalizePhone(jid.split('@')[0]), text);
   wa.sentTimestamps.push(Date.now());

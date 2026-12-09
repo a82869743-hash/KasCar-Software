@@ -188,7 +188,7 @@ async function sendRow(row) {
     const content = row.doc
       ? { document: Buffer.from(row.doc), mimetype: row.doc_mime || 'application/pdf', fileName: row.doc_name || 'document.pdf', caption: row.text || undefined }
       : { text: row.text || '' };
-    const id = await enqueue(Number(row.promo) ? 'high' : 'reply', { jid, phone: row.phone, text: row.text || row.doc_name || '', content });
+    const id = await enqueue(Number(row.promo) ? 'high' : 'reply', { jid, phone: row.phone, text: row.text || row.doc_name || '', content, meta: { noRead: true } }); // a notice is not an answer: leave unread chats unread
     // the PDF is delivered: drop the bytes, keep the record
     await q("UPDATE wa_outbox SET status = 'sent', sent_at = NOW(), wa_msg_id = ?, doc = NULL, attempts = attempts + 1 WHERE id = ?", [id, row.id]);
     const conv = await getOrCreateConversation(row.phone, jid);

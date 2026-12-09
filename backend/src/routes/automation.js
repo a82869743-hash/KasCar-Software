@@ -133,6 +133,7 @@ router.post('/campaigns/preview', manage, wrap(async (req, res) => {
   res.json({ count: recipients.length, invalid, sample: recipients.slice(0, 25), description: describe(req.body?.audience) });
 }));
 
+router.post('/campaigns/looks', manage, pass('POST', '/campaigns/looks'));
 router.get('/campaigns', manage, pass('GET', '/campaigns'));
 router.post('/campaigns', manage, wrap(async (req, res) => {
   const name = String(req.body?.name || '').trim();

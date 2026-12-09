@@ -418,8 +418,9 @@ function Campaigns({ status }: { status: any }) {
       <div className="p-4 rounded-xl border border-black/5 dark:border-white/10 bg-surface-hover text-xs text-on-surface-variant leading-relaxed">
         <b className="text-on-surface">How campaigns are sent safely:</b> never as a blast. Each person gets their own time,
         spread over at least 7 working days, at most 10 campaign messages a day and 4 an hour, at random times inside working hours.
-        The AI rewrites the message for every person (same prices, dates and keywords, different words) so no two messages look the same,
-        and adds "Reply STOP…". People who said stop are skipped. A campaign with very few replies pauses itself.
+        The AI rewrites the message for every person (same prices, dates and keywords, different words) and gives it a different look:
+        a bold headline, bullet points, emoji lines, a question first, spaced lines or one line, never the same look for the last few people.
+        It also adds "Reply STOP…". People who said stop are skipped. A campaign with very few replies pauses itself.
         {!status?.groq_configured && <span className="block mt-1 text-amber-700 font-semibold">The Groq key is not set yet, so campaigns are saved and scheduled but wait until it is added.</span>}
       </div>
 
@@ -467,12 +468,12 @@ function Campaigns({ status }: { status: any }) {
         <Modal title={progress.campaign.name} onClose={() => setProgress(null)} maxWidth="max-w-3xl">
           <div className="max-h-[60vh] overflow-y-auto">
             <table className="w-full text-xs">
-              <thead><tr className="text-left text-on-surface-muted"><th className="p-2">Phone</th><th className="p-2">Name</th><th className="p-2">Status</th><th className="p-2">Send after</th><th className="p-2">Sent</th><th className="p-2">Note</th></tr></thead>
+              <thead><tr className="text-left text-on-surface-muted"><th className="p-2">Phone</th><th className="p-2">Name</th><th className="p-2">Status</th><th className="p-2">Send after</th><th className="p-2">Sent</th><th className="p-2">Look</th><th className="p-2">Note</th></tr></thead>
               <tbody>
                 {progress.rows.map((r: any, i: number) => (
                   <tr key={i} className="border-t border-black/5 dark:border-white/5">
                     <td className="p-2">{r.phone}</td><td className="p-2">{r.name || '—'}</td><td className="p-2 capitalize">{r.status}</td>
-                    <td className="p-2">{fmt(r.not_before)}</td><td className="p-2">{fmt(r.sent_at)}</td><td className="p-2 text-on-surface-muted">{r.error || ''}</td>
+                    <td className="p-2">{fmt(r.not_before)}</td><td className="p-2">{fmt(r.sent_at)}</td><td className="p-2">{r.layout ? r.layout.replace(/_/g, ' ') : '—'}</td><td className="p-2 text-on-surface-muted">{r.error || ''}</td>
                   </tr>
                 ))}
               </tbody>
@@ -493,6 +494,7 @@ function NewCampaign({ onClose, onCreated }: { onClose: () => void; onCreated: (
   const [numbers, setNumbers] = useState('');
   const [preview, setPreview] = useState<any | null>(null);
   const [saving, setSaving] = useState(false);
+  const [looks, setLooks] = useState<{ layout: string; text: string }[] | null>(null);
   const def = AUDIENCES.find(a => a.type === aType)!;
 
   const audience = () => ({
@@ -508,6 +510,10 @@ function NewCampaign({ onClose, onCreated }: { onClose: () => void; onCreated: (
     } catch (e) { showToast(errMsg(e), 'error'); setPreview(null); }
   };
   useEffect(() => { setPreview(null); }, [aType, aDays, keyword, numbers]);
+
+  const showLooks = async () => {
+    try { setLooks((await api.post('/automation/campaigns/looks', { message })).data); } catch (e) { showToast(errMsg(e), 'error'); }
+  };
 
   const create = async () => {
     if (!name.trim() || message.trim().length < 10) return showToast('Add a name and a message', 'error');
@@ -535,6 +541,18 @@ function NewCampaign({ onClose, onCreated }: { onClose: () => void; onCreated: (
             {'{name}'} becomes the customer's first name. Prices, dates and CAPITAL words (like SLOT) are kept exactly; the AI only changes the wording.
             No links in campaign messages to new people is safest.
           </p>
+          <button type="button" className="text-xs font-semibold text-primary mt-1" onClick={showLooks}>Example looks</button>
+          {looks && (
+            <div className="mt-2 grid sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto">
+              {looks.map(l => (
+                <div key={l.layout} className="p-2.5 rounded-lg bg-[#e7f6e9] dark:bg-emerald-900/30 text-[12px] text-slate-800 dark:text-slate-100">
+                  <p className="text-[9px] uppercase tracking-widest text-emerald-700 dark:text-emerald-300 mb-1">{l.layout.replace(/_/g, ' ')}</p>
+                  <WaText text={l.text} />
+                </div>
+              ))}
+              <p className="sm:col-span-2 text-[11px] text-on-surface-muted">Each person gets one of these looks. The AI also changes the words for each person; prices, dates and CAPITAL words stay exactly.</p>
+            </div>
+          )}
         </div>
         <div className="grid sm:grid-cols-2 gap-3">
           <div>
@@ -753,6 +771,18 @@ function AiSettings({ status, onSaved }: { status: any; onSaved: () => void }) {
         )}
         {!status.groq_configured && <p className="text-[11px] text-amber-700 mt-3">The Groq key is not set, so answers come from simple keyword rules until it is.</p>}
       </div>
+    </div>
+  );
+}
+
+/** WhatsApp-style preview: *bold*, _italic_, line breaks. */
+function WaText({ text }: { text: string }) {
+  return (
+    <div className="whitespace-pre-wrap leading-snug">
+      {text.split(/(\*[^*\n]+\*|_[^_\n]+_)/g).map((part, i) =>
+        /^\*[^*]+\*$/.test(part) ? <b key={i}>{part.slice(1, -1)}</b>
+          : /^_[^_]+_$/.test(part) ? <i key={i}>{part.slice(1, -1)}</i>
+            : <span key={i}>{part}</span>)}
     </div>
   );
 }

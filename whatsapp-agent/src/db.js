@@ -141,6 +141,8 @@ export async function migrate() {
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX (status, id), INDEX (campaign_id)
   ) ${T}`);
+  const cqCols = (await q("SELECT COLUMN_NAME c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'wa_campaign_queue'")).map((r) => r.c);
+  if (!cqCols.includes('layout')) await q('ALTER TABLE wa_campaign_queue ADD COLUMN layout VARCHAR(20) NULL AFTER sent_text');
   await q("DELETE FROM wa_processed WHERE created_at < DATE_SUB(NOW(), INTERVAL 30 DAY)").catch(() => {});
 }
 

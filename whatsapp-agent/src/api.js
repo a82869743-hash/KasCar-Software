@@ -10,7 +10,7 @@ import { normalizePhone } from './safety.js';
 import { logout, publicStatus, sendHuman, start, stop, wa } from './whatsapp.js';
 import { handleIncoming } from './bot.js';
 import { NotConnectedError, enqueue, pauseCampaign, queueState, resume } from './queue.js';
-import { isValidIndianMobile, spreadSchedule } from './safety.js';
+import { CAMPAIGN_LAYOUTS, isValidIndianMobile, personalize, shapeToLayout, spreadSchedule } from './safety.js';
 import { riskState } from './health.js';
 import * as gateway from './gateway.js';
 
@@ -144,6 +144,13 @@ export function buildApp() {
   }));
 
   // ── Campaigns (wa_campaigns + wa_campaign_queue) ──
+  // The same staff message in every layout (wording stays; the AI also rewords it for each person when sent)
+  app.post('/campaigns/looks', wrap(async (req, res) => {
+    const text = personalize(String(req.body?.message || '').slice(0, 1500), req.body?.name || 'Amit').trim();
+    if (text.length < 5) return res.status(400).json({ error: 'write the message first' });
+    res.json(CAMPAIGN_LAYOUTS.map((l) => ({ layout: l.id, text: shapeToLayout(text, l.id) })));
+  }));
+
   app.get('/campaigns', wrap(async (_req, res) => {
     res.json(await q(
       `SELECT c.*,
@@ -204,7 +211,7 @@ export function buildApp() {
   });
   app.post('/campaigns/enqueue', enqueueCampaign);
   app.get('/campaigns/:id/progress', wrap(async (req, res) => {
-    res.json(await q('SELECT phone, name, status, error, not_before, sent_at FROM wa_campaign_queue WHERE campaign_id = ? ORDER BY not_before, id', [Number(req.params.id)]));
+    res.json(await q('SELECT phone, name, status, error, not_before, sent_at, layout FROM wa_campaign_queue WHERE campaign_id = ? ORDER BY not_before, id', [Number(req.params.id)]));
   }));
   app.post('/campaigns/:id/cancel', wrap(async (req, res) => {
     await q("UPDATE wa_campaign_queue SET status = 'skipped', error = 'cancelled' WHERE campaign_id = ? AND status IN ('pending','paused')", [Number(req.params.id)]);

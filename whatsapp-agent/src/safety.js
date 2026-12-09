@@ -202,3 +202,92 @@ export function similarity(a, b) {
   for (const g of x) if (y.has(g)) common++;
   return common / Math.min(x.size, y.size);
 }
+
+// ---- Campaign layouts: within one campaign, people get differently SHAPED messages, not only different words ----
+const EMOJI_START = /^\p{Extended_Pictographic}/u;
+const lines = (t) => String(t || '').split('\n').map((l) => l.trim()).filter(Boolean);
+
+export const CAMPAIGN_LAYOUTS = [
+  { id: 'plain', rule: 'Two short plain lines. No emoji, no bold, no italics.', check: (t) => !/[*_]/.test(t) && lines(t).length >= 2 && lines(t).length <= 3 && !lines(t).some((l) => EMOJI_START.test(l)) },
+  { id: 'headline', rule: 'First line: a short bold headline in WhatsApp style (*like this*). Then 1-2 short lines below it.', check: (t) => /^\*[^*\n]{2,120}\*$/.test(lines(t)[0] || '') && lines(t).length >= 2 },
+  { id: 'bullets', rule: 'One short opening line, then 2-3 short points, each on its own line starting with "• ".', check: (t) => lines(t).filter((l) => l.startsWith('• ')).length >= 2 },
+  { id: 'emoji_lines', rule: '2-3 short lines; every line starts with a different fitting emoji.', check: (t) => lines(t).length >= 2 && lines(t).every((l) => EMOJI_START.test(l)) },
+  { id: 'question', rule: 'First line: a short friendly question on its own. Then the offer on the next line(s).', check: (t) => lines(t).length >= 2 && /\?\s*\p{Extended_Pictographic}*$/u.test(lines(t)[0]) },
+  { id: 'spaced', rule: 'Three very short lines with an empty line between each of them.', check: (t) => String(t).trim().split(/\n\s*\n/).length >= 3 },
+  { id: 'one_line', rule: 'One single sentence on one line, at most one emoji at the end.', check: (t) => !String(t).trim().includes('\n') },
+  { id: 'italic_note', rule: '1-2 short lines, then a last line in WhatsApp italics (_like this_) with the reply keyword or the call to action.', check: (t) => lines(t).length >= 2 && /^_[^_\n]{2,}_$/.test(lines(t).at(-1)) },
+];
+const LAYOUT = Object.fromEntries(CAMPAIGN_LAYOUTS.map((l) => [l.id, l]));
+
+/** A layout not used for the last few people of this campaign. */
+export function pickLayout(recent = [], rnd = Math.random) {
+  const avoid = new Set(recent.slice(0, Math.min(4, CAMPAIGN_LAYOUTS.length - 1)));
+  const free = CAMPAIGN_LAYOUTS.filter((l) => !avoid.has(l.id));
+  return free[Math.floor(rnd() * free.length)].id;
+}
+
+export function layoutRule(id) {
+  return LAYOUT[id]?.rule || LAYOUT.plain.rule;
+}
+
+export function fitsLayout(text, id) {
+  return Boolean(LAYOUT[id]?.check(String(text || '').trim()));
+}
+
+/** Tidy WhatsApp formatting: "* bold *" -> "*bold*", no markdown headings, at most one blank line in a row. */
+export function cleanWhatsAppFormat(t) {
+  return String(t || '')
+    .replace(/\r/g, '')
+    .replace(/^#+\s*/gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '*$1*')
+    .replace(/\*\s+([^*\n]+?)\s+\*/g, '*$1*')
+    .replace(/_\s+([^_\n]+?)\s+_/g, '_$1_')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+const LEAD_EMOJI = ['✨', '🚗', '🛠️', '👍', '📅', '💬', '🔧', '⭐', '✅', '🙂'];
+const OPENERS = ['Planning some care for your car?', 'Car due for a little attention?', 'Looking after your car this month?', 'Got a minute for your car?'];
+
+/**
+ * Reshape a message into a layout without changing its words (used when the AI ignored the layout,
+ * and to vary the look when AI wording is off). Only adds emoji, bullets, bold/italic marks, line breaks
+ * and, for the question layout, a short opener with no facts in it.
+ */
+export function shapeToLayout(text, id, rnd = Math.random) {
+  const flat = String(text || '').replace(/[*_]/g, '').replace(/^[•\-]\s*/gm, '').replace(/\s*\n+\s*/g, ' ').trim();
+  let parts = flat.split(/(?<=[.!?])\s+(?=\S)/).map((x) => x.trim()).filter(Boolean);
+  if (parts.length === 1) {
+    const w = parts[0].split(' ');
+    if (w.length >= 8) {
+      const cut = Math.ceil(w.length / 2);
+      parts = [w.slice(0, cut).join(' '), w.slice(cut).join(' ')];
+    }
+  }
+  const strip = (x) => x.replace(/[.!,;:]+$/, '');
+  const emojis = [...LEAD_EMOJI].sort(() => rnd() - 0.5);
+  switch (id) {
+    case 'plain':
+      return parts.length >= 2 ? `${parts[0]}\n${parts.slice(1).join(' ')}` : flat;
+    case 'headline': {
+      if (parts.length < 2) return flat;
+      return `*${strip(parts[0])}*\n${parts.slice(1).join(' ')}`; // never cut: every word stays
+    }
+    case 'bullets':
+      if (parts.length < 3) return parts.length === 2 ? `${parts[0]}\n• ${strip(parts[1])}` : flat;
+      return `${parts[0]}\n${parts.slice(1).map((p) => `• ${strip(p)}`).join('\n')}`;
+    case 'emoji_lines':
+      return parts.map((p, i) => `${emojis[i % emojis.length]} ${p}`).join('\n');
+    case 'question':
+      return `${OPENERS[Math.floor(rnd() * OPENERS.length)]}\n${parts.join(' ')}`;
+    case 'spaced':
+      return parts.join('\n\n');
+    case 'one_line':
+      return parts.join(' ');
+    case 'italic_note':
+      return parts.length >= 2 ? `${parts.slice(0, -1).join(' ')}\n_${strip(parts.at(-1))}_` : flat;
+    default:
+      return flat;
+  }
+}
