@@ -5,10 +5,12 @@
 const express = require('express');
 const db = require('../config/db');
 const auth = require('../middleware/auth');
+const { todayLocal } = require('../utils/dates');
 
 const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').denyTechnician);
+router.use(require('../middleware/permissions').requirePerm('perm_view_payments'));
 
 // ───── GET /api/customer-payments ─────
 router.get('/', async (req, res) => {
@@ -213,7 +215,7 @@ router.post('/', async (req, res) => {
       return res.status(400).json({ error: 'Invalid payment mode' });
     }
 
-    const pDate = payment_date || new Date().toISOString().slice(0, 10);
+    const pDate = payment_date || todayLocal();
 
     // Duplicate check (prevent rapid double submission within 10 seconds)
     const [recentDup] = await db.query(
@@ -276,7 +278,7 @@ router.post('/', async (req, res) => {
             parseFloat(amount),
             'Customer Payment',
             desc,
-            (payment_date || new Date().toISOString().slice(0, 10)) + ' 00:00:00'
+            (payment_date || todayLocal()) + ' 00:00:00'
           ]
         );
       } catch (e) {
@@ -290,7 +292,7 @@ router.post('/', async (req, res) => {
         const [staffRows] = await db.query('SELECT full_name FROM staff WHERE id = ?', [staff_id]);
         if (staffRows.length > 0) {
           const staffName = staffRows[0].full_name;
-          const pDate = payment_date || new Date().toISOString().slice(0, 10);
+          const pDate = payment_date || todayLocal();
           const ledgerDesc = `Payment collected for ${docNo ? docNo : 'Job Card / Estimate'} (Mode: ${payment_mode})`;
 
           await db.execute(

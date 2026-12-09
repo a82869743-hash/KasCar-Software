@@ -108,7 +108,7 @@ router.get('/today', async (req, res) => {
     let invoiceRev = 0;
     try {
       const [rows] = await db.query(
-        "SELECT COALESCE(SUM(total_amount), 0) as total FROM invoices WHERE DATE(created_at) = CURDATE()"
+        "SELECT COALESCE(SUM(total_amount), 0) as total FROM invoices WHERE job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1) AND DATE(created_at) = CURDATE()"
       );
       invoiceRev = parseFloat(rows[0].total);
     } catch (e) {}
@@ -117,7 +117,7 @@ router.get('/today', async (req, res) => {
     let estimateRev = 0;
     try {
       const [rows] = await db.query(
-        "SELECT COALESCE(SUM(subtotal), 0) as total FROM estimates WHERE DATE(created_at) = CURDATE()"
+        "SELECT COALESCE(SUM(subtotal), 0) as total FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND DATE(created_at) = CURDATE()"
       );
       estimateRev = parseFloat(rows[0].total);
     } catch (e) {}
@@ -135,7 +135,7 @@ router.get('/today', async (req, res) => {
     let nonGstInvoiceRev = 0;
     try {
       const [rows] = await db.query(
-        "SELECT COALESCE(SUM(total_amount), 0) as total FROM invoices_non_gst WHERE deleted_at IS NULL AND DATE(created_at) = CURDATE()"
+        "SELECT COALESCE(SUM(total_amount), 0) as total FROM invoices_non_gst WHERE deleted_at IS NULL AND job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1) AND DATE(created_at) = CURDATE()"
       );
       nonGstInvoiceRev = parseFloat(rows[0].total);
     } catch (e) {}
@@ -154,13 +154,13 @@ router.get('/today', async (req, res) => {
     // Invoice/Estimate counts
     let invoices_today = 0;
     try {
-      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM invoices WHERE DATE(created_at) = CURDATE()");
+      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM invoices WHERE job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1) AND DATE(created_at) = CURDATE()");
       invoices_today = rows[0].cnt;
     } catch (e) {}
 
     let estimates_today = 0;
     try {
-      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM estimates WHERE DATE(created_at) = CURDATE()");
+      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND DATE(created_at) = CURDATE()");
       estimates_today = rows[0].cnt;
     } catch (e) {}
 
@@ -286,7 +286,7 @@ router.get('/chart-data', async (req, res) => {
     try {
       const [pd] = await db.query(
         `SELECT DATE(created_at) as date, SUM(total_amount) as total
-         FROM invoices WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+         FROM invoices WHERE job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1) AND created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
          GROUP BY DATE(created_at) ORDER BY date`,
         [days]
       );
@@ -297,7 +297,7 @@ router.get('/chart-data', async (req, res) => {
     try {
       const [pd] = await db.query(
         `SELECT DATE(created_at) as date, SUM(subtotal) as total
-         FROM estimates WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+         FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
          GROUP BY DATE(created_at) ORDER BY date`,
         [days]
       );
@@ -332,7 +332,7 @@ router.get('/chart-data', async (req, res) => {
     try {
       const [pd] = await db.query(
         `SELECT DATE(created_at) as date, SUM(total_amount) as total
-         FROM invoices_non_gst WHERE deleted_at IS NULL AND created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+         FROM invoices_non_gst WHERE deleted_at IS NULL AND job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1) AND created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
          GROUP BY DATE(created_at) ORDER BY date`,
         [days]
       );

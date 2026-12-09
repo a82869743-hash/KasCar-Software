@@ -12,6 +12,7 @@ const auth = require('../middleware/auth');
 const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').denyTechnician);
+router.use(require('../middleware/permissions').requirePerm('perm_settings'));
 
 const upload = multer({
   dest: path.join(__dirname, '../../uploads/imports/'),

@@ -1,30 +1,32 @@
 const express = require('express');
 const db = require('../config/db');
 const auth = require('../middleware/auth');
+const { todayLocal, nowLocalDateTime } = require('../utils/dates');
 
 const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').denyTechnician);
+router.use(require('../middleware/permissions').requirePerm('perm_view_accounts'));
 
 // ───── GET /api/accounts/summary ─────
 router.get('/summary', async (req, res) => {
   try {
-    const from = req.query.from || new Date().toISOString().slice(0, 10);
+    const from = req.query.from || todayLocal();
     const to = req.query.to || from;
 
     // Invoice revenue (with GST)
     const [invoiceRev] = await db.query(
-      "SELECT COALESCE(SUM(total_amount), 0) as total FROM invoices WHERE DATE(created_at) BETWEEN ? AND ?",
+      "SELECT COALESCE(SUM(total_amount), 0) as total FROM invoices WHERE job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1) AND DATE(created_at) BETWEEN ? AND ?",
       [from, to]
     );
     // Non-GST Invoice revenue (no GST)
     const [nonGstInvoiceRev] = await db.query(
-      "SELECT COALESCE(SUM(total_amount), 0) as total FROM invoices_non_gst WHERE deleted_at IS NULL AND DATE(created_at) BETWEEN ? AND ?",
+      "SELECT COALESCE(SUM(total_amount), 0) as total FROM invoices_non_gst WHERE deleted_at IS NULL AND job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1) AND DATE(created_at) BETWEEN ? AND ?",
       [from, to]
     );
     // Estimate revenue (no GST — total_amount or subtotal)
     const [estimateRev] = await db.query(
-      "SELECT COALESCE(SUM(COALESCE(total_amount, subtotal)), 0) as total FROM estimates WHERE DATE(created_at) BETWEEN ? AND ?",
+      "SELECT COALESCE(SUM(COALESCE(total_amount, subtotal)), 0) as total FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND DATE(created_at) BETWEEN ? AND ?",
       [from, to]
     );
     // Product sales revenue
@@ -68,9 +70,9 @@ router.get('/summary', async (req, res) => {
     // Cumulative outstanding Accounts Receivable (overall up to current date filter)
     const [totalBilledOverall] = await db.query(
       `SELECT (
-        (SELECT COALESCE(SUM(total_amount), 0) FROM invoices WHERE DATE(created_at) <= ?) +
-        (SELECT COALESCE(SUM(total_amount), 0) FROM invoices_non_gst WHERE deleted_at IS NULL AND DATE(created_at) <= ?) +
-        (SELECT COALESCE(SUM(total_amount), 0) FROM estimates WHERE DATE(created_at) <= ?)
+        (SELECT COALESCE(SUM(total_amount), 0) FROM invoices WHERE job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1) AND DATE(created_at) <= ?) +
+        (SELECT COALESCE(SUM(total_amount), 0) FROM invoices_non_gst WHERE deleted_at IS NULL AND job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1) AND DATE(created_at) <= ?) +
+        (SELECT COALESCE(SUM(total_amount), 0) FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND DATE(created_at) <= ?)
       ) as total`,
       [to, to, to]
     );
@@ -146,7 +148,7 @@ router.get('/summary', async (req, res) => {
 // ───── GET /api/accounts/transactions ─────
 router.get('/transactions', async (req, res) => {
   try {
-    const from = req.query.from || new Date().toISOString().slice(0, 10);
+    const from = req.query.from || todayLocal();
     const to = req.query.to || from;
 
     const [rows] = await db.query(
@@ -155,21 +157,21 @@ router.get('/transactions', async (req, res) => {
               i.total_amount as amount, 'invoice' COLLATE utf8mb4_general_ci as type, i.invoice_no COLLATE utf8mb4_general_ci as reference
        FROM invoices i
        JOIN job_cards jc ON i.job_card_id = jc.id
-       WHERE DATE(i.created_at) BETWEEN ? AND ?)
+       WHERE jc.is_deleted = 0 AND DATE(i.created_at) BETWEEN ? AND ?)
       UNION ALL
       (SELECT i.created_at as date,
               CONCAT('Non-GST Invoice: ', i.invoice_no, ' - ', jc.reg_no, ' (', jc.car_name, ')') COLLATE utf8mb4_general_ci as description,
               i.total_amount as amount, 'invoice' COLLATE utf8mb4_general_ci as type, i.invoice_no COLLATE utf8mb4_general_ci as reference
        FROM invoices_non_gst i
        JOIN job_cards jc ON i.job_card_id = jc.id
-       WHERE i.deleted_at IS NULL AND DATE(i.created_at) BETWEEN ? AND ?)
+       WHERE jc.is_deleted = 0 AND i.deleted_at IS NULL AND DATE(i.created_at) BETWEEN ? AND ?)
       UNION ALL
       (SELECT e.created_at as date,
               CONCAT('Estimate: ', e.estimate_no, ' - ', jc.reg_no, ' (', jc.car_name, ')') COLLATE utf8mb4_general_ci as description,
               COALESCE(e.total_amount, e.subtotal) as amount, 'estimate' COLLATE utf8mb4_general_ci as type, e.estimate_no COLLATE utf8mb4_general_ci as reference
        FROM estimates e
        JOIN job_cards jc ON e.job_card_id = jc.id
-       WHERE DATE(e.created_at) BETWEEN ? AND ?)
+       WHERE jc.is_deleted = 0 AND DATE(e.created_at) BETWEEN ? AND ?)
       UNION ALL
       (SELECT sale_date as date, CONCAT('Product: ', product_name) COLLATE utf8mb4_general_ci as description,
               price as amount, 'product' COLLATE utf8mb4_general_ci as type, CONCAT('#', id) COLLATE utf8mb4_general_ci as reference
@@ -278,7 +280,7 @@ router.post('/cash-ledger', async (req, res) => {
 
     let formattedDate = entry_date;
     if (!formattedDate) {
-      formattedDate = new Date().toISOString().slice(0, 19).replace('T', ' ');
+      formattedDate = nowLocalDateTime();
     } else if (formattedDate.length === 10) {
       const now = new Date();
       const timeStr = now.toTimeString().slice(0, 8);

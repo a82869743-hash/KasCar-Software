@@ -1,10 +1,12 @@
 const express = require('express');
 const db = require('../config/db');
 const auth = require('../middleware/auth');
+const { todayLocal } = require('../utils/dates');
 
 const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').denyTechnician);
+router.use(require('../middleware/permissions').requirePerm('perm_view_accounts'));
 
 // ───── GET /api/cash-ledger ─────
 router.get('/', async (req, res) => {
@@ -41,7 +43,7 @@ router.get('/', async (req, res) => {
 function getLocalDateTimeString(dateInput) {
   const d = dateInput ? new Date(dateInput) : new Date();
   const now = new Date();
-  if (!dateInput || String(dateInput).slice(0, 10) === now.toISOString().slice(0, 10) || dateInput.length === 10) {
+  if (!dateInput || String(dateInput).slice(0, 10) === todayLocal(now) || dateInput.length === 10) {
     d.setHours(now.getHours(), now.getMinutes(), now.getSeconds());
   }
   const pad = (num) => String(num).padStart(2, '0');

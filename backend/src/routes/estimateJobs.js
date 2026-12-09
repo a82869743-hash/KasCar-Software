@@ -7,14 +7,16 @@ const db = require('../config/db');
 const auth = require('../middleware/auth');
 const { requireAdmin } = require('../middleware/roles');
 const { estimateKillSwitchHandler } = require('../utils/estimatePurge');
+const { todayLocal } = require('../utils/dates');
 
 const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').readOnlyForTechnician);
+router.use(require('../middleware/permissions').requirePerm('perm_edit_estimate', { writesOnly: true }));
 
 // ───── Estimate Number Generator ─────
 async function generateEstimateNo(conn = db) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const dateStr = today.replace(/-/g, '');
   const prefix = `EST-${dateStr.slice(2)}-`;
   const [rows] = await conn.query(
@@ -389,7 +391,7 @@ router.post('/:id/convert', async (req, res) => {
     const estimate = est[0];
 
     // Generate job number
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayLocal();
     const dateStr = today.replace(/-/g, '');
     const prefix = `GMS-J${dateStr.slice(2)}-`;
     const [rows] = await conn.query(

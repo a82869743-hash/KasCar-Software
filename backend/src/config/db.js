@@ -17,6 +17,30 @@ const pool = mysql.createPool({
   keepAliveInitialDelay: 10000
 });
 
+// Make NOW()/CURDATE() use the business time zone too (see APP_TZ in server.js), so
+// dates written by SQL match dates computed in Node. Set DB_TIMEZONE=server to opt out.
+function zoneOffset(tz) {
+  const d = new Date();
+  const local = new Date(d.toLocaleString('en-US', { timeZone: tz }));
+  const utc = new Date(d.toLocaleString('en-US', { timeZone: 'UTC' }));
+  const mins = Math.round((local - utc) / 60000);
+  const sign = mins < 0 ? '-' : '+';
+  const a = Math.abs(mins);
+  return `${sign}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+}
+if (process.env.DB_TIMEZONE !== 'server') {
+  let offset = process.env.DB_TIMEZONE;
+  if (!offset) {
+    try { offset = zoneOffset(process.env.APP_TZ || 'Asia/Kolkata'); } catch { offset = '+05:30'; }
+  }
+  // pool.on('connection') hands over the callback-style connection
+  pool.pool.on('connection', (conn) => {
+    conn.query('SET time_zone = ?', [offset], (err) => {
+      if (err) console.warn('[db] Could not set session time zone:', err.message);
+    });
+  });
+}
+
 // Resilient startup check with automatic retry
 async function initDb(retries = 5, delayMs = 2000) {
   for (let attempt = 1; attempt <= retries; attempt++) {
@@ -53,6 +77,12 @@ async function initDb(retries = 5, delayMs = 2000) {
         await ensureColumn('service_reminders', 'warranty_id', '`warranty_id` INT NULL, ADD KEY `idx_svc_rem_warranty` (`warranty_id`)');
         await ensureColumn('job_warranties', 'visit_type', '`visit_type` VARCHAR(100) NULL');
         await ensureColumn('customers', 'billing_cycle', "`billing_cycle` ENUM('per_job','monthly') NOT NULL DEFAULT 'per_job'");
+        // Custom roles from Super Admin → Roles can be given to users, so role is free text
+        const [roleCol] = await conn.query("SHOW COLUMNS FROM admin_users LIKE 'role'");
+        if (roleCol.length && String(roleCol[0].Type).startsWith('enum')) {
+          await conn.query("ALTER TABLE admin_users MODIFY `role` VARCHAR(50) NOT NULL DEFAULT 'admin'");
+          console.log('Migrating database: admin_users.role is now VARCHAR(50)');
+        }
         // Audit actions written by the estimate line-item and estimate delete buttons
         const [act] = await conn.query("SHOW COLUMNS FROM estimate_audit_log LIKE 'action'");
         if (act.length && !String(act[0].Type).includes("'deleted'")) {

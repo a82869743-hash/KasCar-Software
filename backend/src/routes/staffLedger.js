@@ -3,6 +3,7 @@ const express = require('express');
 const db = require('../config/db');
 const auth = require('../middleware/auth');
 const ExcelJS = require('exceljs');
+const { todayLocal } = require('../utils/dates');
 
 const router = express.Router();
 router.use(auth);
@@ -10,9 +11,9 @@ router.use(require('../middleware/roles').denyTechnician);
 
 // Helper to format date string to YYYY-MM-DD
 function formatDate(d) {
-  if (!d) return new Date().toISOString().slice(0, 10);
+  if (!d) return todayLocal();
   const dt = new Date(d);
-  return isNaN(dt.getTime()) ? new Date().toISOString().slice(0, 10) : dt.toISOString().slice(0, 10);
+  return isNaN(dt.getTime()) ? todayLocal() : todayLocal(dt);
 }
 
 // ═══════════════════════════════════════════════════════════════

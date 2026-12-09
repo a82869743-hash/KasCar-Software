@@ -5,6 +5,7 @@ const auth = require('../middleware/auth');
 const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').readOnlyForTechnician);
+router.use(require('../middleware/permissions').requirePerm('perm_customer', { writesOnly: true }));
 
 // Helper to upsert company directory record
 async function upsertCompanyRecord(data, conn = db) {

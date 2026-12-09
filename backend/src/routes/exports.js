@@ -6,10 +6,12 @@ const fs = require('fs');
 const path = require('path');
 const { requireAdmin } = require('../middleware/roles');
 const { createFullBackup, backupPath, BACKUP_DIR } = require('../utils/sqlBackup');
+const { todayLocal, monthEnd } = require('../utils/dates');
 
 const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').denyTechnician);
+router.use(require('../middleware/permissions').requirePerm('perm_reports'));
 
 // ───── GET /api/exports/job-cards ─────
 router.get('/job-cards', async (req, res) => {
@@ -83,7 +85,7 @@ router.get('/staff-attendance', async (req, res) => {
     const month = req.query.month || (new Date().getMonth() + 1);
     const year = req.query.year || new Date().getFullYear();
     const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-    const endDate = new Date(parseInt(year), parseInt(month), 0).toISOString().slice(0, 10);
+    const endDate = monthEnd(year, month);
 
     const [staffRows] = await db.query(
       `SELECT staff_code as 'Staff Code', full_name as 'Name', role as 'Role',
@@ -131,7 +133,7 @@ router.get('/parts-inventory', async (req, res) => {
 // ───── GET /api/exports/accounts ─────
 router.get('/accounts', async (req, res) => {
   try {
-    const from = req.query.from || new Date().toISOString().slice(0, 10);
+    const from = req.query.from || todayLocal();
     const to = req.query.to || from;
 
     const [rows] = await db.query(
@@ -183,7 +185,7 @@ router.get('/accounts', async (req, res) => {
 // ───── GET /api/exports/daily-report ─────
 router.get('/daily-report', async (req, res) => {
   try {
-    const date = req.query.date || new Date().toISOString().slice(0, 10);
+    const date = req.query.date || todayLocal();
     const displayDate = date.split('-').reverse().join('-'); // '2026-07-10' -> '10-07-2026'
 
     // 1. Cash Inflows (mode = 'cash')

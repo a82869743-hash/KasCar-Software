@@ -3,6 +3,7 @@ const express = require('express');
 const db = require('../config/db');
 const auth = require('../middleware/auth');
 const { v4: uuidv4 } = require('uuid');
+const { todayLocal } = require('../utils/dates');
 
 const router = express.Router();
 router.use(auth);
@@ -10,7 +11,7 @@ router.use(require('../middleware/roles').readOnlyForTechnician);
 
 // ─── Number Generator (same pattern as jobCards.js) ───
 async function generateJobNo(conn = db) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const dateStr = today.replace(/-/g, '');
   const prefix = `GMS-J${dateStr.slice(2)}-`;
   const [rows] = await conn.query(
@@ -75,7 +76,7 @@ router.post('/quick-services', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // POST /api/quick-job-cards — Create a quick job card
 // ═══════════════════════════════════════════════════════════════
-router.post('/', async (req, res) => {
+router.post('/', require('../middleware/permissions').requirePerm('perm_create_job_card'), async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();

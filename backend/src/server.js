@@ -2,6 +2,9 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
+// Run the clock in the business time zone (default India) so local dates, times and
+// "today" match the workshop, whatever zone the hosting server is set to.
+process.env.TZ = process.env.APP_TZ || 'Asia/Kolkata';
 
 const app = express();
 

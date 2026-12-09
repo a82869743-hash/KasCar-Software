@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { canOpen } from './utils/permissions';
 import ScrollToTop from './components/shared/ScrollToTop';
 import ToastContainer from './components/shared/Toast';
 import DemoBanner from './components/shared/DemoBanner';
@@ -61,9 +62,13 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
       }
     }
 
-    // 2. Service Advisor: ALL except super admin
-    if (role === 'service_advisor') {
+    // 2. Everyone but admin: no Super Admin, and only the pages their role allows
+    if (role !== 'admin') {
       if (path === '/super-admin' || path.startsWith('/super-admin/')) {
+        return <Navigate to="/dashboard" replace />;
+      }
+      const quick = new URLSearchParams(location.search).get('quick') === 'true';
+      if (!canOpen(user, quick ? `${path}?quick=true` : path)) {
         return <Navigate to="/dashboard" replace />;
       }
     }

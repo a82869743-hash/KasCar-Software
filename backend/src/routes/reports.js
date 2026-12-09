@@ -1,15 +1,17 @@
 const express = require('express');
 const db = require('../config/db');
 const auth = require('../middleware/auth');
+const { todayLocal } = require('../utils/dates');
 
 const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').denyTechnician);
+router.use(require('../middleware/permissions').requirePerm('perm_reports'));
 
 // ───── GET /api/reports/daily?date= ─────
 router.get('/daily', async (req, res) => {
   try {
-    const date = req.query.date || new Date().toISOString().slice(0, 10);
+    const date = req.query.date || todayLocal();
 
     // Section 1: Invoices (completed jobs with GST)
     const [invoices] = await db.query(
@@ -17,7 +19,7 @@ router.get('/daily', async (req, res) => {
               i.subtotal, i.gst_percent, i.gst_amount, i.total_amount, i.payment_mode
        FROM invoices i
        JOIN job_cards jc ON i.job_card_id = jc.id
-       WHERE DATE(i.created_at) = ?`, [date]
+       WHERE jc.is_deleted = 0 AND DATE(i.created_at) = ?`, [date]
     );
 
     // Section 1b: Non-GST Invoices (completed jobs without GST)
@@ -26,7 +28,7 @@ router.get('/daily', async (req, res) => {
               i.subtotal, 0.00 as gst_percent, 0.00 as gst_amount, i.total_amount, i.payment_mode
        FROM invoices_non_gst i
        JOIN job_cards jc ON i.job_card_id = jc.id
-       WHERE DATE(i.created_at) = ? AND i.deleted_at IS NULL`, [date]
+       WHERE jc.is_deleted = 0 AND DATE(i.created_at) = ? AND i.deleted_at IS NULL`, [date]
     );
 
     const allInvoices = [...invoices, ...nonGstInvoices];
@@ -37,7 +39,7 @@ router.get('/daily', async (req, res) => {
               COALESCE(e.total_amount, e.subtotal) as subtotal, e.payment_mode
        FROM estimates e
        JOIN job_cards jc ON e.job_card_id = jc.id
-       WHERE DATE(e.created_at) = ?`, [date]
+       WHERE jc.is_deleted = 0 AND DATE(e.created_at) = ?`, [date]
     );
 
     // Section 3: Product Sales

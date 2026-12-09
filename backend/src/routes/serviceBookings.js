@@ -7,6 +7,7 @@ const express = require('express');
 const db = require('../config/db');
 const auth = require('../middleware/auth');
 const { sendWhatsApp } = require('../utils/msg91');
+const { todayLocal } = require('../utils/dates');
 
 const router = express.Router();
 router.use(auth);
@@ -14,7 +15,7 @@ router.use(require('../middleware/roles').readOnlyForTechnician);
 
 // ───── Generate Booking Number ─────
 async function generateBookingNo() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const dateStr = today.replace(/-/g, '');
   const [rows] = await db.query(
     'SELECT COUNT(*) as cnt FROM service_bookings WHERE DATE(created_at) = ?',

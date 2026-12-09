@@ -1,0 +1,42 @@
+// Mirrors backend/src/middleware/permissions.js: which role permission each page needs.
+export type PermKey =
+  | 'perm_create_job_card' | 'perm_delete_invoice' | 'perm_view_accounts' | 'perm_view_payments'
+  | 'perm_edit_estimate' | 'perm_inventory' | 'perm_customer' | 'perm_reports' | 'perm_settings';
+
+export type Permissions = Partial<Record<PermKey, number | boolean>>;
+
+const PAGE_PERMS: [string, PermKey][] = [
+  ['/job-cards/new', 'perm_create_job_card'],
+  ['/job-cards?quick=true', 'perm_create_job_card'],
+  ['/accounts', 'perm_view_accounts'],
+  ['/cash-ledger', 'perm_view_accounts'],
+  ['/daily-report', 'perm_reports'],
+  ['/exports', 'perm_reports'],
+  ['/customer-payments', 'perm_view_payments'],
+  ['/client-billing', 'perm_view_payments'],
+  ['/estimate-jobs', 'perm_edit_estimate'],
+  ['/parts', 'perm_inventory'],
+  ['/parts-sales', 'perm_inventory'],
+  ['/product-sell', 'perm_inventory'],
+  ['/data-import', 'perm_settings'],
+  ['/settings/sms', 'perm_settings'],
+];
+
+/** Admins, and users whose role has no saved permissions, may do everything. */
+export function can(user: { role?: string; permissions?: Permissions } | null | undefined, key: PermKey): boolean {
+  if (!user) return false;
+  if ((user.role || 'admin') === 'admin') return true;
+  const v = user.permissions?.[key];
+  return v === undefined ? true : !!v;
+}
+
+/** Permission needed to open a page (path may include a query string), or null if none. */
+export function pagePerm(path: string): PermKey | null {
+  const hit = PAGE_PERMS.find(([p]) => p === path || (!p.includes('?') && path.startsWith(p + '/')));
+  return hit ? hit[1] : null;
+}
+
+export function canOpen(user: Parameters<typeof can>[0], path: string): boolean {
+  const key = pagePerm(path);
+  return key ? can(user, key) : true;
+}

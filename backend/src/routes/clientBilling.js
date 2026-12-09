@@ -17,6 +17,7 @@ const BRAND = require('../config/brand');
 const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').denyTechnician);
+router.use(require('../middleware/permissions').requirePerm('perm_view_payments'));
 
 const CLIENT_KEY_SQL = `CASE
   WHEN jc.customer_id IS NOT NULL THEN CONCAT('c', jc.customer_id)

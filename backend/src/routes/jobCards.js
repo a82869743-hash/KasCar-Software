@@ -4,10 +4,12 @@ const crypto = require('crypto');
 const db = require('../config/db');
 const auth = require('../middleware/auth');
 const { requireAdmin, denyTechnician } = require('../middleware/roles');
+const { requirePerm, hasPerm } = require('../middleware/permissions');
 const { planEstimatePurge, estimateKillSwitchHandler } = require('../utils/estimatePurge');
 const { createExcelResponse } = require('../utils/excel');
 const { sendWhatsAppMessage } = require('../utils/whatsapp');
 const { upsertCompanyRecord } = require('./companies');
+const { todayLocal } = require('../utils/dates');
 
 const router = express.Router();
 router.use(auth);
@@ -48,7 +50,7 @@ const VALID_TRANSITIONS = {
 
 // ───── Number Generators ─────
 async function generateJobNo(conn = db) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const dateStr = today.replace(/-/g, '');
   const prefix = `GMS-J${dateStr.slice(2)}-`;
   const [rows] = await conn.query(
@@ -60,7 +62,7 @@ async function generateJobNo(conn = db) {
 }
 
 async function generateRfeNo(conn = db) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const dateStr = today.replace(/-/g, '');
   const prefix = `RFE-${dateStr.slice(2)}-`;
   const [rows] = await conn.query(
@@ -72,7 +74,7 @@ async function generateRfeNo(conn = db) {
 }
 
 async function generateInvoiceNo(conn = db) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const dateStr = today.replace(/-/g, '');
   const prefix = `INV-${dateStr.slice(2)}-`;
   const [rows] = await conn.query(
@@ -84,7 +86,7 @@ async function generateInvoiceNo(conn = db) {
 }
 
 async function generateNonGstInvoiceNo(conn = db) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const dateStr = today.replace(/-/g, '');
   const prefix = `NGST-${dateStr.slice(2)}-`;
   const [rows] = await conn.query(
@@ -96,13 +98,15 @@ async function generateNonGstInvoiceNo(conn = db) {
 }
 
 async function generateEstimateNo(conn = db) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayLocal();
   const dateStr = today.replace(/-/g, '');
   const prefix = `EST-${dateStr.slice(2)}-`;
   const [rows] = await conn.query(
     "SELECT estimate_no FROM estimates WHERE estimate_no LIKE ? ORDER BY estimate_no DESC LIMIT 1 FOR UPDATE",
     [`${prefix}%`]
   );
+  const next = rows.length === 0 ? 1 : parseInt(rows[0].estimate_no.split('-').pop()) + 1;
+  return `${prefix}${String(next).padStart(3, '0')}`;
 }
 
 function deduplicateServiceRows(servicesList) {
@@ -131,6 +135,45 @@ function deduplicateServiceRows(servicesList) {
 // "GST Invoice" never matches "Non-GST Invoice".
 const likeEscape = (v) => String(v).replace(/[\\%_]/g, '\\$&');
 const ledgerLike = (jobNo, kind) => `Payment received for Job Card ${likeEscape(jobNo)} (${kind}:%`;
+
+// Keep an "Automatically recorded on …" payment equal to what is still owed after the
+// customer's other payments and advances, instead of the full bill (which double counts).
+// remarkPrefix e.g. 'Automatically recorded on GST Invoice'; ledgerKind e.g. 'GST Invoice'.
+async function syncAutoPayment(conn, jobCard, remarkPrefix, ledgerKind, total) {
+  const [autoRows] = await conn.query(
+    'SELECT id, amount FROM customer_payments WHERE job_card_id = ? AND remarks LIKE ? ORDER BY id',
+    [jobCard.id, `${remarkPrefix}%`]
+  );
+  if (autoRows.length === 0) return;
+  const autoIds = autoRows.map((r) => r.id);
+  const [[other]] = await conn.query(
+    `SELECT COALESCE(SUM(amount), 0) AS total FROM customer_payments WHERE job_card_id = ? AND id NOT IN (${autoIds.map(() => '?').join(',')})`,
+    [jobCard.id, ...autoIds]
+  );
+  const [[adv]] = await conn.query(
+    'SELECT COALESCE(SUM(amount), 0) AS total FROM advance_payments WHERE job_card_id = ?', [jobCard.id]
+  );
+  const amount = parseFloat(Math.max(0, total - parseFloat(other.total) - parseFloat(adv.total)).toFixed(2));
+  const [keep, ...extra] = autoIds;
+  if (extra.length) {
+    await conn.query(`DELETE FROM customer_payments WHERE id IN (${extra.map(() => '?').join(',')})`, extra);
+  }
+  const [ledger] = await conn.query(
+    'SELECT id FROM cash_ledger WHERE description LIKE ? ORDER BY id', [ledgerLike(jobCard.job_no, ledgerKind)]
+  );
+  if (amount <= 0) {
+    await conn.execute('DELETE FROM customer_payments WHERE id = ?', [keep]);
+    if (ledger.length) await conn.query(`DELETE FROM cash_ledger WHERE id IN (${ledger.map(() => '?').join(',')})`, ledger.map((l) => l.id));
+    return;
+  }
+  await conn.execute('UPDATE customer_payments SET amount = ? WHERE id = ?', [amount, keep]);
+  if (ledger.length) {
+    await conn.execute('UPDATE cash_ledger SET amount = ? WHERE id = ?', [amount, ledger[0].id]);
+    if (ledger.length > 1) {
+      await conn.query(`DELETE FROM cash_ledger WHERE id IN (${ledger.slice(1).map(() => '?').join(',')})`, ledger.slice(1).map((l) => l.id));
+    }
+  }
+}
 
 async function recalculateJobCardTotals(jobCardId, conn = db) {
   // 1. Fetch job card
@@ -169,14 +212,7 @@ async function recalculateJobCardTotals(jobCardId, conn = db) {
       'UPDATE job_cards SET final_amount = ? WHERE id = ?',
       [total_amount, jobCardId]
     );
-    await conn.execute(
-      "UPDATE customer_payments SET amount = ? WHERE job_card_id = ? AND remarks LIKE 'Automatically recorded on GST Invoice%'",
-      [total_amount, jobCardId]
-    );
-    await conn.execute(
-      "UPDATE cash_ledger SET amount = ? WHERE description LIKE ?",
-      [total_amount, ledgerLike(jobCard.job_no, 'GST Invoice')]
-    );
+    await syncAutoPayment(conn, jobCard, 'Automatically recorded on GST Invoice', 'GST Invoice', total_amount);
   }
 
   // 4. Check for Non-GST invoice
@@ -193,14 +229,7 @@ async function recalculateJobCardTotals(jobCardId, conn = db) {
       'UPDATE job_cards SET final_amount = ? WHERE id = ?',
       [total_amount, jobCardId]
     );
-    await conn.execute(
-      "UPDATE customer_payments SET amount = ? WHERE job_card_id = ? AND remarks LIKE 'Automatically recorded on Non-GST Invoice%'",
-      [total_amount, jobCardId]
-    );
-    await conn.execute(
-      "UPDATE cash_ledger SET amount = ? WHERE description LIKE ?",
-      [total_amount, ledgerLike(jobCard.job_no, 'Non-GST Invoice')]
-    );
+    await syncAutoPayment(conn, jobCard, 'Automatically recorded on Non-GST Invoice', 'Non-GST Invoice', total_amount);
   }
 
   // 5. Check for Estimate
@@ -224,14 +253,7 @@ async function recalculateJobCardTotals(jobCardId, conn = db) {
       'UPDATE job_cards SET final_amount = ? WHERE id = ?',
       [total_amount, jobCardId]
     );
-    await conn.execute(
-      "UPDATE customer_payments SET amount = ? WHERE job_card_id = ? AND remarks LIKE 'Automatically recorded on Estimate%'",
-      [total_amount, jobCardId]
-    );
-    await conn.execute(
-      "UPDATE cash_ledger SET amount = ? WHERE description LIKE ?",
-      [total_amount, ledgerLike(jobCard.job_no, 'Estimate')]
-    );
+    await syncAutoPayment(conn, jobCard, 'Automatically recorded on Estimate', 'Estimate', total_amount);
 
     // Sync estimate_services table
     await conn.execute('DELETE FROM estimate_services WHERE estimate_id = ?', [est.id]);
@@ -524,7 +546,7 @@ router.get('/non-gst-list', async (req, res) => {
 });
 
 // DELETE /api/job-cards/non-gst/:id — Soft-delete an individual Non-GST estimate entry
-router.delete('/non-gst/:id(\\d+)', async (req, res) => {
+router.delete('/non-gst/:id(\\d+)', requirePerm('perm_delete_invoice'), async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -604,7 +626,7 @@ router.get('/non-gst/export-excel', async (req, res) => {
        ORDER BY ngst.created_at DESC`
     );
 
-    createExcelResponse(res, `non_gst_invoices_${new Date().toISOString().slice(0,10)}.xlsx`, [
+    createExcelResponse(res, `non_gst_invoices_${todayLocal()}.xlsx`, [
       { sheetName: 'Non-GST Invoices', data: rows.length ? rows : [{ 'No Data': 'No invoices' }] }
     ]);
   } catch (err) {
@@ -771,7 +793,7 @@ router.get('/suggestions', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // POST /api/job-cards — Create (multi-step CRM flow)
 // ═══════════════════════════════════════════════════════════════
-router.post('/', async (req, res) => {
+router.post('/', requirePerm('perm_create_job_card'), async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -1000,7 +1022,7 @@ router.post('/', async (req, res) => {
         [
           jobId, advance_payment.payment_type || 'cash', advance_payment.bank_name || null,
           advance_payment.cheque_no || null, advance_payment.amount,
-          advance_payment.payment_date || new Date().toISOString().slice(0, 10)
+          advance_payment.payment_date || todayLocal()
         ]
       );
 
@@ -1013,7 +1035,7 @@ router.post('/', async (req, res) => {
           parseFloat(advance_payment.amount),
           'Customer Payment',
           `Advance payment received for Job Card ${job_no} (Mode: ${advance_payment.payment_type || 'cash'})`,
-          (advance_payment.payment_date || new Date().toISOString().slice(0, 10)) + ' 00:00:00'
+          (advance_payment.payment_date || todayLocal()) + ' 00:00:00'
         ]
       );
     }
@@ -1999,7 +2021,7 @@ router.post('/:id/generate-invoice-without-gst', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // POST /api/job-cards/:id/save-estimate — Save estimate (GST or Non-GST)
 // ═══════════════════════════════════════════════════════════════
-router.post('/:id/save-estimate', async (req, res) => {
+router.post('/:id/save-estimate', requirePerm('perm_edit_estimate'), async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -2088,17 +2110,19 @@ router.post('/:id/save-estimate', async (req, res) => {
     // Record customer payment only if no payment recorded for this job card yet and mode is not pending
     if (payment_mode && payment_mode !== 'pending') {
       const [existingPay] = await conn.query('SELECT id FROM customer_payments WHERE job_card_id = ?', [req.params.id]);
-      if (existingPay.length === 0 && parseFloat(total) > 0) {
+      const [[advPaid]] = await conn.query('SELECT COALESCE(SUM(amount), 0) AS total FROM advance_payments WHERE job_card_id = ?', [req.params.id]);
+      const due = parseFloat(Math.max(0, total - parseFloat(advPaid.total)).toFixed(2));
+      if (existingPay.length === 0 && due > 0) {
         await conn.execute(
           `INSERT INTO customer_payments (job_card_id, amount, payment_mode, payment_date, remarks, created_by)
            VALUES (?, ?, ?, CURRENT_DATE(), ?, ?)`,
-          [req.params.id, total, payment_mode, `Automatically recorded on Estimate generation: ${estimate_no}`, req.user?.id || null]
+          [req.params.id, due, payment_mode, `Automatically recorded on Estimate generation: ${estimate_no}`, req.user?.id || null]
         );
 
         await conn.execute(
           `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date)
            VALUES (?, ?, ?, ?, NOW())`,
-          ['in', total, 'Customer Payment', `Payment received for Job Card ${existing[0].job_no} (Estimate: ${estimate_no}) via ${payment_mode}`]
+          ['in', due, 'Customer Payment', `Payment received for Job Card ${existing[0].job_no} (Estimate: ${estimate_no}) via ${payment_mode}`]
         );
       }
     }
@@ -3234,7 +3258,17 @@ router.delete('/:id', async (req, res) => {
   try {
     const [existing] = await db.query('SELECT status FROM job_cards WHERE id = ?', [req.params.id]);
     if (existing.length === 0) return res.status(404).json({ error: 'Job card not found' });
-    
+
+    // Deleting an invoiced job card also removes its invoice from the books.
+    const [[inv]] = await db.query(
+      `SELECT (SELECT COUNT(*) FROM invoices WHERE job_card_id = ?) +
+              (SELECT COUNT(*) FROM invoices_non_gst WHERE job_card_id = ? AND deleted_at IS NULL) AS n`,
+      [req.params.id, req.params.id]
+    );
+    if (inv.n > 0 && !(await hasPerm(req, 'perm_delete_invoice'))) {
+      return res.status(403).json({ error: 'This job card has an invoice; your role cannot delete invoices' });
+    }
+
     // Try soft-delete with is_deleted column; fallback to hard delete if column missing
     try {
       await db.execute('UPDATE job_cards SET is_deleted = 1 WHERE id = ?', [req.params.id]);
@@ -3522,7 +3556,7 @@ router.post('/advances', auth, async (req, res) => {
     }
 
     const amt = parseFloat(amount);
-    const dateStr = payment_date || new Date().toISOString().slice(0, 10);
+    const dateStr = payment_date || todayLocal();
 
     const [result] = await db.execute(
       `INSERT INTO advance_payments_log (job_card_id, staff_id, customer_id, advance_type, amount, remaining_amount, payment_date, reason)

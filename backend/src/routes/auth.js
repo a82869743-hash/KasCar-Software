@@ -6,38 +6,8 @@ const auth = require('../middleware/auth');
 
 const router = express.Router();
 
-async function getRolePermissions(roleName) {
-  const defaultPerms = {
-    perm_create_job_card: 1,
-    perm_delete_invoice: 1,
-    perm_view_accounts: 1,
-    perm_view_payments: 1,
-    perm_edit_estimate: 1,
-    perm_inventory: 1,
-    perm_customer: 1,
-    perm_reports: 1,
-    perm_settings: 1
-  };
-  try {
-    const [rows] = await db.execute('SELECT * FROM roles WHERE role_name = ?', [roleName]);
-    if (rows.length > 0) {
-      return {
-        perm_create_job_card: rows[0].perm_create_job_card,
-        perm_delete_invoice: rows[0].perm_delete_invoice,
-        perm_view_accounts: rows[0].perm_view_accounts,
-        perm_view_payments: rows[0].perm_view_payments,
-        perm_edit_estimate: rows[0].perm_edit_estimate,
-        perm_inventory: rows[0].perm_inventory,
-        perm_customer: rows[0].perm_customer,
-        perm_reports: rows[0].perm_reports,
-        perm_settings: rows[0].perm_settings
-      };
-    }
-  } catch (err) {
-    console.warn('Failed to load permissions for role', roleName, err.message);
-  }
-  return defaultPerms;
-}
+const { getPermissions, clearPermissionCache } = require('../middleware/permissions');
+const getRolePermissions = getPermissions;
 
 
 // POST /api/auth/login
@@ -231,6 +201,7 @@ router.get('/roles', auth, requireAdmin, async (req, res) => {
 
 // POST /api/auth/roles
 router.post('/roles', auth, requireAdmin, async (req, res) => {
+  res.on('finish', clearPermissionCache);
   try {
     const {
       role_name, perm_create_job_card, perm_delete_invoice, perm_view_accounts,
@@ -276,6 +247,7 @@ router.post('/roles', auth, requireAdmin, async (req, res) => {
 
 // PUT /api/auth/roles/:id
 router.put('/roles/:id', auth, requireAdmin, async (req, res) => {
+  res.on('finish', clearPermissionCache);
   try {
     const {
       role_name, perm_create_job_card, perm_delete_invoice, perm_view_accounts,
@@ -322,6 +294,7 @@ router.put('/roles/:id', auth, requireAdmin, async (req, res) => {
 
 // DELETE /api/auth/roles/:id
 router.delete('/roles/:id', auth, requireAdmin, async (req, res) => {
+  res.on('finish', clearPermissionCache);
   try {
     const [roleRows] = await db.query('SELECT role_name FROM roles WHERE id = ?', [req.params.id]);
     if (roleRows.length > 0) {

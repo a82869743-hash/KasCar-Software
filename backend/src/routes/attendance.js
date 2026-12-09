@@ -5,6 +5,7 @@
 const express = require('express');
 const db = require('../config/db');
 const auth = require('../middleware/auth');
+const { todayLocal, monthEnd } = require('../utils/dates');
 
 const router = express.Router();
 router.use(auth);
@@ -39,7 +40,7 @@ async function getAttendanceColumns() {
 // ───── GET /api/attendance?date=YYYY-MM-DD ─────
 router.get('/', async (req, res) => {
   try {
-    const date = req.query.date || new Date().toISOString().slice(0, 10);
+    const date = req.query.date || todayLocal();
     const cols = await getAttendanceColumns();
 
     const selectFields = [
@@ -156,7 +157,7 @@ router.post('/check-in', async (req, res) => {
     const { staff_id } = req.body;
     if (!staff_id) return res.status(400).json({ error: 'Staff ID required' });
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayLocal();
     const now = new Date().toTimeString().slice(0, 5);
     const cols = await getAttendanceColumns();
 
@@ -197,7 +198,7 @@ router.post('/check-out', async (req, res) => {
     const { staff_id, overtime_hours } = req.body;
     if (!staff_id) return res.status(400).json({ error: 'Staff ID required' });
 
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayLocal();
     const now = new Date().toTimeString().slice(0, 5);
     const cols = await getAttendanceColumns();
 
@@ -240,7 +241,7 @@ router.get('/summary/:staffId', async (req, res) => {
     }
 
     const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
-    const endDate = new Date(parseInt(year), parseInt(month), 0).toISOString().slice(0, 10);
+    const endDate = monthEnd(year, month);
     const cols = await getAttendanceColumns();
 
     const selectFields = ['attendance_date', 'status'];

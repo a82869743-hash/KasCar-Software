@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 
 import { BRAND } from '../../config/brand';
+import { can, canOpen } from '../../utils/permissions';
 const navSections = [
   {
     label: 'Operations',
@@ -158,10 +159,8 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
               if (role === 'technician') {
                 return item.path === '/dashboard' || item.path === '/attendance';
               }
-              if (role === 'service_advisor') {
-                return item.path !== '/super-admin';
-              }
-              return true;
+              if (role !== 'admin' && item.path === '/super-admin') return false;
+              return canOpen(user, item.path);
             });
             return { ...section, items };
           })
@@ -203,7 +202,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       </nav>
 
       {/* New Job Card Button */}
-      {user?.role !== 'technician' && (
+      {user?.role !== 'technician' && can(user, 'perm_create_job_card') && (
         <div className="px-4 pb-3">
           <motion.button
             whileHover={{ scale: 1.02 }}

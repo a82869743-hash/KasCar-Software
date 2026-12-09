@@ -1,10 +1,13 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import type { Permissions } from '../utils/permissions';
+import api from '../api/axios';
 
 interface User {
   id: number;
   username: string;
   full_name: string;
   role: string;
+  permissions?: Permissions;
 }
 
 interface AuthContextType {
@@ -37,6 +40,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else {
         setToken(savedToken);
         setUser(JSON.parse(savedUser));
+        // Pick up role/permission changes made in Super Admin since this login
+        api.get('/auth/me').then((res) => {
+          const fresh = { ...JSON.parse(savedUser), ...res.data };
+          localStorage.setItem('gms_user', JSON.stringify(fresh));
+          setUser(fresh);
+        }).catch(() => {});
       }
     }
     setLoading(false);
