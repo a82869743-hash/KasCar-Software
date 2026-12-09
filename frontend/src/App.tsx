@@ -34,6 +34,7 @@ import SmsSettings from './pages/SmsSettings';
 import SuperAdmin from './pages/SuperAdmin';
 import ServiceReminders from './pages/ServiceReminders';
 import Warranties from './pages/Warranties';
+import ClientBilling from './pages/ClientBilling';
 import { useScreenProtection } from './utils/useScreenProtection';
 
 const IS_DEMO = import.meta.env.VITE_DEMO_MODE === 'true';
@@ -135,6 +136,7 @@ export default function App() {
             <Route path="/service-reminders" element={<ServiceReminders />} />
             <Route path="/warranties" element={<Warranties />} />
             <Route path="/customer-payments" element={<CustomerPayments />} />
+            <Route path="/client-billing" element={<ClientBilling />} />
             <Route path="/data-import" element={<DataImport />} />
             <Route path="/settings/sms" element={<SmsSettings />} />
             <Route path="/super-admin" element={<SuperAdmin />} />

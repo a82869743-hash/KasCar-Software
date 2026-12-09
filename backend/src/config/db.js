@@ -37,6 +37,9 @@ async function initDb(retries = 5, delayMs = 2000) {
         // Warranty & maintenance records, one per ended job card
         await conn.query("CREATE TABLE IF NOT EXISTS `job_warranties` ( `id` int(11) NOT NULL AUTO_INCREMENT, `job_card_id` int(11) NOT NULL, `customer_id` int(11) DEFAULT NULL, `reg_no` varchar(20) DEFAULT NULL, `customer_name` varchar(200) DEFAULT NULL, `customer_mobile` varchar(15) DEFAULT NULL, `work_type` varchar(150) DEFAULT NULL, `product_name` varchar(200) DEFAULT NULL, `coverage` varchar(255) DEFAULT NULL, `warranty_months` int(11) NOT NULL DEFAULT 0, `start_date` date NOT NULL, `end_date` date DEFAULT NULL, `warranty_card_no` varchar(100) DEFAULT NULL, `maintenance_interval_months` int(11) NOT NULL DEFAULT 0, `next_visit_date` date DEFAULT NULL, `km_at_next` int(11) DEFAULT NULL, `notes` text DEFAULT NULL, `visit_type` varchar(100) DEFAULT NULL, `wa_sent_at` datetime DEFAULT NULL, `created_by` int(11) DEFAULT NULL, `created_at` datetime DEFAULT current_timestamp(), `updated_at` datetime DEFAULT current_timestamp() ON UPDATE current_timestamp(), PRIMARY KEY (`id`), UNIQUE KEY `uq_warranty_job` (`job_card_id`), KEY `idx_warranty_customer` (`customer_id`), KEY `idx_warranty_end` (`end_date`), CONSTRAINT `fk_warranty_job` FOREIGN KEY (`job_card_id`) REFERENCES `job_cards` (`id`) ON DELETE CASCADE ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
 
+        // Numbered client statements (Client Billing page)
+        await conn.query("CREATE TABLE IF NOT EXISTS `client_statements` ( `id` int(11) NOT NULL AUTO_INCREMENT, `statement_no` varchar(30) NOT NULL, `client_key` varchar(220) NOT NULL, `customer_id` int(11) DEFAULT NULL, `client_name` varchar(200) DEFAULT NULL, `period_from` date DEFAULT NULL, `period_to` date DEFAULT NULL, `jobs_count` int(11) NOT NULL DEFAULT 0, `total_billed` decimal(12,2) NOT NULL DEFAULT 0.00, `total_paid` decimal(12,2) NOT NULL DEFAULT 0.00, `previous_balance` decimal(12,2) NOT NULL DEFAULT 0.00, `total_due` decimal(12,2) NOT NULL DEFAULT 0.00, `created_by` int(11) DEFAULT NULL, `created_at` datetime DEFAULT current_timestamp(), PRIMARY KEY (`id`), UNIQUE KEY `uq_statement_no` (`statement_no`), KEY `idx_statement_client` (`client_key`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+
         // Columns the code writes that older database files did not have
         const ensureColumn = async (table, column, ddl) => {
           const [c] = await conn.query(`SHOW COLUMNS FROM \`${table}\` LIKE ?`, [column]);
@@ -49,6 +52,7 @@ async function initDb(retries = 5, delayMs = 2000) {
         await ensureColumn('estimates', 'gstin', '`gstin` VARCHAR(20) NULL');
         await ensureColumn('service_reminders', 'warranty_id', '`warranty_id` INT NULL, ADD KEY `idx_svc_rem_warranty` (`warranty_id`)');
         await ensureColumn('job_warranties', 'visit_type', '`visit_type` VARCHAR(100) NULL');
+        await ensureColumn('customers', 'billing_cycle', "`billing_cycle` ENUM('per_job','monthly') NOT NULL DEFAULT 'per_job'");
         // Audit actions written by the estimate line-item and estimate delete buttons
         const [act] = await conn.query("SHOW COLUMNS FROM estimate_audit_log LIKE 'action'");
         if (act.length && !String(act[0].Type).includes("'deleted'")) {

@@ -35,6 +35,7 @@ const navSections = [
       { path: '/accounts', icon: 'account_balance', label: 'Accounts' },
       { path: '/daily-report', icon: 'assessment', label: 'Daily Report' },
       { path: '/customer-payments', icon: 'payments', label: 'Payments' },
+      { path: '/client-billing', icon: 'request_quote', label: 'Client Billing' },
     ],
   },
   {

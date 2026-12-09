@@ -95,6 +95,7 @@ app.use('/api/estimate-jobs', require('./routes/estimateJobs'));
 app.use('/api/settings', require('./routes/settings'));
 app.use('/api/service-reminders', require('./routes/serviceReminders'));
 app.use('/api/warranties', require('./routes/warranties'));
+app.use('/api/client-billing', require('./routes/clientBilling'));
 
 // ── Public routes (NO auth) ──
 app.use('/api/public', require('./routes/publicTracking'));

@@ -68,7 +68,7 @@ export default function Warranties() {
     : pending;
 
   return (
-    <AnimatedPage>
+    <AnimatedPage className="pt-[88px] sm:pt-6 px-4 sm:px-8 pb-12 max-w-[1600px] mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-on-surface flex items-center gap-2">
