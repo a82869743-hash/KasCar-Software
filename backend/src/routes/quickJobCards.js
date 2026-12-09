@@ -6,6 +6,7 @@ const { v4: uuidv4 } = require('uuid');
 
 const router = express.Router();
 router.use(auth);
+router.use(require('../middleware/roles').readOnlyForTechnician);
 
 // ─── Number Generator (same pattern as jobCards.js) ───
 async function generateJobNo(conn = db) {

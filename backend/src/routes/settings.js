@@ -13,6 +13,7 @@ const { requireAdmin, denyTechnician } = require('../middleware/roles');
 
 const router = express.Router();
 router.use(auth);
+router.use(require('../middleware/roles').readOnlyForTechnician);
 
 // ─── Default settings (fallback values if not in DB) ───
 const DEFAULTS = {
@@ -58,6 +59,16 @@ const DEFAULTS = {
   sms_template_invoice: ('Dear {#var#}, invoice {#var#} for vehicle {#var#} amounting to Rs.{#var#} is ready. Thank you - ' + BRAND.name + '. - ' + BRAND.smsSenderId),
 };
 
+// Secrets only an admin may read back.
+const SECRET_KEYS = ['msg91_auth_key'];
+const canSeeSecrets = (req) => req.user && req.user.role === 'admin';
+const hideSecrets = (req, settings) => {
+  if (canSeeSecrets(req)) return settings;
+  const out = { ...settings };
+  for (const k of SECRET_KEYS) if (k in out) out[k] = out[k] ? '••••••••' : '';
+  return out;
+};
+
 // ═══════════════════════════════════════════════════════════════
 // GET /api/settings — Get all settings
 // ═══════════════════════════════════════════════════════════════
@@ -69,7 +80,7 @@ router.get('/', async (req, res) => {
     } catch (err) {
       // Table may not exist yet — return defaults
       if (err.code === 'ER_NO_SUCH_TABLE') {
-        return res.json({ data: DEFAULTS });
+        return res.json({ data: hideSecrets(req, DEFAULTS) });
       }
       throw err;
     }
@@ -79,7 +90,7 @@ router.get('/', async (req, res) => {
       settings[row.setting_key] = row.setting_value;
     }
 
-    res.json({ data: settings });
+    res.json({ data: hideSecrets(req, settings) });
   } catch (err) {
     console.error('GET /settings error:', err);
     res.status(500).json({ error: 'Failed to fetch settings' });
@@ -91,6 +102,9 @@ router.get('/', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 router.get('/:key', async (req, res) => {
   try {
+    if (SECRET_KEYS.includes(req.params.key) && !canSeeSecrets(req)) {
+      return res.status(403).json({ error: 'Access denied: Admin role required' });
+    }
     const [rows] = await db.query('SELECT setting_value FROM settings WHERE setting_key = ?', [req.params.key]);
     const value = rows.length > 0 ? rows[0].setting_value : (DEFAULTS[req.params.key] || null);
     res.json({ key: req.params.key, value });

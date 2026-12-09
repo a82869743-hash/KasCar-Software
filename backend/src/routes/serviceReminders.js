@@ -5,6 +5,7 @@ const { sendWhatsAppMessage, buildReminderMessage, isWaConfigured } = require('.
 
 const r = express.Router();
 r.use(auth);
+r.use(require('../middleware/roles').readOnlyForTechnician);
 
 // ═══════════════════════════════════════════════════════════════
 // GET /  — List all reminders with optional filters

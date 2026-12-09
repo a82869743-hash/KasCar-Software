@@ -220,8 +220,10 @@ router.get('/invoice-html/:token', async (req, res) => {
     if (rows.length === 0) {
       return res.status(404).send('<h2>Document not found</h2>');
     }
-    // Redirect to the existing invoice-html route (already public, no auth)
-    res.redirect(`/api/job-cards/${rows[0].id}/invoice-html`);
+    // Render directly: the internal /job-cards/:id/invoice-html route needs a login,
+    // so redirecting a customer there failed with "No token provided".
+    const { renderInvoiceHtml } = require('./jobCards');
+    return renderInvoiceHtml({ params: { id: String(rows[0].id) } }, res);
   } catch (err) {
     console.error('GET /public/invoice-html/:token error:', err);
     res.status(500).send('Failed to load document');

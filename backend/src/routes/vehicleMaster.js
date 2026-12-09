@@ -4,6 +4,7 @@ const db = require('../config/db');
 const auth = require('../middleware/auth');
 
 router.use(auth);
+router.use(require('../middleware/roles').readOnlyForTechnician);
 
 // ───── GET /api/vehicle-master/makes?q=hyun ─────
 // Returns matching makes for autocomplete

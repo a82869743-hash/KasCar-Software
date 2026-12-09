@@ -10,6 +10,7 @@ const { sendWhatsApp } = require('../utils/msg91');
 
 const router = express.Router();
 router.use(auth);
+router.use(require('../middleware/roles').readOnlyForTechnician);
 
 // ───── Generate Booking Number ─────
 async function generateBookingNo() {

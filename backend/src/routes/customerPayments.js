@@ -204,6 +204,9 @@ router.post('/', async (req, res) => {
     if (!amount || !payment_mode) {
       return res.status(400).json({ error: 'Amount and payment mode are required' });
     }
+    if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+      return res.status(400).json({ error: 'Amount must be a number greater than zero' });
+    }
 
     const validModes = ['cash', 'upi', 'card', 'bank_transfer', 'discount'];
     if (!validModes.includes(payment_mode)) {
@@ -403,6 +406,7 @@ router.get('/outstanding', async (req, res) => {
       LEFT JOIN estimates est ON est.job_card_id = jc.id
       LEFT JOIN invoices_non_gst ngst ON ngst.job_card_id = jc.id AND ngst.deleted_at IS NULL
       WHERE (inv.id IS NOT NULL OR est.id IS NOT NULL OR ngst.id IS NOT NULL OR jc.final_amount > 0)
+        AND jc.is_deleted = 0 AND jc.status <> 'cancelled'
     `;
 
     let subquery2 = `
@@ -425,6 +429,7 @@ router.get('/outstanding', async (req, res) => {
                'GST Invoice' as type
         FROM job_cards jc
         JOIN invoices inv ON inv.job_card_id = jc.id
+        WHERE jc.is_deleted = 0 AND jc.status <> 'cancelled'
       `;
       subquery2 = null;
     } else if (estimate_only === 'true') {
@@ -440,6 +445,7 @@ router.get('/outstanding', async (req, res) => {
         LEFT JOIN invoices_non_gst ngst ON ngst.job_card_id = jc.id AND ngst.deleted_at IS NULL
         WHERE NOT EXISTS (SELECT 1 FROM invoices WHERE job_card_id = jc.id)
           AND (est.id IS NOT NULL OR ngst.id IS NOT NULL OR jc.final_amount > 0)
+          AND jc.is_deleted = 0 AND jc.status <> 'cancelled'
       `;
     }
 
@@ -533,19 +539,25 @@ router.patch('/approve-invoice', async (req, res) => {
       const invNo = invoice.invoice_no || '';
       const jobNo = invoice.job_no || '';
 
-      // Record customer payment entry if not already logged
-      const [existingPay] = await db.query('SELECT id FROM customer_payments WHERE job_card_id = ?', [job_card_id]);
-      if (existingPay.length === 0 && amount > 0) {
+      // Record whatever is still unpaid (advances + earlier part-payments are subtracted),
+      // so approving after a part-payment does not leave the balance unrecorded.
+      const [[paidRow]] = await db.query(
+        `SELECT COALESCE((SELECT SUM(amount) FROM customer_payments WHERE job_card_id = ?), 0) +
+                COALESCE((SELECT SUM(amount) FROM advance_payments WHERE job_card_id = ?), 0) AS paid`,
+        [job_card_id, job_card_id]
+      );
+      const balance = parseFloat((amount - parseFloat(paidRow.paid || 0)).toFixed(2));
+      if (balance > 0.5) {
         await db.execute(
           `INSERT INTO customer_payments (job_card_id, amount, payment_mode, payment_date, remarks, created_by)
            VALUES (?, ?, ?, CURRENT_DATE(), ?, ?)`,
-          [job_card_id, amount, payMode, `Admin approved payment for Invoice: ${invNo}`, req.user?.id || null]
+          [job_card_id, balance, payMode, `Admin approved payment for Invoice: ${invNo}`, req.user?.id || null]
         );
 
         await db.execute(
           `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date)
            VALUES ('in', ?, 'Customer Payment', ?, NOW())`,
-          [amount, `Payment received for Job Card ${jobNo} (Invoice: ${invNo}) via ${payMode}`]
+          [balance, `Payment received for Job Card ${jobNo} (Invoice: ${invNo}) via ${payMode}`]
         );
       }
     }

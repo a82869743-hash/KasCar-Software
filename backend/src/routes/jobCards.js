@@ -11,6 +11,7 @@ const { upsertCompanyRecord } = require('./companies');
 
 const router = express.Router();
 router.use(auth);
+router.use(require('../middleware/roles').readOnlyForTechnician);
 
 // Helper to normalize empty strings, 'null', 'undefined' to null for MySQL compatibility
 const nullIfEmpty = (val) => (val === '' || val === undefined || val === 'null' || val === null) ? null : val;
@@ -125,6 +126,12 @@ function deduplicateServiceRows(servicesList) {
   return deduped;
 }
 
+// LIKE pattern for the cash-ledger line of one job card's document.
+// Anchored on "Job Card <no> (<kind>:" so GMS-J1 never matches GMS-J10, and
+// "GST Invoice" never matches "Non-GST Invoice".
+const likeEscape = (v) => String(v).replace(/[\\%_]/g, '\\$&');
+const ledgerLike = (jobNo, kind) => `Payment received for Job Card ${likeEscape(jobNo)} (${kind}:%`;
+
 async function recalculateJobCardTotals(jobCardId, conn = db) {
   // 1. Fetch job card
   const [jobRows] = await conn.query('SELECT * FROM job_cards WHERE id = ?', [jobCardId]);
@@ -167,8 +174,8 @@ async function recalculateJobCardTotals(jobCardId, conn = db) {
       [total_amount, jobCardId]
     );
     await conn.execute(
-      "UPDATE cash_ledger SET amount = ? WHERE description LIKE ? AND description LIKE '%GST Invoice%'",
-      [total_amount, `%Job Card ${jobCard.job_no}%`]
+      "UPDATE cash_ledger SET amount = ? WHERE description LIKE ?",
+      [total_amount, ledgerLike(jobCard.job_no, 'GST Invoice')]
     );
   }
 
@@ -191,8 +198,8 @@ async function recalculateJobCardTotals(jobCardId, conn = db) {
       [total_amount, jobCardId]
     );
     await conn.execute(
-      "UPDATE cash_ledger SET amount = ? WHERE description LIKE ? AND description LIKE '%Non-GST Invoice%'",
-      [total_amount, `%Job Card ${jobCard.job_no}%`]
+      "UPDATE cash_ledger SET amount = ? WHERE description LIKE ?",
+      [total_amount, ledgerLike(jobCard.job_no, 'Non-GST Invoice')]
     );
   }
 
@@ -222,8 +229,8 @@ async function recalculateJobCardTotals(jobCardId, conn = db) {
       [total_amount, jobCardId]
     );
     await conn.execute(
-      "UPDATE cash_ledger SET amount = ? WHERE description LIKE ? AND description LIKE '%Estimate%'",
-      [total_amount, `%Job Card ${jobCard.job_no}%`]
+      "UPDATE cash_ledger SET amount = ? WHERE description LIKE ?",
+      [total_amount, ledgerLike(jobCard.job_no, 'Estimate')]
     );
 
     // Sync estimate_services table
@@ -619,7 +626,7 @@ router.get('/:id/services', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // GET /api/job-cards/:id — Single job card with full details
 // ═══════════════════════════════════════════════════════════════
-router.get('/:id', async (req, res) => {
+router.get('/:id(\d+)', async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT jc.*, jc.public_token, s.full_name as assigned_staff_name,
@@ -2429,7 +2436,14 @@ router.delete('/:id/media/:mediaId', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // GET /api/job-cards/:id/invoice-html — Render printable invoice
 // ═══════════════════════════════════════════════════════════════
-router.get('/:id/invoice-html', async (req, res) => {
+// HTML-escape values from the database before they go into the invoice page,
+// so text such as a customer name can never run as script.
+const escHtml = (v) => (typeof v === 'string'
+  ? v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  : v);
+const escRow = (row) => (row ? Object.fromEntries(Object.entries(row).map(([k, v]) => [k, escHtml(v)])) : row);
+
+async function renderInvoiceHtml(req, res) {
   try {
     // ── Load logo as base64 ──
     const fs = require('fs');
@@ -2460,6 +2474,11 @@ router.get('/:id/invoice-html', async (req, res) => {
     } catch (err) {
       console.error('Error fetching settings for HTML invoice:', err);
     }
+    businessName = escHtml(businessName);
+    businessAddress = escHtml(businessAddress);
+    businessGstin = escHtml(businessGstin);
+    businessPhone = escHtml(businessPhone);
+    businessEmail = escHtml(businessEmail);
 
     // ── Fetch job card ──
     const [jobs] = await db.query(
@@ -2469,7 +2488,7 @@ router.get('/:id/invoice-html', async (req, res) => {
        WHERE jc.id = ?`, [req.params.id]
     );
     if (jobs.length === 0) return res.status(404).send('Job card not found');
-    const job = jobs[0];
+    const job = escRow(jobs[0]);
 
     // ── Fetch invoice or estimate ──
     let invoice = null;
@@ -2479,11 +2498,11 @@ router.get('/:id/invoice-html', async (req, res) => {
     try {
       const [inv] = await db.query('SELECT * FROM invoices WHERE job_card_id = ? ORDER BY id DESC LIMIT 1', [req.params.id]);
       if (inv.length > 0) {
-        invoice = inv[0];
+        invoice = escRow(inv[0]);
       } else {
         const [ngst] = await db.query('SELECT * FROM invoices_non_gst WHERE job_card_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1', [req.params.id]);
         if (ngst.length > 0) {
-          invoice = ngst[0];
+          invoice = escRow(ngst[0]);
           isNonGst = true;
         }
       }
@@ -2493,7 +2512,7 @@ router.get('/:id/invoice-html', async (req, res) => {
       try {
         const [est] = await db.query('SELECT * FROM estimates WHERE job_card_id = ? ORDER BY id DESC LIMIT 1', [req.params.id]);
         if (est.length > 0) {
-          estimate = est[0];
+          estimate = escRow(est[0]);
           isEstimate = true;
           if (!invoice) {
             isNonGst = est[0].estimate_type === 'non_gst_estimate';
@@ -2507,13 +2526,13 @@ router.get('/:id/invoice-html', async (req, res) => {
       'SELECT * FROM job_card_services WHERE job_card_id = ? ORDER BY sort_order ASC, id ASC',
       [req.params.id]
     );
-    const services = deduplicateServiceRows(rawServices);
+    const services = deduplicateServiceRows(rawServices).map(escRow);
 
     // ── Fetch customer ──
     let customer = {};
     try {
       const [cust] = await db.query('SELECT * FROM customers WHERE id = ?', [job.customer_id]);
-      if (cust.length > 0) customer = cust[0];
+      if (cust.length > 0) customer = escRow(cust[0]);
     } catch { /* noop */ }
 
     const custName = customer.customer_name || job.owner_name || '—';
@@ -2584,7 +2603,7 @@ router.get('/:id/invoice-html', async (req, res) => {
     let totalAdvance = 0;
     try {
       const [advRows] = await db.query('SELECT * FROM advance_payments WHERE job_card_id = ? ORDER BY id', [req.params.id]);
-      advancePayments = advRows;
+      advancePayments = advRows.map(escRow);
       totalAdvance = advRows.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
     } catch { /* table may not exist */ }
     const balanceDue = grandTotal - totalAdvance;
@@ -3113,7 +3132,9 @@ router.get('/:id/invoice-html', async (req, res) => {
     console.error('GET /job-cards/:id/invoice-html error:', err);
     res.status(500).send('Failed to generate invoice');
   }
-});
+}
+
+router.get('/:id/invoice-html', renderInvoiceHtml);
 
 // ═══════════════════════════════════════════════════════════════
 // Feature 1: PATCH /api/job-cards/:id/fuel — Update fuel level
@@ -3274,8 +3295,8 @@ router.patch('/:id/invoice-number', async (req, res) => {
 
       // Update cash_ledger
       await conn.execute(
-        `UPDATE cash_ledger SET description = ? WHERE description LIKE ? AND description LIKE '%GST Invoice%'`,
-        [`Payment received for Job Card ${job.job_no} (GST Invoice: ${newInvNo}) via ${job.payment_mode || 'cash'}`, `%Job Card ${job.job_no}%`]
+        `UPDATE cash_ledger SET description = ? WHERE description LIKE ?`,
+        [`Payment received for Job Card ${job.job_no} (GST Invoice: ${newInvNo}) via ${job.payment_mode || 'cash'}`, ledgerLike(job.job_no, 'GST Invoice')]
       );
     } else if (ngstRows.length > 0) {
       const oldInvNo = ngstRows[0].invoice_no;
@@ -3297,8 +3318,8 @@ router.patch('/:id/invoice-number', async (req, res) => {
 
       // Update cash_ledger
       await conn.execute(
-        `UPDATE cash_ledger SET description = ? WHERE description LIKE ? AND description LIKE '%Non-GST Invoice%'`,
-        [`Payment received for Job Card ${job.job_no} (Non-GST Invoice: ${newInvNo}) via ${job.payment_mode || 'cash'}`, `%Job Card ${job.job_no}%`]
+        `UPDATE cash_ledger SET description = ? WHERE description LIKE ?`,
+        [`Payment received for Job Card ${job.job_no} (Non-GST Invoice: ${newInvNo}) via ${job.payment_mode || 'cash'}`, ledgerLike(job.job_no, 'Non-GST Invoice')]
       );
     } else if (estRows.length > 0) {
       const oldEstNo = estRows[0].estimate_no;
@@ -3320,8 +3341,8 @@ router.patch('/:id/invoice-number', async (req, res) => {
 
       // Update cash_ledger
       await conn.execute(
-        `UPDATE cash_ledger SET description = ? WHERE description LIKE ? AND description LIKE '%Estimate%'`,
-        [`Payment received for Job Card ${job.job_no} (Estimate: ${newInvNo}) via ${job.payment_mode || 'cash'}`, `%Job Card ${job.job_no}%`]
+        `UPDATE cash_ledger SET description = ? WHERE description LIKE ?`,
+        [`Payment received for Job Card ${job.job_no} (Estimate: ${newInvNo}) via ${job.payment_mode || 'cash'}`, ledgerLike(job.job_no, 'Estimate')]
       );
     }
 
@@ -3536,3 +3557,4 @@ router.put('/advances/:id', auth, async (req, res) => {
 });
 
 module.exports = router;
+module.exports.renderInvoiceHtml = renderInvoiceHtml;

@@ -4,6 +4,7 @@ import api from '../api/axios';
 import { formatCurrency, formatNumber } from '../utils/format';
 
 import { BRAND } from '../config/brand';
+import { uploadUrl } from '../utils/serverUrl';
 interface PrintJob {
   id: number;
   job_no: string;
@@ -1921,7 +1922,7 @@ export default function PrintView() {
             {mediaItems.map((item) => (
               <div key={item.id} style={{ border: '1px solid #e5e7eb', borderRadius: 8, overflow: 'hidden' }}>
                 <img
-                  src={`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}${item.file_path}`}
+                  src={uploadUrl(item.file_path)}
                   alt={item.caption || `Service photo ${item.stage}`}
                   style={{ width: '100%', height: 160, objectFit: 'cover', display: 'block' }}
                 />

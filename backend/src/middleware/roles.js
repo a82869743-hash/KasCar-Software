@@ -14,4 +14,13 @@ const denyTechnician = (req, res, next) => {
   next();
 };
 
-module.exports = { requireAdmin, denyTechnician };
+// Technicians may read (dashboard, print view) but not create, change or delete.
+// Applied to routers that technicians reach from the dashboard; attendance is not covered.
+const readOnlyForTechnician = (req, res, next) => {
+  if (req.user && req.user.role === 'technician' && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    return res.status(403).json({ error: 'Access denied for your role' });
+  }
+  next();
+};
+
+module.exports = { requireAdmin, denyTechnician, readOnlyForTechnician };

@@ -10,6 +10,7 @@ const { estimateKillSwitchHandler } = require('../utils/estimatePurge');
 
 const router = express.Router();
 router.use(auth);
+router.use(require('../middleware/roles').readOnlyForTechnician);
 
 // ───── Estimate Number Generator ─────
 async function generateEstimateNo(conn = db) {

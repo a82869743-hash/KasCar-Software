@@ -4,6 +4,7 @@ const auth = require('../middleware/auth');
 
 const router = express.Router();
 router.use(auth);
+router.use(require('../middleware/roles').readOnlyForTechnician);
 
 // ═══════════════════════════════════════════════════════════════
 // GET /api/service-catalog — Search & filter service catalog

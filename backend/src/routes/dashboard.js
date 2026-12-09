@@ -15,23 +15,23 @@ router.get('/today', async (req, res) => {
     // Pipeline counts
     let rfeCount = 0, estimationCount = 0, sparesCount = 0, wipCount = 0, readyCount = 0;
     try {
-      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM job_cards WHERE status = 'rfe'");
+      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM job_cards WHERE status = 'rfe' AND is_deleted = 0");
       rfeCount = rows[0].cnt;
     } catch (e) {}
     try {
-      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM job_cards WHERE status = 'estimation'");
+      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM job_cards WHERE status = 'estimation' AND is_deleted = 0");
       estimationCount = rows[0].cnt;
     } catch (e) {}
     try {
-      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM job_cards WHERE status = 'spares_pending'");
+      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM job_cards WHERE status = 'spares_pending' AND is_deleted = 0");
       sparesCount = rows[0].cnt;
     } catch (e) {}
     try {
-      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM job_cards WHERE status = 'wip'");
+      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM job_cards WHERE status = 'wip' AND is_deleted = 0");
       wipCount = rows[0].cnt;
     } catch (e) {}
     try {
-      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM job_cards WHERE status = 'ready'");
+      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM job_cards WHERE status = 'ready' AND is_deleted = 0");
       readyCount = rows[0].cnt;
     } catch (e) {}
 
@@ -39,31 +39,31 @@ router.get('/today', async (req, res) => {
     let rfeVal = 0, estimationVal = 0, wipVal = 0, readyVal = 0, sparesVal = 0;
     try {
       const [rows] = await db.query(
-        "SELECT COALESCE(SUM(jcs.amount * COALESCE(jcs.qty,1)), 0) as total FROM job_card_services jcs JOIN job_cards jc ON jcs.job_card_id = jc.id WHERE jc.status = 'rfe'"
+        "SELECT COALESCE(SUM(jcs.amount), 0) as total FROM job_card_services jcs JOIN job_cards jc ON jcs.job_card_id = jc.id WHERE jc.status = 'rfe' AND jc.is_deleted = 0"
       );
       rfeVal = parseFloat(rows[0].total);
     } catch (e) {}
     try {
       const [rows] = await db.query(
-        "SELECT COALESCE(SUM(jcs.amount * COALESCE(jcs.qty,1)), 0) as total FROM job_card_services jcs JOIN job_cards jc ON jcs.job_card_id = jc.id WHERE jc.status = 'estimation'"
+        "SELECT COALESCE(SUM(jcs.amount), 0) as total FROM job_card_services jcs JOIN job_cards jc ON jcs.job_card_id = jc.id WHERE jc.status = 'estimation' AND jc.is_deleted = 0"
       );
       estimationVal = parseFloat(rows[0].total);
     } catch (e) {}
     try {
       const [rows] = await db.query(
-        "SELECT COALESCE(SUM(jcs.amount * COALESCE(jcs.qty,1)), 0) as total FROM job_card_services jcs JOIN job_cards jc ON jcs.job_card_id = jc.id WHERE jc.status = 'wip'"
+        "SELECT COALESCE(SUM(jcs.amount), 0) as total FROM job_card_services jcs JOIN job_cards jc ON jcs.job_card_id = jc.id WHERE jc.status = 'wip' AND jc.is_deleted = 0"
       );
       wipVal = parseFloat(rows[0].total);
     } catch (e) {}
     try {
       const [rows] = await db.query(
-        "SELECT COALESCE(SUM(jcs.amount * COALESCE(jcs.qty,1)), 0) as total FROM job_card_services jcs JOIN job_cards jc ON jcs.job_card_id = jc.id WHERE jc.status = 'ready'"
+        "SELECT COALESCE(SUM(jcs.amount), 0) as total FROM job_card_services jcs JOIN job_cards jc ON jcs.job_card_id = jc.id WHERE jc.status = 'ready' AND jc.is_deleted = 0"
       );
       readyVal = parseFloat(rows[0].total);
     } catch (e) {}
     try {
       const [rows] = await db.query(
-        "SELECT COALESCE(SUM(jcs.amount * COALESCE(jcs.qty,1)), 0) as total FROM job_card_services jcs JOIN job_cards jc ON jcs.job_card_id = jc.id WHERE jc.status = 'spares_pending'"
+        "SELECT COALESCE(SUM(jcs.amount), 0) as total FROM job_card_services jcs JOIN job_cards jc ON jcs.job_card_id = jc.id WHERE jc.status = 'spares_pending' AND jc.is_deleted = 0"
       );
       sparesVal = parseFloat(rows[0].total);
     } catch (e) {}
@@ -84,13 +84,13 @@ router.get('/today', async (req, res) => {
     } catch (e) {}
     try {
       const [rows] = await db.query(
-        "SELECT COALESCE(SUM(jcs.amount * COALESCE(jcs.qty,1)), 0) as total FROM job_card_services jcs JOIN job_cards jc ON jcs.job_card_id = jc.id WHERE jc.is_quick_job = 0 AND jc.is_deleted = 0"
+        "SELECT COALESCE(SUM(jcs.amount), 0) as total FROM job_card_services jcs JOIN job_cards jc ON jcs.job_card_id = jc.id WHERE jc.is_quick_job = 0 AND jc.is_deleted = 0"
       );
       standardJobValue = parseFloat(rows[0].total);
     } catch (e) {}
     try {
       const [rows] = await db.query(
-        "SELECT COALESCE(SUM(jcs.amount * COALESCE(jcs.qty,1)), 0) as total FROM job_card_services jcs JOIN job_cards jc ON jcs.job_card_id = jc.id WHERE jc.is_quick_job = 1 AND jc.is_deleted = 0"
+        "SELECT COALESCE(SUM(jcs.amount), 0) as total FROM job_card_services jcs JOIN job_cards jc ON jcs.job_card_id = jc.id WHERE jc.is_quick_job = 1 AND jc.is_deleted = 0"
       );
       quickJobValue = parseFloat(rows[0].total);
     } catch (e) {}
@@ -99,7 +99,7 @@ router.get('/today', async (req, res) => {
     let completed_jobs = 0;
     try {
       const [rows] = await db.query(
-        "SELECT COUNT(*) as cnt FROM job_cards WHERE status IN ('delivered','invoiced') AND DATE(closed_at) = CURDATE()"
+        "SELECT COUNT(*) as cnt FROM job_cards WHERE status IN ('delivered','invoiced') AND DATE(closed_at) = CURDATE() AND is_deleted = 0"
       );
       completed_jobs = rows[0].cnt;
     } catch (e) {}

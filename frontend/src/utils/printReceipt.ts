@@ -1,3 +1,4 @@
+import { SERVER_URL } from './serverUrl';
 import { numberToWordsRupees } from './numberToWords';
 
 import { BRAND } from '../config/brand';
@@ -12,10 +13,9 @@ export function printPaymentReceipt(payment: any, bizGstin?: string): void {
 
   const amountWords = numberToWordsRupees(payment.amount);
   const receiptNo = `GMS-PR${String(payment.id).padStart(6, '0')}`;
-  const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-  const serverUrl = baseUrl.replace(/\/api\/?$/, '');
-  const primaryLogoUrl = `${serverUrl}/uploads/logo.png`;
-  const fallbackLogoUrl = 'http://localhost:5000/uploads/logo.png';
+  // Absolute URL: the receipt is written into a blank window, where relative paths don't resolve.
+  const primaryLogoUrl = new URL(`${SERVER_URL}/uploads/logo.png`, window.location.origin).href;
+  const fallbackLogoUrl = primaryLogoUrl;
 
   win.document.write(`
     <!DOCTYPE html>

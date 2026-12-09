@@ -6,6 +6,7 @@ const { requireAdmin, denyTechnician } = require('../middleware/roles');
 
 const router = express.Router();
 router.use(auth);
+router.use(require('../middleware/roles').readOnlyForTechnician);
 
 // Helper to map staff roles to admin roles
 function mapStaffRoleToAdminRole(staffRole) {

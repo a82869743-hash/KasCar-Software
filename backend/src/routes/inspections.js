@@ -10,6 +10,7 @@ const auth = require('../middleware/auth');
 
 const router = express.Router();
 router.use(auth);
+router.use(require('../middleware/roles').readOnlyForTechnician);
 
 // ═══════ FEATURE 8: After Service Concerns ═══════
 

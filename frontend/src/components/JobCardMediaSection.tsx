@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api/axios';
 import { showToast } from './shared/Toast';
+import { uploadUrl } from '../utils/serverUrl';
 
 interface MediaItem {
   id: number;
@@ -26,7 +27,6 @@ const STAGE_CONFIG = [
   { key: 'other',  label: 'Other',  icon: 'attach_file',        color: 'text-blue-600 bg-blue-100 border-blue-200' },
 ] as const;
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 export default function JobCardMediaSection({ jobCardId }: Props) {
   const [media, setMedia] = useState<MediaItem[]>([]);
@@ -101,8 +101,7 @@ export default function JobCardMediaSection({ jobCardId }: Props) {
     : media.filter(m => m.stage === activeStage);
 
   const getThumbUrl = (item: MediaItem) => {
-    if (item.file_path.startsWith('http')) return item.file_path;
-    return `${BASE_URL}/${item.file_path.replace(/\\/g, '/')}`;
+    return uploadUrl(item.file_path);
   };
 
   const formatSize = (bytes: number | null) => {
