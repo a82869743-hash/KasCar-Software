@@ -19,11 +19,18 @@ const axios = require('axios');
 
 const WA_API_URL = 'https://graph.facebook.com/v21.0';
 
+const { agentConfigured, queueAgentText } = require('./automation');
+
+function isCloudConfigured() {
+  return !!(process.env.WA_PHONE_NUMBER_ID && process.env.WA_ACCESS_TOKEN);
+}
+
 /**
- * Check if WhatsApp Cloud API is configured
+ * Can messages be sent automatically? True with the WhatsApp agent (Baileys, preferred)
+ * or with the Cloud API.
  */
 function isWaConfigured() {
-  return !!(process.env.WA_PHONE_NUMBER_ID && process.env.WA_ACCESS_TOKEN);
+  return agentConfigured() || isCloudConfigured();
 }
 
 /**
@@ -32,14 +39,31 @@ function isWaConfigured() {
  * @param {string} message - Text message to send
  * @returns {Promise<{success: boolean, messageId?: string, error?: string, fallbackUrl?: string}>}
  */
-async function sendWhatsAppMessage(to, message) {
+async function sendWhatsAppMessage(to, message, { source = 'crm' } = {}) {
   // Clean phone number — ensure 91 prefix
-  let phone = to.replace(/\D/g, '');
+  let phone = String(to || '').replace(/\D/g, '');
   if (phone.length === 10) phone = '91' + phone;
   if (!phone.startsWith('91')) phone = '91' + phone;
 
+  // 1. WhatsApp agent (Baileys): the message is saved in its outbox and sent through the linked number
+  if (agentConfigured()) {
+    try {
+      const r = await queueAgentText(phone.slice(-10), message, source);
+      if (r.status === 'skipped') {
+        return { success: false, skipped: true, error: r.reason || 'skipped', fallbackUrl: `https://wa.me/${phone}?text=${encodeURIComponent(message)}` };
+      }
+      return { success: true, queued: true, messageId: r.id ? `outbox:${r.id}` : null, status: r.status };
+    } catch (err) {
+      console.error('WhatsApp agent send failed:', err.message);
+      if (!isCloudConfigured()) {
+        return { success: false, error: err.message, fallbackUrl: `https://wa.me/${phone}?text=${encodeURIComponent(message)}` };
+      }
+      // else fall through to the Cloud API
+    }
+  }
+
   // If API not configured, return fallback URL
-  if (!isWaConfigured()) {
+  if (!isCloudConfigured()) {
     const fallbackUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
     return {
       success: false,

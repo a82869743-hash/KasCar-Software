@@ -104,6 +104,7 @@ router.get('/', async (req, res) => {
          FROM status_notifications sn
          JOIN job_cards jc ON sn.job_card_id = jc.id
          WHERE sn.created_at >= DATE_SUB(NOW(), INTERVAL 2 DAY)
+           AND COALESCE(sn.dispatch_type, '') <> 'whatsapp_agent'
          ORDER BY sn.created_at DESC`
       );
 
@@ -120,6 +121,27 @@ router.get('/', async (req, res) => {
       }
     } catch (err) {
       console.warn('Notifications: Failed to fetch status notifications:', err.message);
+    }
+
+    // 4b. WhatsApp agent alerts (needs a reply, restriction, campaign paused...) — unread, last 7 days
+    try {
+      const [alerts] = await db.query(
+        `SELECT id, title, body, created_at FROM automation_alerts
+         WHERE is_read = 0 AND created_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) ORDER BY id DESC LIMIT 30`
+      );
+      for (const a of alerts) {
+        list.push({
+          id: `whatsapp_${a.id}`,
+          type: 'whatsapp',
+          title: a.title,
+          message: a.body || '',
+          link: '/whatsapp',
+          timestamp: a.created_at,
+          severity: /⚠️|restricted|risk|not delivered|disconnected/i.test(a.title) ? 'warning' : 'info'
+        });
+      }
+    } catch (err) {
+      // table exists only once the WhatsApp agent has started
     }
 
     // 5. New Job Cards created (last 2 days)

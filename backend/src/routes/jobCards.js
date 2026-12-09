@@ -8,6 +8,8 @@ const { requirePerm, hasPerm } = require('../middleware/permissions');
 const { planEstimatePurge, estimateKillSwitchHandler } = require('../utils/estimatePurge');
 const { createExcelResponse } = require('../utils/excel');
 const { sendWhatsAppMessage } = require('../utils/whatsapp');
+const jobMessages = require('../utils/jobMessages');
+const { agentConfigured } = require('../utils/automation');
 const { upsertCompanyRecord } = require('./companies');
 const { todayLocal } = require('../utils/dates');
 
@@ -410,6 +412,7 @@ router.patch('/bulk-status', async (req, res) => {
       const closedAt = ['delivered', 'invoiced'].includes(status) ? 'NOW()' : 'NULL';
       await db.execute(`UPDATE job_cards SET status = ?, closed_at = ${closedAt} WHERE id = ?`, [status, id]);
       results.updated.push(id);
+      jobMessages.onJobStatus(id, status, req.user?.id);
     }
 
     res.json({
@@ -1042,6 +1045,7 @@ router.post('/', requirePerm('perm_create_job_card'), async (req, res) => {
 
     await conn.commit();
     conn.release();
+    jobMessages.onJobCreated(jobId, req.user?.id);
 
     // Non-blocking SMS — Job Card Opened
     // Fire after response is sent; never block or throw
@@ -1591,8 +1595,12 @@ router.patch('/:id/status', async (req, res) => {
       );
     }
 
+    // With the WhatsApp agent (Baileys) linked, job card messages come from utils/jobMessages.js
+    // (editable templates, once per job); the old MSG91 status messages below are skipped.
+    jobMessages.onJobStatus(req.params.id, status, req.user?.id);
+
     // Feature 3: Send WhatsApp status notification (entirely non-blocking)
-    try {
+    if (!agentConfigured()) try {
       const [jobRows] = await db.query('SELECT owner_name, mobile_no, reg_no, car_name FROM job_cards WHERE id = ?', [req.params.id]);
       if (jobRows.length > 0 && jobRows[0].mobile_no) {
         const job = jobRows[0];
@@ -1780,6 +1788,7 @@ router.post('/:id/generate-invoice', async (req, res) => {
 
     await conn.commit();
     conn.release();
+    jobMessages.onJobStatus(req.params.id, 'invoiced', req.user?.id);
 
     res.json({ message: 'Invoice generated', invoice_no, subtotal, gst_percent: gst, gst_amount, total_amount, payment_mode });
   } catch (err) {
@@ -1885,6 +1894,7 @@ router.post('/:id/generate-invoice-with-gst', async (req, res) => {
 
     await conn.commit();
     conn.release();
+    jobMessages.onJobStatus(req.params.id, 'invoiced', req.user?.id);
 
     res.json({ message: 'Invoice generated', invoice_no, subtotal, gst_percent: gst, gst_amount, total_amount, payment_mode });
   } catch (err) {
@@ -2010,6 +2020,7 @@ router.post('/:id/generate-invoice-without-gst', async (req, res) => {
     }
 
     await conn.commit(); conn.release();
+    jobMessages.onJobStatus(req.params.id, 'invoiced', req.user?.id);
     res.json({ message: 'Non-GST invoice generated', invoice_no, subtotal, total_amount, payment_mode });
   } catch (err) {
     await conn.rollback(); conn.release();
@@ -2128,6 +2139,7 @@ router.post('/:id/save-estimate', requirePerm('perm_edit_estimate'), async (req,
     }
 
     await conn.commit(); conn.release();
+    jobMessages.onJobStatus(req.params.id, 'delivered', req.user?.id);
     res.json({ message: 'Estimate saved', estimate_no, estimate_type: type, subtotal, gst_percentage: gst_pct, gst_amount: gst_amt, total_amount: total, payment_mode });
   } catch (err) {
     await conn.rollback(); conn.release();

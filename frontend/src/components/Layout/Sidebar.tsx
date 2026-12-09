@@ -15,6 +15,7 @@ const navSections = [
       { path: '/advance-bookings', icon: 'calendar_month',   label: 'Advance Bookings' },
       { path: '/service-reminders', icon: 'notifications_active', label: 'Service Reminders' },
       { path: '/warranties', icon: 'verified_user', label: 'Warranties' },
+      { path: '/whatsapp', icon: 'chat', label: 'WhatsApp' },
     ],
   },
   {

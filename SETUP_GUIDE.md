@@ -33,6 +33,34 @@ Change it right after the first login.
 ## Step 3: Frontend
 Extract `GarageGMS_frontend.zip` into `public_html`. It includes `.htaccess`, and calls the API at `/api` on the same domain, the same way Swish is set up.
 
+## Optional: WhatsApp agent (your own number, Baileys)
+Sends job card messages (car received, ready, completed), service and maintenance
+reminders, AI replies and campaigns from the garage's own WhatsApp number.
+
+It must run all the time, so it needs a VPS or any server with Node 20+ and PM2.
+Shared cPanel Node apps go to sleep, which breaks the WhatsApp link.
+
+1. Pick a long random secret. Put it in `backend/.env` as `AUTOMATION_SECRET=...` and restart the backend.
+2. On the server, in the project folder:
+   ```
+   cd whatsapp-agent
+   cp .env.example .env      # same AUTOMATION_SECRET; add GROQ_API_KEY when you have it
+   npm install --omit=dev
+   pm2 start ecosystem.config.cjs && pm2 save
+   ```
+   The agent reads the database settings from `backend/.env` and creates its own tables.
+3. Open **WhatsApp** in the CRM → Connection → **Connect**, and scan the QR code with the
+   garage phone (WhatsApp → Linked devices). Keep that phone online.
+4. Check the messages under **Job card messages**, and fill in **AI & business info**
+   (the price sheet is the only place the AI takes prices from).
+
+Without `GROQ_API_KEY`: job card messages and reminders still go out, replies use simple
+keyword rules, and campaigns are scheduled but wait for the key.
+
+Keep `whatsapp-agent/auth_state/` private and backed up: whoever has it controls the number.
+To stay safe from bans, campaigns are spread over at least 7 working days (max 10 a day).
+Start with a few customers who know the garage.
+
 ## Step 4: Rebrand (name, address, bank details)
 1. Edit **two files** with the client's details:
    - `frontend/src/config/brand.ts`

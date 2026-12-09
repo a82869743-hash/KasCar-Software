@@ -255,7 +255,7 @@ r.post('/:id/send-whatsapp', async (req, res) => {
     const message = buildReminderMessage(reminder);
 
     // Send via WhatsApp Cloud API
-    const result = await sendWhatsAppMessage(reminder.customer_mobile, message);
+    const result = await sendWhatsAppMessage(reminder.customer_mobile, message, { source: 'service_reminder' });
 
     if (result.success) {
       // Mark as WP sent

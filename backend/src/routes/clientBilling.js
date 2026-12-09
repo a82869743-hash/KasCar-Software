@@ -225,7 +225,7 @@ router.post('/clients/:key/send-whatsapp', async (req, res) => {
     if (BRAND.upiId) msg += `\n\nUPI: ${BRAND.upiId}`;
     msg += `\n\nThank you,\n*${bizName}*`;
 
-    const result = await sendWhatsAppMessage(st.client.mobile, msg);
+    const result = await sendWhatsAppMessage(st.client.mobile, msg, { source: 'statement' });
     res.json({ ...result, statement_no: st.statement_no });
   } catch (err) {
     console.error('POST /client-billing/send-whatsapp error:', err);

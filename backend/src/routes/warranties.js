@@ -88,7 +88,7 @@ async function buildWarrantyMessage(w) {
 
 async function sendWarrantyWhatsApp(w) {
   if (!w.customer_mobile) return { success: false, error: 'No mobile number for this customer' };
-  const result = await sendWhatsAppMessage(w.customer_mobile, await buildWarrantyMessage(w));
+  const result = await sendWhatsAppMessage(w.customer_mobile, await buildWarrantyMessage(w), { source: 'warranty' });
   if (result.success) await db.execute('UPDATE job_warranties SET wa_sent_at = NOW() WHERE id = ?', [w.id]);
   return result;
 }

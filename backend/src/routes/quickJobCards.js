@@ -234,6 +234,7 @@ router.post('/', require('../middleware/permissions').requirePerm('perm_create_j
     }
 
     await conn.commit();
+    require('../utils/jobMessages').onJobCreated(jobId, req.user?.id);
     conn.release();
 
     // 7. Build tracking URL

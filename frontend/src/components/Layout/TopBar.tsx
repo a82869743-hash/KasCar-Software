@@ -14,7 +14,7 @@ interface SearchResult {
 
 interface NotificationItem {
   id: string;
-  type: 'low_stock' | 'service_booking' | 'advance_booking' | 'status_change' | 'new_jobcard';
+  type: 'low_stock' | 'service_booking' | 'advance_booking' | 'status_change' | 'new_jobcard' | 'whatsapp';
   title: string;
   message: string;
   link: string;
@@ -133,6 +133,11 @@ export default function TopBar({ onToggleSidebar }: TopBarProps) {
         return {
           icon: 'inventory_2',
           iconBg: 'bg-orange-50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 border border-orange-100 dark:border-orange-900/30',
+        };
+      case 'whatsapp':
+        return {
+          icon: 'chat',
+          iconBg: 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/30',
         };
       case 'service_booking':
       case 'advance_booking':
