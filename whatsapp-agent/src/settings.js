@@ -34,6 +34,8 @@ export const DEFAULTS = {
   campaign_pause_reply_pct: 5, // after 15 sends, a campaign with fewer replies than this % pauses itself
   campaign_optout_line: 'Reply STOP if you do not want these messages.', // added to every campaign message ('' = off)
   cooldown_hours_after_restriction: 48, // no campaigns / follow-ups for this long after WhatsApp lifts a restriction
+  service_hours_start: '08:00', // job card messages, reminders and bills are held overnight
+  service_hours_end: '21:30',
   gateway_min_gap_seconds: 60, // gap between website / lead-welcome / warranty messages
   campaign_unique_messages: true, // AI rewrites each campaign message for each person (same facts, fresh wording)
   bulk_paused_until: null, // set automatically after a WhatsApp restriction (ISO time)

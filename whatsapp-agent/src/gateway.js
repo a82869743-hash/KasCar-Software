@@ -5,7 +5,7 @@ import { logEvent, notifyManagers, q } from './db.js';
 import { getOrCreateConversation, saveMessage } from './inbox.js';
 import { NotConnectedError, enqueue, marketingBlock, newChatsLimited } from './queue.js';
 import { getSettings } from './settings.js';
-import { inWorkingHours, isValidIndianMobile, normalizePhone } from './safety.js';
+import { inServiceHours, inWorkingHours, isValidIndianMobile, normalizePhone } from './safety.js';
 import { SPEED, lookup, wa } from './whatsapp.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms * SPEED));
@@ -43,16 +43,18 @@ export async function migrate() {
 // ---- CRM messages (lead welcome, follow-ups, car ready, invoices...) ----
 // These used to need MSG91. Promotional ones (lead/birthday/marketing) only go out in working hours,
 // respect the per-customer marketing limits and expire if WhatsApp stays unlinked; service ones
-// (car ready, payment, invoice) go out right away.
+// (car received / ready / completed, reminders, bills) go out right away, except at night
+// (outside service hours they wait until the morning).
 const PROMO_SOURCES = new Set(['lead_welcome', 'lead_followup', 'birthday_wish', 'marketing']);
 const LEAD_SOURCES = new Set(['lead_welcome', 'lead_followup']);
 const EXPIRE_HOURS = { promo: 24, service: 72 };
 let lastWaitingAlert = 0;
 
-/** Seconds until the next working-hours minute (0 = now). */
-export function secondsToWindow(s, from = new Date()) {
+/** Seconds until the next minute allowed for this kind of message (0 = now). */
+export function secondsToWindow(s, from = new Date(), promo = true) {
+  const ok = promo ? inWorkingHours : inServiceHours;
   for (let m = 0; m <= 8 * 24 * 60; m += 5) {
-    if (inWorkingHours(s, new Date(from.getTime() + m * 60000))) return m * 60;
+    if (ok(s, new Date(from.getTime() + m * 60000))) return m * 60;
   }
   return 0;
 }
@@ -76,7 +78,7 @@ export async function queueText({ phone, text, source = 'crm' }) {
   );
   if (dup.length) return { id: dup[0].id, status: 'duplicate' };
   const promo = PROMO_SOURCES.has(src);
-  const wait = promo ? secondsToWindow(s) : 0;
+  const wait = secondsToWindow(s, new Date(), promo);
   const r = await q(
     'INSERT INTO wa_outbox (source, phone, text, promo, not_before) VALUES (?, ?, ?, ?, IF(? > 0, DATE_ADD(NOW(), INTERVAL ? SECOND), NULL))',
     [src, p, body, promo ? 1 : 0, wait, wait],
@@ -90,7 +92,8 @@ async function expireOld() {
   await q(
     `UPDATE wa_outbox SET status = 'failed', last_error = 'expired: WhatsApp was not linked in time'
      WHERE status = 'pending' AND doc_name IS NULL
-       AND ((promo = 1 AND created_at < DATE_SUB(NOW(), INTERVAL ? HOUR)) OR (promo = 0 AND created_at < DATE_SUB(NOW(), INTERVAL ? HOUR)))`,
+       AND ((promo = 1 AND GREATEST(created_at, COALESCE(not_before, created_at)) < DATE_SUB(NOW(), INTERVAL ? HOUR))
+         OR (promo = 0 AND GREATEST(created_at, COALESCE(not_before, created_at)) < DATE_SUB(NOW(), INTERVAL ? HOUR)))`,
     [EXPIRE_HOURS.promo, EXPIRE_HOURS.service],
   );
 }
@@ -162,9 +165,9 @@ async function sendRow(row) {
     await notifyManagers('⚠️ WhatsApp message not delivered', `${row.source} message for ${row.phone} (${row.doc_name || 'text'}) could not be sent: ${msg}`);
   };
   const later = (sec) => q('UPDATE wa_outbox SET not_before = DATE_ADD(NOW(), INTERVAL ? SECOND) WHERE id = ?', [sec, row.id]);
+  const wait = secondsToWindow(await getSettings(), new Date(), Number(row.promo) === 1);
+  if (wait > 0) return later(wait); // e.g. linked again at night: send in the morning
   if (Number(row.promo)) {
-    const wait = secondsToWindow(await getSettings());
-    if (wait > 0) return later(wait);
     const why = await marketingBlock(row.phone, 'high');
     if (why === 'wait' || why === 'hourly') return later(why === 'wait' ? 240 : 900);
     if (why) {

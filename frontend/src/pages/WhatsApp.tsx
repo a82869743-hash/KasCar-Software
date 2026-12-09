@@ -615,7 +615,7 @@ function JobMessages() {
       <div className="lg:col-span-2 space-y-4">
         <p className="text-xs text-on-surface-variant">
           Sent automatically to the customer's WhatsApp, once per job card, as soon as the job reaches that stage.
-          They are service messages, so they go out right away (one minute apart), also outside working hours.
+          They are service messages, so they go out right away (about a minute apart), on any day; at night (outside the service hours set under AI & business info) they wait until the morning.
         </p>
         {data.events.map((e: any) => (
           <div key={e.key} className="glass-card-solid p-4">
@@ -683,6 +683,8 @@ const FIELDS: { key: string; label: string; type?: 'textarea' | 'time' | 'number
   { key: 'visit_hours_end', label: 'AI books visits until', type: 'time' },
   { key: 'working_hours_start', label: 'Campaigns/follow-ups from', type: 'time' },
   { key: 'working_hours_end', label: 'Campaigns/follow-ups until', type: 'time' },
+  { key: 'service_hours_start', label: 'Job card messages and reminders from', type: 'time', hint: 'Any day; messages created at night wait until this time' },
+  { key: 'service_hours_end', label: 'Job card messages and reminders until', type: 'time' },
   { key: 'wa_bot_blocklist', label: 'Never reply to these numbers (family, staff) — one per line', type: 'list' },
   { key: 'campaign_max_per_day', label: 'Campaign messages per day (max)', type: 'number' },
   { key: 'reply_wait_customer_ms', label: 'Wait before AI replies to a customer (ms)', type: 'number', hint: 'Gives staff time to answer first' },

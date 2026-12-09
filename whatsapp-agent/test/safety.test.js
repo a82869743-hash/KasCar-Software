@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dailyCap, humanize, inWorkingHours, isOptOut, normalizePhone, splitBubbles, stripLinks } from '../src/safety.js';
+import { dailyCap, humanize, inServiceHours, inWorkingHours, isOptOut, normalizePhone, splitBubbles, stripLinks } from '../src/safety.js';
 import { DEFAULTS } from '../src/settings.js';
 
 test('warm-up grows slowly and respects ceiling, reply rate and WhatsApp quota', () => {
@@ -14,6 +14,13 @@ test('warm-up grows slowly and respects ceiling, reply rate and WhatsApp quota',
 test('working hours in IST', () => {
   assert.equal(inWorkingHours(DEFAULTS, new Date('2026-11-24T06:00:00Z')), true); // 11:30 IST
   assert.equal(inWorkingHours(DEFAULTS, new Date('2026-11-24T15:00:00Z')), false); // 20:30 IST
+});
+
+test('service messages are held at night (IST), any day of the week', () => {
+  assert.equal(inServiceHours(DEFAULTS, new Date('2026-11-29T03:00:00Z')), true); // Sunday 08:30 IST
+  assert.equal(inServiceHours(DEFAULTS, new Date('2026-11-24T15:30:00Z')), true); // 21:00 IST
+  assert.equal(inServiceHours(DEFAULTS, new Date('2026-11-24T16:30:00Z')), false); // 22:00 IST
+  assert.equal(inServiceHours(DEFAULTS, new Date('2026-11-24T21:30:00Z')), false); // 03:00 IST
 });
 
 test('opt-out phrases in English, Hindi, Gujarati', () => {

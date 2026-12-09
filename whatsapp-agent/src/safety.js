@@ -21,6 +21,12 @@ export function inWorkingHours(s, date = new Date()) {
   return s.working_days.includes(day) && minutes >= toMin(s.working_hours_start) && minutes < toMin(s.working_hours_end);
 }
 
+/** Service messages (job card updates, reminders, bills): any day, but never at night. */
+export function inServiceHours(s, date = new Date()) {
+  const { minutes } = istParts(date);
+  return minutes >= toMin(s.service_hours_start || '08:00') && minutes < toMin(s.service_hours_end || '21:30');
+}
+
 /** Warm-up: new numbers start low and grow slowly - the #1 protection for a fresh number. */
 export function dailyCap(s, activeDays, waQuota = null, replyRatePct = null, sentTotal = 0) {
   let cap = Math.min(s.max_new_chats_per_day, s.warmup_start_per_day + Math.max(0, activeDays) * s.warmup_increment_per_day);
