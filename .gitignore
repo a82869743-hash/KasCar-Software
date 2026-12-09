@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+build/
+
+# Environment / secrets (keep the examples)
+.env
+.env.*
+!.env.example
+!frontend/.env.production
+
+# Runtime data (keep the folders)
+backend/uploads/**
+!backend/uploads/
+!backend/uploads/.keep
+backend/backups/**
+!backend/backups/
+!backend/backups/.keep
+
+# Packaged deployment archives (rebuilt from source)
+deployment/*.zip
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

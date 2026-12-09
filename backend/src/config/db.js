@@ -1,0 +1,101 @@
+const mysql = require('mysql2/promise');
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '../../.env') });
+
+const pool = mysql.createPool({
+  host: process.env.DB_HOST || '127.0.0.1',
+  port: parseInt(process.env.DB_PORT || '3306', 10),
+  user: process.env.DB_USER || 'root',
+  password: process.env.DB_PASS || '',
+  database: process.env.DB_NAME || 'garage_gms',
+  waitForConnections: true,
+  connectionLimit: 15,
+  queueLimit: 0,
+  connectTimeout: 20000,
+  dateStrings: true,
+  enableKeepAlive: true,
+  keepAliveInitialDelay: 10000
+});
+
+// Resilient startup check with automatic retry
+async function initDb(retries = 5, delayMs = 2000) {
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      console.log(`[db] Connecting to MySQL at ${process.env.DB_HOST || '127.0.0.1'}:${process.env.DB_PORT || 3306} (${process.env.DB_NAME || 'garage_gms'})... [Attempt ${attempt}/${retries}]`);
+      const conn = await pool.getConnection();
+      console.log('✔ MySQL connected to', process.env.DB_NAME || 'garage_gms');
+
+      try {
+        const [columns] = await conn.query("SHOW COLUMNS FROM staff LIKE 'admin_user_id'");
+        if (columns.length === 0) {
+          console.log('Migrating database: Adding admin_user_id to staff table...');
+          await conn.query("ALTER TABLE staff ADD COLUMN admin_user_id INT NULL");
+          await conn.query("ALTER TABLE staff ADD CONSTRAINT fk_staff_admin_user FOREIGN KEY (admin_user_id) REFERENCES admin_users(id) ON DELETE SET NULL");
+          console.log('Database migration complete.');
+        }
+
+        await conn.query(`
+          CREATE TABLE IF NOT EXISTS staff_ledger (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            staff_id INT NULL,
+            staff_name VARCHAR(150) NOT NULL,
+            entry_date DATE NOT NULL,
+            veh_no VARCHAR(50) NULL,
+            description VARCHAR(255) NOT NULL,
+            credit_amount DECIMAL(10,2) DEFAULT 0.00,
+            debit_amount DECIMAL(10,2) DEFAULT 0.00,
+            is_cash_ledger_synced TINYINT(1) DEFAULT 0,
+            cash_ledger_id INT NULL,
+            job_card_id INT NULL,
+            estimate_id INT NULL,
+            payment_id INT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            KEY idx_staff_id (staff_id),
+            KEY idx_staff_name (staff_name),
+            KEY idx_entry_date (entry_date)
+          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        `);
+
+        // Fix existing 00:00:00 timestamps in cash_ledger
+        try {
+          await conn.query("UPDATE cash_ledger SET entry_date = CONCAT(DATE(entry_date), ' ', TIME(created_at)) WHERE TIME(entry_date) = '00:00:00' AND created_at IS NOT NULL");
+          await conn.query("UPDATE cash_ledger SET entry_date = NOW() WHERE TIME(entry_date) = '00:00:00'");
+        } catch { /* ignore if column missing */ }
+
+        // Auto-correct staff_ledger salary/UPAD entries from debit to credit
+        try {
+          await conn.query(
+            "UPDATE staff_ledger SET credit_amount = debit_amount, debit_amount = 0.00 WHERE (payment_id IS NOT NULL OR description LIKE 'Payment - %' OR veh_no IN ('UPAD', 'SALARY')) AND debit_amount > 0 AND credit_amount = 0"
+          );
+        } catch { /* ignore */ }
+      } catch (err) {
+        console.error('Database migration error:', err.message);
+      } finally {
+        conn.release();
+      }
+      return; // Successfully connected and initialized
+    } catch (err) {
+      console.warn(`[db] MySQL connection attempt ${attempt}/${retries} failed (${err.code || err.message}).`);
+      if (attempt < retries) {
+        console.log(`[db] Retrying in ${delayMs / 1000}s...`);
+        await new Promise(r => setTimeout(r, delayMs));
+      } else {
+        console.error('✖ MySQL connection error after multiple attempts:', err.message);
+      }
+    }
+  }
+}
+
+initDb();
+
+// Periodic heartbeat to prevent MySQL wait_timeout drops
+setInterval(async () => {
+  try {
+    await pool.query('SELECT 1');
+  } catch {
+    // silently catch keep-alive check
+  }
+}, 30000).unref();
+
+module.exports = pool;
