@@ -251,7 +251,7 @@ async function recalculateJobCardTotals(jobCardId, conn = db) {
 router.get('/', async (req, res) => {
   try {
     const { status, completion_type, date, search, page = 1, limit = 50 } = req.query;
-    let where = 'WHERE jc.id NOT IN (SELECT job_card_id FROM invoices_non_gst) AND jc.is_deleted = 0';
+    let where = 'WHERE jc.id NOT IN (SELECT job_card_id FROM invoices_non_gst WHERE deleted_at IS NULL) AND jc.is_deleted = 0';
     const params = [];
 
     if (status && status !== 'all') {
@@ -524,19 +524,42 @@ router.get('/non-gst-list', async (req, res) => {
 });
 
 // DELETE /api/job-cards/non-gst/:id — Soft-delete an individual Non-GST estimate entry
-router.delete('/non-gst/:id(\d+)', async (req, res) => {
+router.delete('/non-gst/:id(\\d+)', async (req, res) => {
+  const conn = await db.getConnection();
   try {
-    const [result] = await db.execute(
-      'UPDATE invoices_non_gst SET deleted_at = NOW() WHERE id = ? AND deleted_at IS NULL',
+    await conn.beginTransaction();
+    const [rows] = await conn.query(
+      'SELECT id, job_card_id FROM invoices_non_gst WHERE id = ? AND deleted_at IS NULL FOR UPDATE',
       [req.params.id]
     );
-    if (result.affectedRows === 0) {
+    if (rows.length === 0) {
+      await conn.rollback();
       return res.status(404).json({ error: 'Estimate record not found or already deleted' });
     }
+    await conn.execute('UPDATE invoices_non_gst SET deleted_at = NOW() WHERE id = ?', [req.params.id]);
+
+    // Un-bill the job card (unless it also has a GST invoice), so it returns to the Job Cards
+    // list as delivered-but-unbilled and stops showing as owed in Pending Payments.
+    // Payments already received are kept: that money really came in.
+    const jobId = rows[0].job_card_id;
+    const [gst] = await conn.query('SELECT id FROM invoices WHERE job_card_id = ? LIMIT 1', [jobId]);
+    if (gst.length === 0) {
+      await conn.execute(
+        `UPDATE job_cards
+         SET completion_type = NULL, final_amount = NULL,
+             status = CASE WHEN status = 'invoiced' THEN 'delivered' ELSE status END
+         WHERE id = ?`,
+        [jobId]
+      );
+    }
+    await conn.commit();
     res.json({ message: 'Estimate entry deleted successfully' });
   } catch (err) {
+    await conn.rollback();
     console.error('DELETE /non-gst/:id error:', err);
     res.status(500).json({ error: 'Failed to delete estimate record' });
+  } finally {
+    conn.release();
   }
 });
 
@@ -626,7 +649,7 @@ router.get('/:id/services', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // GET /api/job-cards/:id — Single job card with full details
 // ═══════════════════════════════════════════════════════════════
-router.get('/:id(\d+)', async (req, res) => {
+router.get('/:id(\\d+)', async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT jc.*, jc.public_token, s.full_name as assigned_staff_name,

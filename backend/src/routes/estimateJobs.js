@@ -554,6 +554,46 @@ router.delete('/:id', async (req, res) => {
   try {
     await conn.beginTransaction();
     const id = parseInt(req.params.id);
+    const [est] = await conn.query('SELECT * FROM estimates WHERE id = ? FOR UPDATE', [id]);
+    if (est.length === 0) {
+      await conn.rollback(); conn.release();
+      return res.status(404).json({ error: 'Estimate not found' });
+    }
+    const estimate = est[0];
+    if (estimate.job_card_id) {
+      await conn.rollback(); conn.release();
+      return res.status(400).json({ error: 'This estimate belongs to a job card. Change or delete it from the job card.' });
+    }
+
+    const [payments] = await conn.query('SELECT id, amount FROM customer_payments WHERE estimate_id = ?', [id]);
+    if (payments.length > 0 && req.user?.role !== 'admin') {
+      await conn.rollback(); conn.release();
+      return res.status(403).json({ error: 'This estimate has payments recorded. Only an admin can delete it.' });
+    }
+
+    // Payments are removed by the database (ON DELETE CASCADE); remove the cash book and
+    // staff ledger lines written for them too, so the books don't keep money for a deleted estimate.
+    // Matched on the exact estimate number token, so EST-1 never matches EST-10.
+    const token = estimate.estimate_no;
+    const mentions = (d) => String(d || '').split(/[\s(),:;]+/).includes(token);
+    const [cash] = await conn.query(
+      "SELECT id, description FROM cash_ledger WHERE entry_type = 'in' AND category IN ('Customer Payment', 'Advance Payment') AND description LIKE ?",
+      [`%${token}%`]
+    );
+    const cashIds = cash.filter(r => mentions(r.description)).map(r => r.id);
+    const payIds = payments.map(p => p.id);
+    const [staff] = await conn.query(
+      'SELECT id, description, cash_ledger_id, estimate_id, payment_id FROM staff_ledger WHERE estimate_id = ? OR payment_id IN (?) OR cash_ledger_id IN (?) OR description LIKE ?',
+      [id, payIds.length ? payIds : [-1], cashIds.length ? cashIds : [-1], `%${token}%`]
+    );
+    const staffIds = staff.filter(r => r.estimate_id === id || payIds.includes(r.payment_id) || cashIds.includes(r.cash_ledger_id) || mentions(r.description)).map(r => r.id);
+    if (staffIds.length) await conn.query('DELETE FROM staff_ledger WHERE id IN (?)', [staffIds]);
+    if (cashIds.length) await conn.query('DELETE FROM cash_ledger WHERE id IN (?)', [cashIds]);
+
+    const paid = payments.reduce((s, p) => s + parseFloat(p.amount || 0), 0);
+    await logAudit(conn, id, 'deleted', req.user,
+      `${token} — ₹${estimate.total_amount}; removed ${payments.length} payment(s) ₹${paid.toFixed(2)}, ${cashIds.length} cash book line(s), ${staffIds.length} staff ledger line(s)`);
+
     await conn.execute('DELETE FROM estimate_services WHERE estimate_id = ?', [id]);
     await conn.execute('DELETE FROM estimates WHERE id = ?', [id]);
     await conn.commit(); conn.release();

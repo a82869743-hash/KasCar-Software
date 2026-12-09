@@ -34,6 +34,23 @@ async function initDb(retries = 5, delayMs = 2000) {
           console.log('Database migration complete.');
         }
 
+        // Columns the code writes that older database files did not have
+        const ensureColumn = async (table, column, ddl) => {
+          const [c] = await conn.query(`SHOW COLUMNS FROM \`${table}\` LIKE ?`, [column]);
+          if (c.length === 0) {
+            await conn.query(`ALTER TABLE \`${table}\` ADD COLUMN ${ddl}`);
+            console.log(`Migrating database: added ${table}.${column}`);
+          }
+        };
+        await ensureColumn('estimates', 'company_name', '`company_name` VARCHAR(200) NULL');
+        await ensureColumn('estimates', 'gstin', '`gstin` VARCHAR(20) NULL');
+        // Audit actions written by the estimate line-item and estimate delete buttons
+        const [act] = await conn.query("SHOW COLUMNS FROM estimate_audit_log LIKE 'action'");
+        if (act.length && !String(act[0].Type).includes("'deleted'")) {
+          await conn.query("ALTER TABLE estimate_audit_log MODIFY `action` ENUM('created','edited','converted','archived','restored','bulk_archived','item_deleted','deleted') NOT NULL");
+          console.log('Migrating database: extended estimate_audit_log.action');
+        }
+
         await conn.query(`
           CREATE TABLE IF NOT EXISTS staff_ledger (
             id INT AUTO_INCREMENT PRIMARY KEY,
