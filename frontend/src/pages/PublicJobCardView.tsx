@@ -135,7 +135,7 @@ export default function PublicJobCardView() {
   return (
     <div className="relative min-h-screen bg-[#060b13] text-slate-100 font-sans pb-16 selection:bg-blue-600 selection:text-white" style={{ fontFamily: "'Outfit', sans-serif" }}>
       {/* Premium Ambient Background Glows */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[400px] bg-[radial-gradient(ellipse_at_top,_rgba(249,115,22,0.12)_0%,_transparent_60%)] pointer-events-none z-0" />
+      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-[400px] bg-[radial-gradient(ellipse_at_top,_rgba(191,110,67,0.12)_0%,_transparent_60%)] pointer-events-none z-0" />
       <div className="absolute bottom-10 right-[-10%] w-[300px] h-[300px] bg-blue-500/5 rounded-full blur-[100px] pointer-events-none" />
 
       <div className="relative max-w-md mx-auto px-4 pt-10 z-10 space-y-6">
@@ -233,7 +233,7 @@ export default function PublicJobCardView() {
                   <div className="flex flex-col items-center flex-shrink-0 relative">
                     <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold transition-all duration-300 border-2 z-10 ${
                       isActive ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400' :
-                      isCurrent ? 'bg-blue-600 border-blue-500 text-white shadow-[0_0_15px_rgba(249,115,22,0.4)]' :
+                      isCurrent ? 'bg-blue-600 border-blue-500 text-white shadow-[0_0_15px_rgba(191,110,67,0.4)]' :
                       'bg-slate-950 border-slate-800/80 text-slate-600'
                     }`}>
                       {isActive ? (
@@ -248,7 +248,7 @@ export default function PublicJobCardView() {
                       <div className={`w-[2px] absolute top-8 bottom-[-8px] transition-all duration-300 ${
                         isActive ? 'bg-emerald-500' : 'bg-slate-800'
                       }`} style={{
-                        backgroundImage: isCurrent ? 'linear-gradient(to bottom, #F97316 30%, rgba(30,41,59,0.3) 70%)' : undefined
+                        backgroundImage: isCurrent ? 'linear-gradient(to bottom, #BF6E43 30%, rgba(30,41,59,0.3) 70%)' : undefined
                       }} />
                     )}
                   </div>

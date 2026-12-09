@@ -201,7 +201,7 @@ export default function Login() {
               type="submit"
               disabled={loading}
               className="w-full text-white font-headline font-bold py-4 rounded-lg shadow-lg shadow-blue-900/30 hover:shadow-blue-900/50 transition-all duration-200 flex items-center justify-center gap-3 disabled:opacity-60 disabled:cursor-not-allowed"
-              style={{ background: 'linear-gradient(135deg, #111111 0%, #F97316 100%)' }}
+              style={{ background: 'linear-gradient(135deg, #111111 0%, #BF6E43 100%)' }}
             >
               {loading ? (
                 <>

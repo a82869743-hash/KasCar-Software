@@ -112,7 +112,7 @@ export const DocumentPrintTemplate: React.FC<DocumentPrintData> = ({
     }}>
       {/* ── Brand Header ── */}
       <div style={{
-        background: 'linear-gradient(135deg, #EA580C 0%, #F97316 100%)',
+        background: 'linear-gradient(135deg, #A85631 0%, #BF6E43 100%)',
         color: '#fff',
         padding: '20px 28px',
         borderRadius: '12px 12px 0 0',
@@ -143,14 +143,14 @@ export const DocumentPrintTemplate: React.FC<DocumentPrintData> = ({
       {/* ── Document Title ── */}
       <div style={{
         background: '#F8FAFC',
-        borderLeft: '4px solid #EA580C',
+        borderLeft: '4px solid #A85631',
         padding: '12px 20px',
         marginBottom: 20,
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
       }}>
-        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#EA580C', letterSpacing: 2 }}>
+        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#A85631', letterSpacing: 2 }}>
           {docTitle}
         </h2>
         <div style={{ textAlign: 'right', fontSize: 11 }}>
@@ -217,7 +217,7 @@ export const DocumentPrintTemplate: React.FC<DocumentPrintData> = ({
           </p>
           <p style={{ fontSize: 14, fontWeight: 700, color: '#111', margin: '0 0 2px' }}>{carName}</p>
           <p style={{ fontSize: 11, color: '#666', margin: 0 }}>
-            Reg: <strong style={{ fontFamily: 'monospace', color: '#EA580C' }}>{job.reg_no}</strong>
+            Reg: <strong style={{ fontFamily: 'monospace', color: '#A85631' }}>{job.reg_no}</strong>
             {job.odometer && <> &nbsp;|&nbsp; KM: {job.odometer}</>}
           </p>
           {job.fuel_type && (
@@ -245,9 +245,9 @@ export const DocumentPrintTemplate: React.FC<DocumentPrintData> = ({
                   fontSize: 10,
                   textTransform: 'uppercase',
                   letterSpacing: 0.5,
-                  color: '#EA580C',
-                  background: '#FFF7ED',
-                  borderBottom: '2px solid #EA580C',
+                  color: '#A85631',
+                  background: '#FBF6F1',
+                  borderBottom: '2px solid #A85631',
                   textAlign: (isNonGst ? i >= 3 : i >= 4) ? 'right' : (isNonGst ? i === 2 : i === 2 || i === 3) ? 'center' : 'left',
                   width: i === 0 ? '4%' : i === 1 ? (isNonGst ? '40%' : '28%') : undefined,
                 }}>
@@ -281,8 +281,8 @@ export const DocumentPrintTemplate: React.FC<DocumentPrintData> = ({
                     <td style={{ padding: '7px 10px', borderBottom: '1px solid #f0f0f0', textAlign: 'center' }}>
                       <span style={{
                         fontSize: 9, fontWeight: 700, padding: '2px 8px', borderRadius: 4,
-                        background: isPartItem ? '#FEF3C7' : '#FFEDD5',
-                        color: isPartItem ? '#92400E' : '#C2410C',
+                        background: isPartItem ? '#FEF3C7' : '#F6EADF',
+                        color: isPartItem ? '#92400E' : '#8C4428',
                         textTransform: 'uppercase',
                       }}>
                         {isPartItem ? 'Part' : 'Labour'}
@@ -359,33 +359,33 @@ export const DocumentPrintTemplate: React.FC<DocumentPrintData> = ({
 
                   {labours.length > 0 && (
                     <>
-                      <tr key="labour-hdr" style={{ background: '#FFF7ED' }}>
-                        <td colSpan={colCount} style={{ padding: '6px 10px', fontSize: 10, fontWeight: 800, color: '#C2410C', textTransform: 'uppercase', borderBottom: '2px solid #FB923C' }}>
+                      <tr key="labour-hdr" style={{ background: '#FBF6F1' }}>
+                        <td colSpan={colCount} style={{ padding: '6px 10px', fontSize: 10, fontWeight: 800, color: '#8C4428', textTransform: 'uppercase', borderBottom: '2px solid #CF8D63' }}>
                           🔧 Labour / Services
                         </td>
                       </tr>
                       {labours.map((s: any) => renderItemRow(s))}
                       {!isNonGst && (
                         <tr key="labour-taxable" style={{ background: '#fff' }}>
-                          <td colSpan={colCount - 1} style={{ padding: '4px 10px', textAlign: 'right', fontSize: 9, color: '#C2410C' }}>Labour Taxable Value</td>
-                          <td style={{ padding: '4px 10px', textAlign: 'right', fontFamily: 'monospace', color: '#C2410C', fontSize: 9.5 }}>{fmt(lTot.taxableVal)}</td>
+                          <td colSpan={colCount - 1} style={{ padding: '4px 10px', textAlign: 'right', fontSize: 9, color: '#8C4428' }}>Labour Taxable Value</td>
+                          <td style={{ padding: '4px 10px', textAlign: 'right', fontFamily: 'monospace', color: '#8C4428', fontSize: 9.5 }}>{fmt(lTot.taxableVal)}</td>
                         </tr>
                       )}
                       {!isNonGst && (
                         <tr key="labour-gst" style={{ background: '#fff' }}>
-                          <td colSpan={colCount - 1} style={{ padding: '4px 10px', textAlign: 'right', fontSize: 9, color: '#C2410C' }}>Labour GST Total</td>
-                          <td style={{ padding: '4px 10px', textAlign: 'right', fontFamily: 'monospace', color: '#C2410C', fontSize: 9.5 }}>{fmt(lTot.gstTotal)}</td>
+                          <td colSpan={colCount - 1} style={{ padding: '4px 10px', textAlign: 'right', fontSize: 9, color: '#8C4428' }}>Labour GST Total</td>
+                          <td style={{ padding: '4px 10px', textAlign: 'right', fontFamily: 'monospace', color: '#8C4428', fontSize: 9.5 }}>{fmt(lTot.gstTotal)}</td>
                         </tr>
                       )}
                       {lTot.discTotal > 0 && (
                         <tr key="labour-disc" style={{ background: '#fff' }}>
-                          <td colSpan={colCount - 1} style={{ padding: '4px 10px', textAlign: 'right', fontSize: 9, color: '#C2410C' }}>Labour Discount Total</td>
-                          <td style={{ padding: '4px 10px', textAlign: 'right', fontFamily: 'monospace', color: '#C2410C', fontSize: 9.5 }}>{fmt(lTot.discTotal)}</td>
+                          <td colSpan={colCount - 1} style={{ padding: '4px 10px', textAlign: 'right', fontSize: 9, color: '#8C4428' }}>Labour Discount Total</td>
+                          <td style={{ padding: '4px 10px', textAlign: 'right', fontFamily: 'monospace', color: '#8C4428', fontSize: 9.5 }}>{fmt(lTot.discTotal)}</td>
                         </tr>
                       )}
                       <tr key="labour-sub" style={{ background: '#fff' }}>
-                        <td colSpan={colCount - 1} style={{ padding: '5px 10px', textAlign: 'right', fontWeight: 800, fontSize: 10, color: '#C2410C' }}>Labour Subtotal {isNonGst ? '' : '(Incl. GST)'}</td>
-                        <td style={{ padding: '5px 10px', textAlign: 'right', fontWeight: 800, fontFamily: 'monospace', color: '#C2410C', borderBottom: '2px solid #FB923C' }}>{fmt(lTot.subtotal)}</td>
+                        <td colSpan={colCount - 1} style={{ padding: '5px 10px', textAlign: 'right', fontWeight: 800, fontSize: 10, color: '#8C4428' }}>Labour Subtotal {isNonGst ? '' : '(Incl. GST)'}</td>
+                        <td style={{ padding: '5px 10px', textAlign: 'right', fontWeight: 800, fontFamily: 'monospace', color: '#8C4428', borderBottom: '2px solid #CF8D63' }}>{fmt(lTot.subtotal)}</td>
                       </tr>
                     </>
                   )}
@@ -400,7 +400,7 @@ export const DocumentPrintTemplate: React.FC<DocumentPrintData> = ({
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 20, marginBottom: 20 }}>
         <div style={{ flex: 1, fontSize: 11, color: '#4B5563' }}>
           <p style={{ margin: '0 0 4px', fontWeight: 700 }}>Amount in Words:</p>
-          <p style={{ margin: 0, fontStyle: 'italic', color: '#EA580C', fontWeight: 600 }}>{amountInWords}</p>
+          <p style={{ margin: 0, fontStyle: 'italic', color: '#A85631', fontWeight: 600 }}>{amountInWords}</p>
           {totalAdvance > 0 && (
             <p style={{ margin: '8px 0 0', fontSize: 10, color: '#059669', fontWeight: 600 }}>
               ✓ Advance Paid: ₹ {fmt(totalAdvance)}
@@ -425,7 +425,7 @@ export const DocumentPrintTemplate: React.FC<DocumentPrintData> = ({
                   <td style={{ padding: '3px 0', textAlign: 'right', fontFamily: 'monospace', color: '#D97706' }}>₹ {fmt(taxTotal)}</td>
                 </tr>
               )}
-              <tr style={{ borderTop: '2px solid #EA580C', fontWeight: 800, fontSize: 13, color: '#EA580C' }}>
+              <tr style={{ borderTop: '2px solid #A85631', fontWeight: 800, fontSize: 13, color: '#A85631' }}>
                 <td style={{ padding: '6px 0' }}>Grand Total:</td>
                 <td style={{ padding: '6px 0', textAlign: 'right', fontFamily: 'monospace' }}>₹ {fmt(grandTotal)}</td>
               </tr>

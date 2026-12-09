@@ -10,13 +10,13 @@
 /* ═══════════════════════════════════════════════════════════════ */
 @layer base {
   :root {
-    --gradient-blue: linear-gradient(135deg, #EA580C 0%, #FB923C 100%);
-    --gradient-cyan: linear-gradient(135deg, #EA580C 0%, #FDBA74 100%);
+    --gradient-blue: linear-gradient(135deg, #A85631 0%, #CF8D63 100%);
+    --gradient-cyan: linear-gradient(135deg, #A85631 0%, #DFB393 100%);
     --gradient-purple: linear-gradient(135deg, #7C3AED 0%, #A78BFA 100%);
     --gradient-green: linear-gradient(135deg, #059669 0%, #34D399 100%);
-    --gradient-orange: linear-gradient(135deg, #EA580C 0%, #FB923C 100%);
+    --gradient-orange: linear-gradient(135deg, #A85631 0%, #CF8D63 100%);
     --gradient-glass: linear-gradient(135deg, rgba(255,255,255,0.9), rgba(255,255,255,0.7));
-    --shadow-primary: 0 8px 24px rgba(234, 88, 12, 0.15);
+    --shadow-primary: 0 8px 24px rgba(168, 86, 49, 0.15);
 
     --bg-background: #F5F5F5;
     --bg-surface: #FAFAFA;
@@ -81,11 +81,11 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(234, 88, 12, 0.15);
+    background: rgba(168, 86, 49, 0.15);
     border-radius: 100px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(234, 88, 12, 0.3);
+    background: rgba(168, 86, 49, 0.3);
   }
 }
 
@@ -145,8 +145,8 @@
   }
 
   .metric-rfe { background: linear-gradient(135deg, #F59E0B 0%, #FBBF24 100%); }
-  .metric-estimate { background: linear-gradient(135deg, #EA580C 0%, #FB923C 100%); }
-  .metric-spares { background: linear-gradient(135deg, #EA580C 0%, #FB923C 100%); }
+  .metric-estimate { background: linear-gradient(135deg, #A85631 0%, #CF8D63 100%); }
+  .metric-spares { background: linear-gradient(135deg, #A85631 0%, #CF8D63 100%); }
   .metric-wip { background: linear-gradient(135deg, #7C3AED 0%, #A78BFA 100%); }
   .metric-ready { background: linear-gradient(135deg, #059669 0%, #34D399 100%); }
 
@@ -156,11 +156,11 @@
   }
   .status-rfe { @apply bg-amber-50 text-amber-700 border border-amber-200; }
   .status-estimation { @apply bg-violet-50 text-violet-700 border border-violet-200; }
-  .status-spares { @apply bg-orange-50 text-orange-700 border border-orange-200; }
+  .status-spares { @apply bg-rose-50 text-rose-700 border border-rose-200; }
   .status-wip { @apply bg-blue-50 text-blue-700 border border-blue-200; }
   .status-ready { @apply bg-emerald-50 text-emerald-700 border border-emerald-200; }
-  .status-delivered { @apply bg-cyan-50 text-cyan-700 border border-cyan-200; }
-  .status-invoiced { @apply bg-indigo-50 text-indigo-700 border border-indigo-200; }
+  .status-delivered { @apply bg-teal-50 text-teal-700 border border-teal-200; }
+  .status-invoiced { @apply bg-slate-100 text-slate-700 border border-slate-200; }
 
   /* ─── Buttons ─── */
   .btn-primary {
@@ -168,10 +168,10 @@
            shadow-button hover:shadow-button-hover transition-all duration-200
            active:scale-[0.97] disabled:opacity-60 disabled:cursor-not-allowed
            flex items-center gap-2 justify-center;
-    background-image: linear-gradient(135deg, #EA580C 0%, #F97316 100%);
+    background-image: linear-gradient(135deg, #A85631 0%, #BF6E43 100%);
   }
   .btn-primary:hover:not(:disabled) {
-    background-image: linear-gradient(135deg, #C2410C 0%, #FB923C 100%);
+    background-image: linear-gradient(135deg, #8C4428 0%, #CF8D63 100%);
   }
 
   .btn-secondary {
@@ -268,7 +268,7 @@
   }
   .sidebar-link.active {
     @apply bg-primary text-white font-bold shadow-button;
-    background-image: linear-gradient(135deg, #EA580C 0%, #F97316 100%);
+    background-image: linear-gradient(135deg, #A85631 0%, #BF6E43 100%);
   }
 
   /* ─── Search Bar ─── */
@@ -301,20 +301,20 @@
 @layer utilities {
   .text-gradient-blue {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, #EA580C 0%, #FB923C 100%);
+    background-image: linear-gradient(135deg, #A85631 0%, #CF8D63 100%);
   }
   .text-gradient-cyan {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, #EA580C 0%, #FDBA74 100%);
+    background-image: linear-gradient(135deg, #A85631 0%, #DFB393 100%);
   }
   .bg-gradient-blue {
-    background-image: linear-gradient(135deg, #EA580C 0%, #FB923C 100%);
+    background-image: linear-gradient(135deg, #A85631 0%, #CF8D63 100%);
   }
   .bg-gradient-sidebar {
-    background-image: linear-gradient(180deg, #0A0A0A 0%, #171717 100%);
+    background-image: linear-gradient(180deg, #1C1917 0%, #292524 100%);
   }
   .border-gradient {
-    border-image: linear-gradient(135deg, #EA580C, #FB923C) 1;
+    border-image: linear-gradient(135deg, #A85631, #CF8D63) 1;
   }
   .hover-lift {
     @apply transition-all duration-300;
@@ -452,15 +452,15 @@
   @apply bg-white/5 text-neon-blue;
 }
 .dark .sidebar-link.active {
-  background-image: linear-gradient(135deg, #C2410C 0%, #FB923C 100%);
-  @apply shadow-[0_4px_14px_rgba(249,115,22,0.4)];
+  background-image: linear-gradient(135deg, #8C4428 0%, #CF8D63 100%);
+  @apply shadow-[0_4px_14px_rgba(191,110,67,0.4)];
 }
 .dark .btn-primary {
-  background-image: linear-gradient(135deg, #EA580C 0%, #F97316 100%);
+  background-image: linear-gradient(135deg, #A85631 0%, #BF6E43 100%);
   @apply shadow-button;
 }
 .dark .btn-primary:hover:not(:disabled) {
-  background-image: linear-gradient(135deg, #C2410C 0%, #FB923C 100%);
+  background-image: linear-gradient(135deg, #8C4428 0%, #CF8D63 100%);
 }
 .dark .btn-ghost {
   @apply text-slate-600 hover:bg-slate-50 hover:text-primary;
@@ -484,9 +484,9 @@
 
 /* Dark mode scrollbar */
 .dark ::-webkit-scrollbar-thumb {
-  background: rgba(234, 88, 12, 0.15);
+  background: rgba(168, 86, 49, 0.15);
 }
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(234, 88, 12, 0.3);
+  background: rgba(168, 86, 49, 0.3);
 }
 

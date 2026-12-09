@@ -262,7 +262,7 @@ export default function PrintView() {
 
   const toolbar = (
     <div className="print-toolbar no-print" style={{
-      background: 'rgba(234, 88, 12, 0.95)',
+      background: 'rgba(168, 86, 49, 0.95)',
       backdropFilter: 'blur(8px)',
       padding: '12px 24px',
       display: 'flex',
@@ -287,7 +287,7 @@ export default function PrintView() {
           onClick={() => window.print()}
           style={{
             background: '#ffffff',
-            color: '#EA580C',
+            color: '#A85631',
             border: 'none',
             padding: '8px 18px',
             borderRadius: '6px',
@@ -458,7 +458,7 @@ export default function PrintView() {
               style={{ height: '55px', objectFit: 'contain', position: 'absolute', left: '0', top: '50%', transform: 'translateY(-50%)' }}
             />
             <div style={{ textAlign: 'center' }}>
-              <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 900, color: '#EA580C', letterSpacing: '1px', lineHeight: '1.1' }}>
+              <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 900, color: '#A85631', letterSpacing: '1px', lineHeight: '1.1' }}>
                 {businessInfo.business_name.toUpperCase()}
               </h1>
               <p style={{ margin: '3px 0 0', fontSize: '10px', color: '#475569', fontWeight: 500 }}>
@@ -472,13 +472,13 @@ export default function PrintView() {
           <div style={{ 
             width: '100%', 
             textAlign: 'center', 
-            borderTop: '2px solid #EA580C', 
-            borderBottom: '2px solid #EA580C', 
+            borderTop: '2px solid #A85631', 
+            borderBottom: '2px solid #A85631', 
             padding: '4px 0', 
             margin: '10px 0',
             fontSize: '15px', 
             fontWeight: '800', 
-            color: '#EA580C', 
+            color: '#A85631', 
             letterSpacing: '2px'
           }}>
             {isWorkOrder ? 'WORK ORDER' : 'JOB CARD'}
@@ -495,7 +495,7 @@ export default function PrintView() {
             <tr>
               {/* Left Column: Business Details */}
               <td rowSpan={3} style={{ width: '40%', border: '1px solid #000', padding: '8px 10px', verticalAlign: 'top', lineHeight: '1.4' }}>
-                <div style={{ fontWeight: '800', fontSize: '12px', color: '#EA580C', marginBottom: '3px' }}>
+                <div style={{ fontWeight: '800', fontSize: '12px', color: '#A85631', marginBottom: '3px' }}>
                   {businessInfo.business_name.toUpperCase()}
                 </div>
                 <div style={{ color: '#334155', fontSize: '9.5px' }}>
@@ -507,22 +507,22 @@ export default function PrintView() {
               </td>
               {/* Right Column, Row 1 */}
               <td style={{ width: '30%', border: '1px solid #000', padding: '5px 8px', verticalAlign: 'top' }}>
-                <span style={{ fontSize: '9px', color: '#EA580C', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Job Card No:</span>
+                <span style={{ fontSize: '9px', color: '#A85631', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Job Card No:</span>
                 <span style={{ fontSize: '11px', fontWeight: 700, color: '#1e293b', fontFamily: 'monospace' }}>{job.job_no}</span>
               </td>
               <td style={{ width: '30%', border: '1px solid #000', padding: '5px 8px', verticalAlign: 'top' }}>
-                <span style={{ fontSize: '9px', color: '#EA580C', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Date:</span>
+                <span style={{ fontSize: '9px', color: '#A85631', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Date:</span>
                 <span style={{ fontSize: '11px', fontWeight: 700, color: '#1e293b' }}>{formatDateLabel(job.job_date)}</span>
               </td>
             </tr>
             <tr>
               {/* Right Column, Row 2 */}
               <td style={{ border: '1px solid #000', padding: '5px 8px', verticalAlign: 'top' }}>
-                <span style={{ fontSize: '9px', color: '#EA580C', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Vehicle No:</span>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: '#EA580C', fontFamily: 'monospace' }}>{job.reg_no}</span>
+                <span style={{ fontSize: '9px', color: '#A85631', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Vehicle No:</span>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: '#A85631', fontFamily: 'monospace' }}>{job.reg_no}</span>
               </td>
               <td style={{ border: '1px solid #000', padding: '5px 8px', verticalAlign: 'top' }}>
-                <span style={{ fontSize: '9px', color: '#EA580C', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Service Type:</span>
+                <span style={{ fontSize: '9px', color: '#A85631', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Service Type:</span>
                 <span style={{ fontSize: '11px', fontWeight: 700, color: '#1e293b' }}>{job.service_type || 'Running Repair'}</span>
               </td>
             </tr>
@@ -533,24 +533,24 @@ export default function PrintView() {
                   <>
                     <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                       <div>
-                        <span style={{ fontSize: '8px', color: '#EA580C', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Advisor:</span>
+                        <span style={{ fontSize: '8px', color: '#A85631', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Advisor:</span>
                         <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#1e293b' }}>{job.service_advisor || '—'}</span>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        <span style={{ fontSize: '8px', color: '#EA580C', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Mechanic:</span>
+                        <span style={{ fontSize: '8px', color: '#A85631', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Mechanic:</span>
                         <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#1e293b' }}>{job.assigned_staff_name || '—'}</span>
                       </div>
                     </div>
                   </>
                 ) : (
                   <>
-                    <span style={{ fontSize: '9px', color: '#EA580C', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Advisor Name:</span>
+                    <span style={{ fontSize: '9px', color: '#A85631', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Advisor Name:</span>
                     <span style={{ fontSize: '11px', fontWeight: 700, color: '#1e293b' }}>{job.service_advisor || job.assigned_staff_name || '—'}</span>
                   </>
                 )}
               </td>
               <td style={{ border: '1px solid #000', padding: '5px 8px', verticalAlign: 'top' }}>
-                <span style={{ fontSize: '9px', color: '#EA580C', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Est. Delivery:</span>
+                <span style={{ fontSize: '9px', color: '#A85631', fontWeight: 700, display: 'block', textTransform: 'uppercase' }}>Est. Delivery:</span>
                 <span style={{ fontSize: '11px', fontWeight: 700, color: '#1e293b' }}>{formatDateLabel(job.estimated_delivery)}</span>
               </td>
             </tr>
@@ -560,23 +560,23 @@ export default function PrintView() {
                 <div style={{ fontSize: '10px', color: '#334155' }}>
                   {job.company_name && (
                     <>
-                      <strong style={{ color: '#EA580C', fontSize: '9.5px', textTransform: 'uppercase' }}>Company Name:</strong> <span style={{ fontSize: '11px', fontWeight: 'bold' }}>{job.company_name}</span><br />
+                      <strong style={{ color: '#A85631', fontSize: '9.5px', textTransform: 'uppercase' }}>Company Name:</strong> <span style={{ fontSize: '11px', fontWeight: 'bold' }}>{job.company_name}</span><br />
                     </>
                   )}
                   {job.gstin && (
                     <>
-                      <strong style={{ color: '#EA580C', fontSize: '9.5px', textTransform: 'uppercase' }}>GSTIN:</strong> <span style={{ fontSize: '11px', fontWeight: 'bold', fontFamily: 'monospace' }}>{job.gstin}</span><br />
+                      <strong style={{ color: '#A85631', fontSize: '9.5px', textTransform: 'uppercase' }}>GSTIN:</strong> <span style={{ fontSize: '11px', fontWeight: 'bold', fontFamily: 'monospace' }}>{job.gstin}</span><br />
                     </>
                   )}
-                  <strong style={{ color: '#EA580C', fontSize: '9.5px', textTransform: 'uppercase' }}>Customer Name:</strong> <span style={{ fontSize: '11px', fontWeight: 'bold' }}>{job.owner_name}</span><br />
-                  <strong style={{ color: '#EA580C', fontSize: '9.5px', textTransform: 'uppercase' }}>Mobile No:</strong> <span style={{ fontFamily: 'monospace' }}>{isWorkOrder && job.mobile_no ? `******${job.mobile_no.slice(-4)}` : job.mobile_no}</span><br />
+                  <strong style={{ color: '#A85631', fontSize: '9.5px', textTransform: 'uppercase' }}>Customer Name:</strong> <span style={{ fontSize: '11px', fontWeight: 'bold' }}>{job.owner_name}</span><br />
+                  <strong style={{ color: '#A85631', fontSize: '9.5px', textTransform: 'uppercase' }}>Mobile No:</strong> <span style={{ fontFamily: 'monospace' }}>{isWorkOrder && job.mobile_no ? `******${job.mobile_no.slice(-4)}` : job.mobile_no}</span><br />
                   {job.alt_mobile && (
                     <>
-                      <strong style={{ color: '#EA580C', fontSize: '9.5px', textTransform: 'uppercase' }}>Alt Mobile:</strong> {job.alt_mobile}<br />
+                      <strong style={{ color: '#A85631', fontSize: '9.5px', textTransform: 'uppercase' }}>Alt Mobile:</strong> {job.alt_mobile}<br />
                     </>
                   )}
-                  <strong style={{ color: '#EA580C', fontSize: '9.5px', textTransform: 'uppercase' }}>Email:</strong> {job.cust_email || '—'}<br />
-                  <strong style={{ color: '#EA580C', fontSize: '9.5px', textTransform: 'uppercase' }}>Address:</strong> {[job.address_line, job.colony_street, job.city, job.state, job.pincode].filter(Boolean).join(', ') || '—'}
+                  <strong style={{ color: '#A85631', fontSize: '9.5px', textTransform: 'uppercase' }}>Email:</strong> {job.cust_email || '—'}<br />
+                  <strong style={{ color: '#A85631', fontSize: '9.5px', textTransform: 'uppercase' }}>Address:</strong> {[job.address_line, job.colony_street, job.city, job.state, job.pincode].filter(Boolean).join(', ') || '—'}
                 </div>
               </td>
               {/* Right Column, Row 4 (Vehicle Specs) */}
@@ -585,10 +585,10 @@ export default function PrintView() {
                   <strong style={{ color: '#1e293b' }}>Vehicle:</strong> <span style={{ fontWeight: 800, textTransform: 'uppercase', color: '#0f172a' }}>{vehicleName}</span>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 15px', fontSize: '9.5px', color: '#334155' }}>
-                  <span><strong style={{ color: '#EA580C', textTransform: 'uppercase' }}>Kilometer:</strong> <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{job.odometer ? parseInt(job.odometer).toLocaleString() : '—'}</span></span>
-                  <span><strong style={{ color: '#EA580C', textTransform: 'uppercase' }}>Color:</strong> <span style={{ fontWeight: 700 }}>{job.vehicle_color || '—'}</span></span>
-                  <span><strong style={{ color: '#EA580C', textTransform: 'uppercase' }}>Fuel:</strong> <span style={{ fontWeight: 700 }}>{job.fuel_type || '—'}</span></span>
-                  <span><strong style={{ color: '#EA580C', textTransform: 'uppercase' }}>VIN:</strong> <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{job.vin || '—'}</span></span>
+                  <span><strong style={{ color: '#A85631', textTransform: 'uppercase' }}>Kilometer:</strong> <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{job.odometer ? parseInt(job.odometer).toLocaleString() : '—'}</span></span>
+                  <span><strong style={{ color: '#A85631', textTransform: 'uppercase' }}>Color:</strong> <span style={{ fontWeight: 700 }}>{job.vehicle_color || '—'}</span></span>
+                  <span><strong style={{ color: '#A85631', textTransform: 'uppercase' }}>Fuel:</strong> <span style={{ fontWeight: 700 }}>{job.fuel_type || '—'}</span></span>
+                  <span><strong style={{ color: '#A85631', textTransform: 'uppercase' }}>VIN:</strong> <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>{job.vin || '—'}</span></span>
                 </div>
               </td>
             </tr>
@@ -596,16 +596,16 @@ export default function PrintView() {
               {/* Right Column, Row 5 (Arrival, Advance, Fuel, Insurance) */}
               <td colSpan={2} style={{ border: '1px solid #000', padding: '5px 8px', verticalAlign: 'middle' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px', fontSize: '9.5px', color: '#334155' }}>
-                  <span><strong style={{ color: '#EA580C', textTransform: 'uppercase' }}>Arrival Date:</strong> {formatDateLabel(job.job_date)}</span>
-                  <span><strong style={{ color: '#EA580C', textTransform: 'uppercase' }}>Adv. Amount:</strong> {totalAdvFull > 0 ? formatCurrency(totalAdvFull) : '—'}</span>
+                  <span><strong style={{ color: '#A85631', textTransform: 'uppercase' }}>Arrival Date:</strong> {formatDateLabel(job.job_date)}</span>
+                  <span><strong style={{ color: '#A85631', textTransform: 'uppercase' }}>Adv. Amount:</strong> {totalAdvFull > 0 ? formatCurrency(totalAdvFull) : '—'}</span>
                   {job.fuel_type?.toLowerCase() === 'electric' ? (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                      <strong style={{ color: '#EA580C', textTransform: 'uppercase' }}>EV Charge %:</strong>
+                      <strong style={{ color: '#A85631', textTransform: 'uppercase' }}>EV Charge %:</strong>
                       <span style={{ fontWeight: 700 }}>{(job as any).charging_pct !== undefined ? `${(job as any).charging_pct}%` : '—'}</span>
                     </span>
                   ) : (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                      <strong style={{ color: '#EA580C', textTransform: 'uppercase' }}>Fuel Level:</strong>
+                      <strong style={{ color: '#A85631', textTransform: 'uppercase' }}>Fuel Level:</strong>
                       <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                         <input type="checkbox" checked={fuelE} readOnly style={{ margin: 0, width: '11px', height: '11px' }} /> E
                       </span>
@@ -628,7 +628,7 @@ export default function PrintView() {
           {/* Customer Concerns */}
           <div style={{ flex: 1 }}>
             <div style={{ 
-              backgroundColor: '#EA580C', 
+              backgroundColor: '#A85631', 
               color: 'white', 
               padding: '4px 28px 4px 10px', 
               fontWeight: '800', 
@@ -644,7 +644,7 @@ export default function PrintView() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               {concernLines.map((c) => (
                 <div key={c.num} style={{ borderBottom: '1px dotted #cbd5e1', paddingBottom: '2px', display: 'flex', alignItems: 'flex-end', minHeight: '20px' }}>
-                  <span style={{ fontWeight: '700', color: '#EA580C', marginRight: '6px', minWidth: '15px', fontSize: '10px' }}>{c.num}.</span>
+                  <span style={{ fontWeight: '700', color: '#A85631', marginRight: '6px', minWidth: '15px', fontSize: '10px' }}>{c.num}.</span>
                   <span style={{ fontWeight: '500', color: '#1e293b', fontSize: '10.5px' }}>{c.text}</span>
                 </div>
               ))}
@@ -654,7 +654,7 @@ export default function PrintView() {
           {/* Recommended Services */}
           <div style={{ flex: 1 }}>
             <div style={{ 
-              backgroundColor: '#EA580C', 
+              backgroundColor: '#A85631', 
               color: 'white', 
               padding: '4px 28px 4px 10px', 
               fontWeight: '800', 
@@ -670,10 +670,10 @@ export default function PrintView() {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0' }}>
               {recommendedServices.map((svc, idx) => (
                 <div key={idx} style={{ display: 'flex', alignItems: 'center', borderBottom: '1px dotted #cbd5e1', padding: '3px 0', minHeight: '20px' }}>
-                  <input type="checkbox" checked={svc.checked} readOnly style={{ margin: '0 6px 0 0', width: '11px', height: '11px', accentColor: '#EA580C' }} />
+                  <input type="checkbox" checked={svc.checked} readOnly style={{ margin: '0 6px 0 0', width: '11px', height: '11px', accentColor: '#A85631' }} />
                   <span style={{ fontWeight: '600', color: '#334155', fontSize: '10px' }}>{svc.label}</span>
                   <span style={{ flexGrow: 1, borderBottom: '1px dotted #e2e8f0', margin: '0 6px', alignSelf: 'flex-end', marginBottom: '2px' }}></span>
-                  <span style={{ fontWeight: '700', color: '#EA580C', fontFamily: 'monospace', whiteSpace: 'nowrap', fontSize: '9px' }}>{svc.detail}</span>
+                  <span style={{ fontWeight: '700', color: '#A85631', fontFamily: 'monospace', whiteSpace: 'nowrap', fontSize: '9px' }}>{svc.detail}</span>
                 </div>
               ))}
             </div>
@@ -683,7 +683,7 @@ export default function PrintView() {
         {/* ── Estimate / Task List Table ── */}
         <div style={{ marginBottom: '15px' }}>
           <div style={{ 
-            backgroundColor: '#EA580C', 
+            backgroundColor: '#A85631', 
             color: 'white', 
             padding: '4px 28px 4px 10px', 
             fontWeight: '800', 
@@ -699,7 +699,7 @@ export default function PrintView() {
           <table style={{ width: '100%', borderCollapse: 'collapse', border: '2px solid #000', fontSize: '10.5px' }}>
             {isWorkOrder ? (
               <thead>
-                <tr style={{ backgroundColor: '#EA580C', color: 'white' }}>
+                <tr style={{ backgroundColor: '#A85631', color: 'white' }}>
                   <th style={{ border: '1px solid #000', padding: '5px 8px', width: '8%', textAlign: 'center', fontWeight: '800' }}>SL</th>
                   <th style={{ border: '1px solid #000', padding: '5px 8px', width: '22%', textAlign: 'left', fontWeight: '800' }}>Category</th>
                   <th style={{ border: '1px solid #000', padding: '5px 8px', width: '15%', textAlign: 'center', fontWeight: '800' }}>Type</th>
@@ -709,7 +709,7 @@ export default function PrintView() {
               </thead>
             ) : (
               <thead>
-                <tr style={{ backgroundColor: '#EA580C', color: 'white' }}>
+                <tr style={{ backgroundColor: '#A85631', color: 'white' }}>
                   <th style={{ border: '1px solid #000', padding: '5px 8px', width: '8%', textAlign: 'center', fontWeight: '800' }}>SL No.</th>
                   <th style={{ border: '1px solid #000', padding: '5px 8px', width: '18%', textAlign: 'left', fontWeight: '800' }}>Category</th>
                   <th style={{ border: '1px solid #000', padding: '5px 8px', width: '50%', textAlign: 'left', fontWeight: '800' }}>Job / Part Description</th>
@@ -743,11 +743,11 @@ export default function PrintView() {
                 ))
               )}
               {!isWorkOrder && (
-                <tr style={{ height: '26px', backgroundColor: '#FFF7ED' }}>
-                  <td colSpan={3} style={{ border: '1px solid #000', padding: '4px 10px', textAlign: 'right', fontWeight: '800', color: '#EA580C', fontSize: '11px', textTransform: 'uppercase' }}>
+                <tr style={{ height: '26px', backgroundColor: '#FBF6F1' }}>
+                  <td colSpan={3} style={{ border: '1px solid #000', padding: '4px 10px', textAlign: 'right', fontWeight: '800', color: '#A85631', fontSize: '11px', textTransform: 'uppercase' }}>
                     Total Amount
                   </td>
-                  <td style={{ border: '1px solid #000', padding: '4px 10px', textAlign: 'right', fontWeight: '900', color: '#EA580C', fontSize: '12px', fontFamily: 'monospace' }}>
+                  <td style={{ border: '1px solid #000', padding: '4px 10px', textAlign: 'right', fontWeight: '900', color: '#A85631', fontSize: '12px', fontFamily: 'monospace' }}>
                     {formatCurrency(estimateTotal)}
                   </td>
                 </tr>
@@ -764,10 +764,10 @@ export default function PrintView() {
         {/* ── Repair Instruction (Only for Work Order) ── */}
         {isWorkOrder && (
           <div style={{ marginTop: '15px', pageBreakInside: 'avoid' }}>
-            <div style={{ fontWeight: '800', fontSize: '10.5px', color: '#EA580C', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '5px' }}>
+            <div style={{ fontWeight: '800', fontSize: '10.5px', color: '#A85631', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '5px' }}>
               Repair Instruction
             </div>
-            <div style={{ border: '1px solid #EA580C', borderRadius: '4px', minHeight: '65px', padding: '6px 10px', boxSizing: 'border-box' }}>
+            <div style={{ border: '1px solid #A85631', borderRadius: '4px', minHeight: '65px', padding: '6px 10px', boxSizing: 'border-box' }}>
               <div style={{ borderBottom: '1px dotted #cbd5e1', height: '18px' }}></div>
               <div style={{ borderBottom: '1px dotted #cbd5e1', height: '18px' }}></div>
             </div>
@@ -777,10 +777,10 @@ export default function PrintView() {
         {/* ── Terms & Conditions (Only for Job Card / Estimate) ── */}
         {!isWorkOrder && (
           <div style={{ marginTop: '15px', pageBreakInside: 'avoid' }}>
-            <div style={{ fontWeight: '800', fontSize: '10.5px', color: '#EA580C', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '5px' }}>
+            <div style={{ fontWeight: '800', fontSize: '10.5px', color: '#A85631', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '5px' }}>
               Terms & Conditions
             </div>
-            <div style={{ backgroundColor: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: '6px', padding: '8px 12px', fontSize: '9.5px', lineHeight: '1.4', color: '#0369a1', marginBottom: '8px', fontWeight: '500' }}>
+            <div style={{ backgroundColor: '#FBF6F1', border: '1px solid #ECD3BE', borderRadius: '6px', padding: '8px 12px', fontSize: '9.5px', lineHeight: '1.4', color: '#0369a1', marginBottom: '8px', fontWeight: '500' }}>
               This is a system-generated job card. All work descriptions, parts and amounts above have been discussed with and acknowledged by the customer. No physical signature is required.
             </div>
             <ul style={{ fontSize: '8.5px', lineHeight: '1.4', color: '#475569', paddingLeft: '12px', margin: 0 }}>
@@ -793,7 +793,7 @@ export default function PrintView() {
 
         {/* ── Footer ── */}
         <div style={{ 
-          backgroundColor: '#EA580C', 
+          backgroundColor: '#A85631', 
           color: 'white', 
           padding: '6px 12px', 
           textAlign: 'center', 
@@ -811,7 +811,7 @@ export default function PrintView() {
         {mediaItems.length > 0 && (
           <div style={{ pageBreakBefore: 'always', paddingTop: '20px' }}>
             <div style={{ 
-              backgroundColor: '#EA580C', 
+              backgroundColor: '#A85631', 
               color: 'white', 
               padding: '4px 28px 4px 10px', 
               fontWeight: '800', 
@@ -1157,7 +1157,7 @@ export default function PrintView() {
                       <tr key={s.id || `svc-${rowIdx}`}>
                         <td style={{ border: '1px solid #000', padding: '5px 4px', textAlign: 'center' }}>{rowIdx}</td>
                         <td style={{ border: '1px solid #000', padding: '5px 8px', fontWeight: '600' }}>{s.service_name}</td>
-                        <td style={{ border: '1px solid #000', padding: '5px 8px', textAlign: 'center', textTransform: 'capitalize', fontWeight: 'bold', color: s.item_type === 'part' ? '#D97706' : '#F97316' }}>
+                        <td style={{ border: '1px solid #000', padding: '5px 8px', textAlign: 'center', textTransform: 'capitalize', fontWeight: 'bold', color: s.item_type === 'part' ? '#D97706' : '#BF6E43' }}>
                           {s.description || (s.item_type === 'part' ? 'Part' : 'Labour')}
                         </td>
                         <td style={{ border: '1px solid #000', padding: '5px 6px', textAlign: 'center', fontFamily: 'monospace' }}>{s.hsn_sac || '—'}</td>
@@ -1204,31 +1204,31 @@ export default function PrintView() {
                       )}
                       {labours.length > 0 && (
                         <>
-                          <tr key="labour-hdr" style={{ background: '#FFF7ED' }}>
-                            <td colSpan={9} style={{ padding: '6px 8px', fontSize: '9px', fontWeight: 800, color: '#C2410C', letterSpacing: '1px', textTransform: 'uppercase', borderBottom: '2px solid #FB923C', border: '1px solid #000' }}>
+                          <tr key="labour-hdr" style={{ background: '#FBF6F1' }}>
+                            <td colSpan={9} style={{ padding: '6px 8px', fontSize: '9px', fontWeight: 800, color: '#8C4428', letterSpacing: '1px', textTransform: 'uppercase', borderBottom: '2px solid #CF8D63', border: '1px solid #000' }}>
                               🔧 Labour / Services
                             </td>
                           </tr>
                           {labours.map((s: any) => renderRow(s))}
                           {!isNonGst && (
                             <tr key="labour-taxable" style={{ background: 'none' }}>
-                              <td colSpan={8} style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontSize: '8.5px', color: '#C2410C' }}>Labour Taxable Value</td>
-                              <td style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#C2410C', fontSize: '9px' }}>{formatNumber(laboursTaxable, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                              <td colSpan={8} style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontSize: '8.5px', color: '#8C4428' }}>Labour Taxable Value</td>
+                              <td style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#8C4428', fontSize: '9px' }}>{formatNumber(laboursTaxable, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                             </tr>
                           )}
                           {!isNonGst && (
                             <tr key="labour-gst" style={{ background: 'none' }}>
-                              <td colSpan={8} style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontSize: '8.5px', color: '#C2410C' }}>Labour GST Total</td>
-                              <td style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#C2410C', fontSize: '9px' }}>{formatNumber(laboursGst, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                              <td colSpan={8} style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontSize: '8.5px', color: '#8C4428' }}>Labour GST Total</td>
+                              <td style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#8C4428', fontSize: '9px' }}>{formatNumber(laboursGst, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                             </tr>
                           )}
                           <tr key="labour-disc" style={{ background: 'none' }}>
-                            <td colSpan={8} style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontSize: '8.5px', color: '#C2410C' }}>Labour Discount Total</td>
-                            <td style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#C2410C', fontSize: '9px' }}>{formatNumber(laboursDiscount, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td colSpan={8} style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontSize: '8.5px', color: '#8C4428' }}>Labour Discount Total</td>
+                            <td style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#8C4428', fontSize: '9px' }}>{formatNumber(laboursDiscount, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                           </tr>
                           <tr key="labour-sub" style={{ background: 'none' }}>
-                            <td colSpan={8} style={{ border: '1px solid #000', padding: '4px 8px', textAlign: 'right', fontWeight: 800, fontSize: '9px', color: '#C2410C' }}>Labour Subtotal {isNonGst ? '' : '(Incl. GST)'}</td>
-                            <td style={{ border: '1px solid #000', padding: '4px 8px', textAlign: 'right', fontWeight: 800, fontFamily: 'monospace', color: '#C2410C', fontSize: '9.5px', borderBottom: '2px solid #FB923C' }}>{formatNumber(laboursTotal, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td colSpan={8} style={{ border: '1px solid #000', padding: '4px 8px', textAlign: 'right', fontWeight: 800, fontSize: '9px', color: '#8C4428' }}>Labour Subtotal {isNonGst ? '' : '(Incl. GST)'}</td>
+                            <td style={{ border: '1px solid #000', padding: '4px 8px', textAlign: 'right', fontWeight: 800, fontFamily: 'monospace', color: '#8C4428', fontSize: '9.5px', borderBottom: '2px solid #CF8D63' }}>{formatNumber(laboursTotal, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                           </tr>
                         </>
                       )}
@@ -1510,12 +1510,12 @@ export default function PrintView() {
         className="print-header-flex"
         style={{
           textAlign: 'center',
-          borderBottom: '3px solid #EA580C',
+          borderBottom: '3px solid #A85631',
           paddingBottom: 12,
           marginBottom: 16,
         }}
       >
-        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#EA580C', letterSpacing: 1 }}>
+        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: '#A85631', letterSpacing: 1 }}>
           {businessInfo.business_name.toUpperCase()}
         </h1>
         <p style={{ margin: '4px 0 0', fontSize: 11, color: '#444', lineHeight: 1.4 }}>
@@ -1632,7 +1632,7 @@ export default function PrintView() {
                       fontWeight: 700,
                       fontSize: 11,
                       textAlign: (isNonGst ? i >= 3 : i >= 3) ? 'right' : i === 2 ? 'center' : 'left',
-                      color: '#EA580C',
+                      color: '#A85631',
                       textTransform: 'uppercase',
                       letterSpacing: 0.5,
                     }}
@@ -1727,19 +1727,19 @@ export default function PrintView() {
                   )}
                   {labours.length > 0 && (
                     <>
-                      <tr key="labour-hdr" style={{ background: '#FFF7ED' }}>
-                        <td colSpan={colCount} style={{ border: '1px solid #e0e0e0', padding: '6px 8px', fontSize: 10, fontWeight: 800, color: '#C2410C', letterSpacing: 1, textTransform: 'uppercase' as const, borderBottom: '2px solid #FB923C' }}>
+                      <tr key="labour-hdr" style={{ background: '#FBF6F1' }}>
+                        <td colSpan={colCount} style={{ border: '1px solid #e0e0e0', padding: '6px 8px', fontSize: 10, fontWeight: 800, color: '#8C4428', letterSpacing: 1, textTransform: 'uppercase' as const, borderBottom: '2px solid #CF8D63' }}>
                           🔧 Labour / Services
                         </td>
                       </tr>
                       {labours.map((s: any) => renderRow(s))}
                       <tr key="labour-disc" style={{ background: 'none' }}>
-                        <td colSpan={colCount - 1} style={{ border: '1px solid #e0e0e0', padding: '3px 8px', textAlign: 'right', fontSize: 10, color: '#C2410C' }}>Labour Discount Total</td>
-                        <td style={{ border: '1px solid #e0e0e0', padding: '3px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#C2410C' }}>{formatNumber(laboursDiscount, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td colSpan={colCount - 1} style={{ border: '1px solid #e0e0e0', padding: '3px 8px', textAlign: 'right', fontSize: 10, color: '#8C4428' }}>Labour Discount Total</td>
+                        <td style={{ border: '1px solid #e0e0e0', padding: '3px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#8C4428' }}>{formatNumber(laboursDiscount, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       </tr>
                       <tr key="labour-sub" style={{ background: 'none' }}>
-                        <td colSpan={colCount - 1} style={{ border: '1px solid #e0e0e0', padding: '4px 8px', textAlign: 'right', fontWeight: 800, fontSize: 10, color: '#C2410C' }}>Labour Subtotal</td>
-                        <td style={{ border: '1px solid #e0e0e0', padding: '4px 8px', textAlign: 'right', fontWeight: 800, fontFamily: 'monospace', color: '#C2410C', borderBottom: '2px solid #FB923C' }}>{formatNumber(laboursTotal, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        <td colSpan={colCount - 1} style={{ border: '1px solid #e0e0e0', padding: '4px 8px', textAlign: 'right', fontWeight: 800, fontSize: 10, color: '#8C4428' }}>Labour Subtotal</td>
+                        <td style={{ border: '1px solid #e0e0e0', padding: '4px 8px', textAlign: 'right', fontWeight: 800, fontFamily: 'monospace', color: '#8C4428', borderBottom: '2px solid #CF8D63' }}>{formatNumber(laboursTotal, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       </tr>
                     </>
                   )}
@@ -1780,15 +1780,15 @@ export default function PrintView() {
               </td>
             </tr>
           )}
-          <tr style={{ fontWeight: 700, borderTop: '2px solid #EA580C' }}>
-            <td style={{ padding: '8px 8px 4px', color: '#EA580C' }}>Grand Total</td>
+          <tr style={{ fontWeight: 700, borderTop: '2px solid #A85631' }}>
+            <td style={{ padding: '8px 8px 4px', color: '#A85631' }}>Grand Total</td>
             <td
               style={{
                 padding: '8px 8px 4px',
                 textAlign: 'right',
                 fontFamily: 'monospace',
                 fontSize: 15,
-                color: '#EA580C',
+                color: '#A85631',
               }}
             >
               {formatCurrency(totals.grand_total)}
@@ -1897,8 +1897,8 @@ export default function PrintView() {
       <div style={{
         marginTop: 16,
         padding: '10px 14px',
-        background: '#FFF7ED',
-        border: '1px solid #FED7AA',
+        background: '#FBF6F1',
+        border: '1px solid #ECD3BE',
         borderRadius: 8,
         fontSize: 11,
         fontWeight: 'bold',
@@ -1908,14 +1908,14 @@ export default function PrintView() {
         boxSizing: 'border-box',
         textAlign: 'right'
       }}>
-        <strong style={{ color: '#EA580C' }}>Amount in Words:</strong>{' '}
+        <strong style={{ color: '#A85631' }}>Amount in Words:</strong>{' '}
         <span style={{ textTransform: 'uppercase' }}>{numberToWords(Math.round(totals.grand_total))} RUPEES ONLY</span>
       </div>
 
       {/* ── Service Photos (only for job_card_share) ── */}
       {printType === 'job_card_share' && mediaItems.length > 0 && (
         <div style={{ marginTop: 20, pageBreakInside: 'avoid' }}>
-          <h3 style={{ fontSize: 14, fontWeight: 700, color: '#EA580C', borderBottom: '2px solid #e5e7eb', paddingBottom: 6, marginBottom: 12 }}>
+          <h3 style={{ fontSize: 14, fontWeight: 700, color: '#A85631', borderBottom: '2px solid #e5e7eb', paddingBottom: 6, marginBottom: 12 }}>
             Service Photos
           </h3>
           <div className="print-media-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>

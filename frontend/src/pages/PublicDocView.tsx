@@ -103,7 +103,7 @@ export default function PublicDocView() {
     return (
       <div style={{ fontFamily: "'Inter', Arial, sans-serif", display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', background: '#f8fafc' }}>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ width: 48, height: 48, border: '4px solid #e2e8f0', borderTopColor: '#EA580C', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: '0 auto 16px' }} />
+          <div style={{ width: 48, height: 48, border: '4px solid #e2e8f0', borderTopColor: '#A85631', borderRadius: '50%', animation: 'spin 1s linear infinite', margin: '0 auto 16px' }} />
           <p style={{ color: '#64748b', fontSize: 14, fontWeight: 500 }}>Loading document...</p>
           <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
         </div>
@@ -232,7 +232,7 @@ export default function PublicDocView() {
     return (
       <>
         {/* Download bar — only visible on screen */}
-        <div className="no-print" style={{ background: '#EA580C', padding: '10px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, zIndex: 10 }}>
+        <div className="no-print" style={{ background: '#A85631', padding: '10px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, zIndex: 10 }}>
           <div style={{ color: 'white', fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontSize: 18 }}>📋</span>
             {biz.business_name || BRAND.name} — JOB CARD
@@ -240,7 +240,7 @@ export default function PublicDocView() {
           <button
             onClick={() => window.print()}
             style={{
-              background: '#fff', color: '#EA580C', border: 'none', padding: '8px 20px',
+              background: '#fff', color: '#A85631', border: 'none', padding: '8px 20px',
               borderRadius: 8, fontWeight: 700, fontSize: 12, cursor: 'pointer',
               display: 'flex', alignItems: 'center', gap: 6
             }}
@@ -277,7 +277,7 @@ export default function PublicDocView() {
                 style={{ height: '55px', objectFit: 'contain', position: 'absolute', left: '0', top: '50%', transform: 'translateY(-50%)' }}
               />
               <div style={{ textAlign: 'center' }}>
-                <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 900, color: '#EA580C', letterSpacing: '1px', lineHeight: '1.1' }}>
+                <h1 style={{ margin: 0, fontSize: '26px', fontWeight: 900, color: '#A85631', letterSpacing: '1px', lineHeight: '1.1' }}>
                   {(biz.business_name || BRAND.name).toUpperCase()}
                 </h1>
                 <span style={{ fontSize: '9px', color: '#64748b', fontWeight: '500' }}>
@@ -301,7 +301,7 @@ export default function PublicDocView() {
           <div style={{ display: 'flex', border: '2.5px solid #000', width: '100%', boxSizing: 'border-box', marginBottom: '15px' }}>
             {/* Left box: Owner info */}
             <div style={{ width: '50%', borderRight: '1.5px solid #000', padding: '10px', display: 'flex', flexDirection: 'column', gap: '4px', boxSizing: 'border-box' }}>
-              <div style={{ fontWeight: '800', fontSize: '9.5px', textTransform: 'uppercase', color: '#EA580C', letterSpacing: '0.5px', borderBottom: '1px solid #e2e8f0', paddingBottom: '2px', marginBottom: '4px' }}>
+              <div style={{ fontWeight: '800', fontSize: '9.5px', textTransform: 'uppercase', color: '#A85631', letterSpacing: '0.5px', borderBottom: '1px solid #e2e8f0', paddingBottom: '2px', marginBottom: '4px' }}>
                 Customer Details
               </div>
               <div><strong>Name:</strong> {job.owner_name || job.cust_name || '—'}</div>
@@ -317,11 +317,11 @@ export default function PublicDocView() {
 
             {/* Right box: Vehicle info */}
             <div style={{ width: '50%', padding: '10px', display: 'flex', flexDirection: 'column', gap: '4px', boxSizing: 'border-box' }}>
-              <div style={{ fontWeight: '800', fontSize: '9.5px', textTransform: 'uppercase', color: '#EA580C', letterSpacing: '0.5px', borderBottom: '1px solid #e2e8f0', paddingBottom: '2px', marginBottom: '4px' }}>
+              <div style={{ fontWeight: '800', fontSize: '9.5px', textTransform: 'uppercase', color: '#A85631', letterSpacing: '0.5px', borderBottom: '1px solid #e2e8f0', paddingBottom: '2px', marginBottom: '4px' }}>
                 Vehicle Details
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '6px' }}>
-                <div><strong>Reg No:</strong> <span style={{ fontFamily: 'monospace', fontWeight: 'bold', fontSize: '11.5px', color: '#EA580C' }}>{job.reg_no}</span></div>
+                <div><strong>Reg No:</strong> <span style={{ fontFamily: 'monospace', fontWeight: 'bold', fontSize: '11.5px', color: '#A85631' }}>{job.reg_no}</span></div>
                 <div><strong>Chassis:</strong> {job.chassis_no || '—'}</div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '6px' }}>
@@ -357,7 +357,7 @@ export default function PublicDocView() {
           <div style={{ display: 'flex', gap: '15px', marginBottom: '15px' }}>
             {/* Left Panel: Customer Concerns */}
             <div style={{ width: '55%' }}>
-              <div style={{ backgroundColor: '#EA580C', color: 'white', padding: '4px 10px', fontWeight: '800', fontSize: '10px', textTransform: 'uppercase', marginBottom: '8px', width: 'fit-content' }}>
+              <div style={{ backgroundColor: '#A85631', color: 'white', padding: '4px 10px', fontWeight: '800', fontSize: '10px', textTransform: 'uppercase', marginBottom: '8px', width: 'fit-content' }}>
                 Customer Concerns / Demands
               </div>
               <table style={{ width: '100%', borderCollapse: 'collapse', border: '2px solid #000', fontSize: '10.5px' }}>
@@ -380,7 +380,7 @@ export default function PublicDocView() {
 
             {/* Right Panel: Standard Recommended Checklist */}
             <div style={{ width: '45%' }}>
-              <div style={{ backgroundColor: '#EA580C', color: 'white', padding: '4px 10px', fontWeight: '800', fontSize: '10px', textTransform: 'uppercase', marginBottom: '8px', width: 'fit-content' }}>
+              <div style={{ backgroundColor: '#A85631', color: 'white', padding: '4px 10px', fontWeight: '800', fontSize: '10px', textTransform: 'uppercase', marginBottom: '8px', width: 'fit-content' }}>
                 Service Catalog Checks
               </div>
               <div style={{ border: '2px solid #000', padding: '8px 12px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: '6.5px', minHeight: '202px', backgroundColor: '#ffffff' }}>
@@ -389,7 +389,7 @@ export default function PublicDocView() {
                     <input type="checkbox" checked={svc.checked} readOnly style={{ margin: '0 6px 0 0' }} />
                     <span style={{ fontWeight: '600', color: '#334155' }}>{svc.label}</span>
                     <span style={{ flexGrow: 1 }}></span>
-                    <span style={{ fontWeight: '700', color: '#EA580C', fontSize: '9px' }}>{svc.detail}</span>
+                    <span style={{ fontWeight: '700', color: '#A85631', fontSize: '9px' }}>{svc.detail}</span>
                   </div>
                 ))}
               </div>
@@ -398,12 +398,12 @@ export default function PublicDocView() {
 
           {/* Estimate / Task List Table */}
           <div style={{ marginBottom: '15px' }}>
-            <div style={{ backgroundColor: '#EA580C', color: 'white', padding: '4px 10px', fontWeight: '800', fontSize: '10px', textTransform: 'uppercase', marginBottom: '8px', width: 'fit-content' }}>
+            <div style={{ backgroundColor: '#A85631', color: 'white', padding: '4px 10px', fontWeight: '800', fontSize: '10px', textTransform: 'uppercase', marginBottom: '8px', width: 'fit-content' }}>
               Estimate — Job Description
             </div>
             <table style={{ width: '100%', borderCollapse: 'collapse', border: '2px solid #000', fontSize: '10.5px' }}>
               <thead>
-                <tr style={{ backgroundColor: '#EA580C', color: 'white' }}>
+                <tr style={{ backgroundColor: '#A85631', color: 'white' }}>
                   <th style={{ border: '1px solid #000', padding: '5px 8px', width: '8%', textAlign: 'center' }}>SL No.</th>
                   <th style={{ border: '1px solid #000', padding: '5px 8px', width: '18%', textAlign: 'left' }}>Category</th>
                   <th style={{ border: '1px solid #000', padding: '5px 8px', width: '50%', textAlign: 'left' }}>Job / Part Description</th>
@@ -421,11 +421,11 @@ export default function PublicDocView() {
                     </td>
                   </tr>
                 ))}
-                <tr style={{ height: '26px', backgroundColor: '#FFF7ED' }}>
-                  <td colSpan={3} style={{ border: '1px solid #000', padding: '4px 10px', textAlign: 'right', fontWeight: '800', color: '#EA580C' }}>
+                <tr style={{ height: '26px', backgroundColor: '#FBF6F1' }}>
+                  <td colSpan={3} style={{ border: '1px solid #000', padding: '4px 10px', textAlign: 'right', fontWeight: '800', color: '#A85631' }}>
                     Total Amount
                   </td>
-                  <td style={{ border: '1px solid #000', padding: '4px 10px', textAlign: 'right', fontWeight: '900', color: '#EA580C', fontFamily: 'monospace' }}>
+                  <td style={{ border: '1px solid #000', padding: '4px 10px', textAlign: 'right', fontWeight: '900', color: '#A85631', fontFamily: 'monospace' }}>
                     {fmt(estimateTotal)}
                   </td>
                 </tr>
@@ -435,16 +435,16 @@ export default function PublicDocView() {
 
           {/* Terms & Conditions */}
           <div style={{ marginTop: '15px' }}>
-            <div style={{ fontWeight: '800', fontSize: '10.5px', color: '#EA580C', textTransform: 'uppercase', marginBottom: '5px' }}>
+            <div style={{ fontWeight: '800', fontSize: '10.5px', color: '#A85631', textTransform: 'uppercase', marginBottom: '5px' }}>
               Terms & Conditions
             </div>
-            <div style={{ backgroundColor: '#FFF7ED', border: '1px solid #FED7AA', borderRadius: '6px', padding: '8px 12px', fontSize: '9.5px', color: '#0369a1', marginBottom: '8px' }}>
+            <div style={{ backgroundColor: '#FBF6F1', border: '1px solid #ECD3BE', borderRadius: '6px', padding: '8px 12px', fontSize: '9.5px', color: '#0369a1', marginBottom: '8px' }}>
               This is a system-generated job card. All work descriptions, parts and amounts above have been discussed with and acknowledged by the customer. No physical signature is required.
             </div>
           </div>
 
           {/* Footer */}
-          <div style={{ backgroundColor: '#EA580C', color: 'white', padding: '6px 12px', textAlign: 'center', fontSize: '9.5px', fontWeight: '700', borderRadius: '4px', marginTop: '15px' }}>
+          <div style={{ backgroundColor: '#A85631', color: 'white', padding: '6px 12px', textAlign: 'center', fontSize: '9.5px', fontWeight: '700', borderRadius: '4px', marginTop: '15px' }}>
             {BRAND.name}, {BRAND.city} | Ph: {BRAND.phone2} / {BRAND.phone} | {BRAND.email}
           </div>
         </div>
@@ -490,7 +490,7 @@ export default function PublicDocView() {
   return (
     <>
       {/* Download bar — only visible on screen */}
-      <div className="no-print" style={{ background: '#EA580C', padding: '10px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, zIndex: 10 }}>
+      <div className="no-print" style={{ background: '#A85631', padding: '10px 20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'sticky', top: 0, zIndex: 10 }}>
         <div style={{ color: 'white', fontSize: 13, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
           <span style={{ fontSize: 18 }}>📄</span>
           {biz.business_name || BRAND.name} — {TITLES[printType] || 'DOCUMENT'}
@@ -498,7 +498,7 @@ export default function PublicDocView() {
         <button
           onClick={() => window.print()}
           style={{
-            background: '#fff', color: '#EA580C', border: 'none', padding: '8px 20px',
+            background: '#fff', color: '#A85631', border: 'none', padding: '8px 20px',
             borderRadius: 8, fontWeight: 700, fontSize: 12, cursor: 'pointer',
             display: 'flex', alignItems: 'center', gap: 6
           }}
@@ -670,7 +670,7 @@ export default function PublicDocView() {
                       <tr key={s.id || `svc-${rowIdx}`}>
                         <td style={{ border: '1px solid #000', padding: '5px 4px', textAlign: 'center' }}>{rowIdx}</td>
                         <td style={{ border: '1px solid #000', padding: '5px 8px', fontWeight: '600' }}>{s.service_name}</td>
-                        <td style={{ border: '1px solid #000', padding: '5px 8px', textAlign: 'center', textTransform: 'capitalize', fontWeight: 'bold', color: s.item_type === 'part' ? '#D97706' : '#F97316' }}>
+                        <td style={{ border: '1px solid #000', padding: '5px 8px', textAlign: 'center', textTransform: 'capitalize', fontWeight: 'bold', color: s.item_type === 'part' ? '#D97706' : '#BF6E43' }}>
                           {s.description || (s.item_type === 'part' ? 'Part' : 'Labour')}
                         </td>
                         <td style={{ border: '1px solid #000', padding: '5px 6px', textAlign: 'center', fontFamily: 'monospace' }}>{s.hsn_sac || '—'}</td>
@@ -717,31 +717,31 @@ export default function PublicDocView() {
                       )}
                       {labours.length > 0 && (
                         <>
-                          <tr key="labour-hdr" style={{ background: '#FFF7ED' }}>
-                            <td colSpan={9} style={{ padding: '6px 8px', fontSize: '9px', fontWeight: 800, color: '#C2410C', letterSpacing: '1px', textTransform: 'uppercase', borderBottom: '2px solid #FB923C', border: '1px solid #000' }}>
+                          <tr key="labour-hdr" style={{ background: '#FBF6F1' }}>
+                            <td colSpan={9} style={{ padding: '6px 8px', fontSize: '9px', fontWeight: 800, color: '#8C4428', letterSpacing: '1px', textTransform: 'uppercase', borderBottom: '2px solid #CF8D63', border: '1px solid #000' }}>
                               🔧 Labour / Services
                             </td>
                           </tr>
                           {labours.map((s: any) => renderRow(s))}
                           {!isNonGst && (
                             <tr key="labour-taxable" style={{ background: 'none' }}>
-                              <td colSpan={8} style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontSize: '8.5px', color: '#C2410C' }}>Labour Taxable Value</td>
-                              <td style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#C2410C', fontSize: '9px' }}>{formatNumber(laboursTaxable, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                              <td colSpan={8} style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontSize: '8.5px', color: '#8C4428' }}>Labour Taxable Value</td>
+                              <td style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#8C4428', fontSize: '9px' }}>{formatNumber(laboursTaxable, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                             </tr>
                           )}
                           {!isNonGst && (
                             <tr key="labour-gst" style={{ background: 'none' }}>
-                              <td colSpan={8} style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontSize: '8.5px', color: '#C2410C' }}>Labour GST Total</td>
-                              <td style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#C2410C', fontSize: '9px' }}>{formatNumber(laboursGst, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                              <td colSpan={8} style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontSize: '8.5px', color: '#8C4428' }}>Labour GST Total</td>
+                              <td style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#8C4428', fontSize: '9px' }}>{formatNumber(laboursGst, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                             </tr>
                           )}
                           <tr key="labour-disc" style={{ background: 'none' }}>
-                            <td colSpan={8} style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontSize: '8.5px', color: '#C2410C' }}>Labour Discount Total</td>
-                            <td style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#C2410C', fontSize: '9px' }}>{formatNumber(laboursDiscount, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td colSpan={8} style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontSize: '8.5px', color: '#8C4428' }}>Labour Discount Total</td>
+                            <td style={{ border: '1px solid #000', padding: '3px 8px', textAlign: 'right', fontFamily: 'monospace', color: '#8C4428', fontSize: '9px' }}>{formatNumber(laboursDiscount, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                           </tr>
                           <tr key="labour-sub" style={{ background: 'none' }}>
-                            <td colSpan={8} style={{ border: '1px solid #000', padding: '4px 8px', textAlign: 'right', fontWeight: 800, fontSize: '9px', color: '#C2410C' }}>Labour Subtotal</td>
-                            <td style={{ border: '1px solid #000', padding: '4px 8px', textAlign: 'right', fontWeight: 800, fontFamily: 'monospace', color: '#C2410C', fontSize: '9.5px', borderBottom: '2px solid #FB923C' }}>{formatNumber(laboursTotal, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                            <td colSpan={8} style={{ border: '1px solid #000', padding: '4px 8px', textAlign: 'right', fontWeight: 800, fontSize: '9px', color: '#8C4428' }}>Labour Subtotal</td>
+                            <td style={{ border: '1px solid #000', padding: '4px 8px', textAlign: 'right', fontWeight: 800, fontFamily: 'monospace', color: '#8C4428', fontSize: '9.5px', borderBottom: '2px solid #CF8D63' }}>{formatNumber(laboursTotal, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                           </tr>
                         </>
                       )}

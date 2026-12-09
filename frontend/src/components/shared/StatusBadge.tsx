@@ -6,11 +6,11 @@ interface StatusBadgeProps {
 const statusConfig: Record<string, { label: string; class: string; dot: string }> = {
   rfe: { label: 'Req for Estimation', class: 'status-rfe', dot: 'bg-amber-500' },
   estimation: { label: 'Estimation', class: 'status-estimation', dot: 'bg-violet-500' },
-  spares_pending: { label: 'Spares Pending', class: 'status-spares', dot: 'bg-orange-500' },
+  spares_pending: { label: 'Spares Pending', class: 'status-spares', dot: 'bg-rose-500' },
   wip: { label: 'Work-In-Progress', class: 'status-wip', dot: 'bg-blue-500' },
   ready: { label: 'Ready for Delivery', class: 'status-ready', dot: 'bg-emerald-500' },
-  delivered: { label: 'Delivered', class: 'status-delivered', dot: 'bg-cyan-500' },
-  invoiced: { label: 'Invoice', class: 'status-invoiced', dot: 'bg-indigo-500' },
+  delivered: { label: 'Delivered', class: 'status-delivered', dot: 'bg-teal-500' },
+  invoiced: { label: 'Invoice', class: 'status-invoiced', dot: 'bg-slate-500' },
   active: { label: 'Active', class: 'status-wip', dot: 'bg-blue-500' },
   done: { label: 'Done', class: 'status-ready', dot: 'bg-emerald-500' },
 };

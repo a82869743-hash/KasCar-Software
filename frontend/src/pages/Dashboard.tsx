@@ -51,6 +51,20 @@ interface JobRow {
   job_date: string;
   vehicle_make: string;
   vehicle_model: string;
+  updated_at?: string;
+}
+
+function timeAgo(ts?: string): string {
+  if (!ts) return '';
+  const t = new Date(ts.replace(' ', 'T')).getTime();
+  if (Number.isNaN(t)) return '';
+  const mins = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min${mins === 1 ? '' : 's'} ago`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `${hrs} hour${hrs === 1 ? '' : 's'} ago`;
+  const days = Math.round(hrs / 24);
+  return `${days} day${days === 1 ? '' : 's'} ago`;
 }
 
 interface StaffMember {
@@ -517,14 +531,13 @@ export default function Dashboard() {
                 const statusColors: Record<string, { bg: string; text: string; icon: string }> = {
                   ready: { bg: 'bg-emerald-100', text: 'text-emerald-600', icon: 'check_circle' },
                   wip: { bg: 'bg-blue-100', text: 'text-blue-700', icon: 'build' },
-                  spares_pending: { bg: 'bg-amber-100', text: 'text-amber-600', icon: 'pending_actions' },
+                  spares_pending: { bg: 'bg-rose-100', text: 'text-rose-600', icon: 'pending_actions' },
                   estimation: { bg: 'bg-violet-100', text: 'text-violet-600', icon: 'edit_note' },
                   rfe: { bg: 'bg-amber-100', text: 'text-amber-600', icon: 'edit_note' },
-                  delivered: { bg: 'bg-cyan-100', text: 'text-cyan-600', icon: 'local_shipping' },
-                  invoiced: { bg: 'bg-indigo-100', text: 'text-indigo-600', icon: 'receipt' },
+                  delivered: { bg: 'bg-teal-100', text: 'text-teal-600', icon: 'local_shipping' },
+                  invoiced: { bg: 'bg-slate-100', text: 'text-slate-600', icon: 'receipt' },
                 };
                 const sc = statusColors[j.status] || { bg: 'bg-slate-100', text: 'text-slate-500', icon: 'info' };
-                const timeAgo = idx === 0 ? '2 mins ago' : idx === 1 ? '14 mins ago' : idx === 2 ? '1 hour ago' : '3 hours ago';
 
                 return (
                   <div key={j.id} className="flex gap-4 relative">
@@ -541,7 +554,7 @@ export default function Dashboard() {
                         <span className={sc.text}>{j.status.replace(/_/g, ' ')}</span>
                       </p>
                       <p className="text-[11px] text-slate-500 font-medium">{j.car_name}</p>
-                      <p className="text-[10px] text-slate-400 mt-1 font-mono uppercase">{timeAgo}</p>
+                      <p className="text-[10px] text-slate-400 mt-1 font-mono uppercase">{timeAgo(j.updated_at)}</p>
                     </div>
                   </div>
                 );

@@ -1,5 +1,20 @@
 import colors from 'tailwindcss/colors';
 
+// ─── Copper: the brand colour (warm, deep, easy on the eyes) ───
+const copper = {
+  50: '#FBF6F1',
+  100: '#F6EADF',
+  200: '#ECD3BE',
+  300: '#DFB393',
+  400: '#CF8D63',
+  500: '#BF6E43',
+  600: '#A85631',
+  700: '#8C4428',
+  800: '#713823',
+  900: '#5A2E1E',
+  950: '#331910',
+};
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -10,31 +25,34 @@ export default {
   theme: {
     extend: {
       colors: {
-        // ─── Brand swap: all blue-family utilities render in orange ───
-        blue: colors.orange,
-        indigo: colors.orange,
-        sky: colors.orange,
-        cyan: colors.orange,
+        // ─── Brand swap: orange and the blue-family utilities render in copper ───
+        // (status colours use their own hues; see .status-* in index.css)
+        orange: copper,
+        copper,
+        blue: copper,
+        indigo: copper,
+        sky: copper,
+        cyan: copper,
         // ─── Primary Orange System ───
-        "primary": "#EA580C",
-        "primary-light": "#F97316",
-        "primary-dark": "#9A3412",
-        "primary-50": "#FFF7ED",
-        "primary-100": "#FFEDD5",
-        "primary-200": "#FED7AA",
-        "primary-300": "#FDBA74",
-        "primary-400": "#FB923C",
-        "primary-500": "#F97316",
-        "primary-600": "#EA580C",
-        "primary-700": "#9A3412",
-        "primary-800": "#7C2D12",
-        "primary-900": "#431407",
+        "primary": "#A85631",
+        "primary-light": "#BF6E43",
+        "primary-dark": "#8C4428",
+        "primary-50": "#FBF6F1",
+        "primary-100": "#F6EADF",
+        "primary-200": "#ECD3BE",
+        "primary-300": "#DFB393",
+        "primary-400": "#CF8D63",
+        "primary-500": "#BF6E43",
+        "primary-600": "#A85631",
+        "primary-700": "#8C4428",
+        "primary-800": "#713823",
+        "primary-900": "#5A2E1E",
         "on-primary": "#ffffff",
 
         // ─── Accent Orange System ───
-        "accent": "#F97316",
-        "accent-light": "#FDBA74",
-        "accent-dark": "#EA580C",
+        "accent": "#BF6E43",
+        "accent-light": "#DFB393",
+        "accent-dark": "#A85631",
 
         // ─── Surface / Background ───
         "background": "var(--bg-background)",
@@ -50,44 +68,44 @@ export default {
         "on-surface-muted": "var(--text-on-surface-muted)",
 
         // ─── Status Colors ───
-        "status-rfe": "#F59E0B",
-        "status-estimation": "#8B5CF6",
-        "status-spares": "#F97316",
-        "status-wip": "#FB923C",
-        "status-ready": "#10B981",
-        "status-delivered": "#F97316",
-        "status-invoiced": "#6366F1",
+        "status-rfe": "#B7791F",
+        "status-estimation": "#7C3AED",
+        "status-spares": "#BE123C",
+        "status-wip": "#A85631",
+        "status-ready": "#059669",
+        "status-delivered": "#0F766E",
+        "status-invoiced": "#475569",
 
         // ─── Semantic Colors ───
         "success": "#10B981",
         "success-light": "#D1FAE5",
-        "warning": "#F59E0B",
+        "warning": "#D97706",
         "warning-light": "#FEF3C7",
         "error": "#EF4444",
         "error-light": "#FEE2E2",
-        "info": "#FB923C",
-        "info-light": "#FFEDD5",
+        "info": "#0369A1",
+        "info-light": "#E0F2FE",
 
         // ─── Card Gradient Stops ───
-        "grad-blue-from": "#EA580C",
-        "grad-blue-to": "#FB923C",
-        "grad-cyan-from": "#EA580C",
-        "grad-cyan-to": "#FDBA74",
+        "grad-blue-from": "#A85631",
+        "grad-blue-to": "#CF8D63",
+        "grad-cyan-from": "#A85631",
+        "grad-cyan-to": "#DFB393",
         "grad-purple-from": "#7C3AED",
         "grad-purple-to": "#A78BFA",
         "grad-green-from": "#059669",
         "grad-green-to": "#34D399",
-        "grad-orange-from": "#EA580C",
-        "grad-orange-to": "#FB923C",
+        "grad-orange-from": "#A85631",
+        "grad-orange-to": "#CF8D63",
 
         // ─── Dark Mode ───
         "dark-bg": "#0A0A0A",
         "dark-surface": "#141414",
         "dark-card": "#1C1C1C",
-        "dark-border": "#1E293B",
+        "dark-border": "#292524",
         "dark-text": "#E2E8F0",
         "dark-muted": "#94A3B8",
-        "neon-blue": "#FDBA74",
+        "neon-blue": "#DFB393",
       },
       fontFamily: {
         "headline": ["Manrope", "sans-serif"],
@@ -105,14 +123,14 @@ export default {
         "3xl": "1.5rem",
       },
       boxShadow: {
-        "glass": "0 8px 32px rgba(234, 88, 12, 0.08)",
+        "glass": "0 8px 32px rgba(168, 86, 49, 0.08)",
         "card": "0 4px 16px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.02)",
-        "card-hover": "0 12px 40px rgba(234, 88, 12, 0.12), 0 4px 12px rgba(0, 0, 0, 0.04)",
-        "metric": "0 8px 24px rgba(234, 88, 12, 0.15)",
+        "card-hover": "0 12px 40px rgba(168, 86, 49, 0.12), 0 4px 12px rgba(0, 0, 0, 0.04)",
+        "metric": "0 8px 24px rgba(168, 86, 49, 0.15)",
         "sidebar": "4px 0 24px rgba(0, 0, 0, 0.06)",
         "modal": "0 24px 48px rgba(0, 0, 0, 0.12)",
-        "button": "0 4px 14px rgba(234, 88, 12, 0.25)",
-        "button-hover": "0 6px 20px rgba(234, 88, 12, 0.35)",
+        "button": "0 4px 14px rgba(168, 86, 49, 0.25)",
+        "button-hover": "0 6px 20px rgba(168, 86, 49, 0.35)",
         "inner-glow": "inset 0 1px 0 rgba(255, 255, 255, 0.1)",
       },
       backdropBlur: {
@@ -160,8 +178,8 @@ export default {
           "100%": { opacity: "1", transform: "scale(1)" },
         },
         pulseGlow: {
-          "0%, 100%": { boxShadow: "0 0 0 0 rgba(234, 88, 12, 0.2)" },
-          "50%": { boxShadow: "0 0 20px 4px rgba(234, 88, 12, 0.15)" },
+          "0%, 100%": { boxShadow: "0 0 0 0 rgba(168, 86, 49, 0.2)" },
+          "50%": { boxShadow: "0 0 20px 4px rgba(168, 86, 49, 0.15)" },
         },
         shimmer: {
           "0%": { backgroundPosition: "-200% 0" },
@@ -173,7 +191,7 @@ export default {
         },
         cardLift: {
           "0%": { transform: "translateY(0)", boxShadow: "0 4px 16px rgba(0,0,0,0.04)" },
-          "100%": { transform: "translateY(-4px)", boxShadow: "0 12px 40px rgba(234, 88, 12,0.12)" },
+          "100%": { transform: "translateY(-4px)", boxShadow: "0 12px 40px rgba(168, 86, 49,0.12)" },
         },
         ripple: {
           "0%": { transform: "scale(0)", opacity: "0.5" },

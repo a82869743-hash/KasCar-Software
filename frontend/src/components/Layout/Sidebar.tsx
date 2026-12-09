@@ -182,11 +182,16 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                     key={item.path}
                     to={item.path}
                     onClick={(e) => handleNavClick(e, item.path)}
-                    className={({ isActive }) =>
-                      isActive
+                    className={({ isActive }) => {
+                      // NavLink ignores the query string, so "/job-cards" and
+                      // "/job-cards?quick=true" would both light up; check it here.
+                      const [, query] = item.path.split('?');
+                      const isQuick = new URLSearchParams(location.search).get('quick') === 'true';
+                      const active = isActive && (query ? location.search.includes(query) : !(item.path === '/job-cards' && isQuick));
+                      return active
                         ? 'sidebar-link active'
-                        : 'sidebar-link text-blue-200/70 hover:text-white hover:bg-white/8'
-                    }
+                        : 'sidebar-link text-blue-200/70 hover:text-white hover:bg-white/8';
+                    }}
                   >
                     <span className="material-symbols-outlined text-[20px]">{item.icon}</span>
                     <span className="font-medium text-[13px]">{item.label}</span>

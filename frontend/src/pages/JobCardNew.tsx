@@ -1208,7 +1208,7 @@ export default function JobCardNew() {
           <div className="absolute top-5 left-0 w-full h-1 bg-slate-200 -z-10 rounded-full">
             <motion.div
               className="h-full rounded-full"
-              style={{ background: 'linear-gradient(90deg, #111111 0%, #F97316 100%)' }}
+              style={{ background: 'linear-gradient(90deg, #111111 0%, #BF6E43 100%)' }}
               initial={{ width: '0%' }}
               animate={{ width: progressWidth }}
               transition={{ duration: 0.4 }}
@@ -2785,7 +2785,7 @@ export default function JobCardNew() {
               onClick={() => setStep(step + 1)}
               disabled={!canProceed()}
               className="px-8 py-3 text-white rounded-lg font-bold text-sm shadow-lg shadow-blue-700/25 transition-all hover:-translate-y-0.5 active:translate-y-0 flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{ background: 'linear-gradient(135deg, #111111 0%, #F97316 100%)' }}
+              style={{ background: 'linear-gradient(135deg, #111111 0%, #BF6E43 100%)' }}
             >
               Next: {steps[step + 1].label}
               <span className="material-symbols-outlined text-sm">arrow_forward</span>
