@@ -6,7 +6,7 @@ const auth = require('../middleware/auth');
 
 const router = express.Router();
 
-const { getPermissions, clearPermissionCache } = require('../middleware/permissions');
+const { getPermissions, clearPermissionCache, PERM_KEYS } = require('../middleware/permissions');
 const getRolePermissions = getPermissions;
 
 
@@ -203,12 +203,7 @@ router.get('/roles', auth, requireAdmin, async (req, res) => {
 router.post('/roles', auth, requireAdmin, async (req, res) => {
   res.on('finish', clearPermissionCache);
   try {
-    const {
-      role_name, perm_create_job_card, perm_delete_invoice, perm_view_accounts,
-      perm_view_payments, perm_edit_estimate, perm_inventory, perm_customer,
-      perm_reports, perm_settings
-    } = req.body;
-
+    const { role_name } = req.body;
     if (!role_name) return res.status(400).json({ error: 'Role name is required' });
 
     const normalizedRole = role_name.toLowerCase().trim();
@@ -220,22 +215,8 @@ router.post('/roles', auth, requireAdmin, async (req, res) => {
     }
 
     const [result] = await db.execute(
-      `INSERT INTO roles (role_name, perm_create_job_card, perm_delete_invoice, perm_view_accounts,
-                         perm_view_payments, perm_edit_estimate, perm_inventory, perm_customer,
-                         perm_reports, perm_settings)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        normalizedRole,
-        perm_create_job_card ? 1 : 0,
-        perm_delete_invoice ? 1 : 0,
-        perm_view_accounts ? 1 : 0,
-        perm_view_payments ? 1 : 0,
-        perm_edit_estimate ? 1 : 0,
-        perm_inventory ? 1 : 0,
-        perm_customer ? 1 : 0,
-        perm_reports ? 1 : 0,
-        perm_settings ? 1 : 0
-      ]
+      `INSERT INTO roles (role_name, ${PERM_KEYS.join(', ')}) VALUES (?, ${PERM_KEYS.map(() => '?').join(', ')})`,
+      [normalizedRole, ...PERM_KEYS.map((k) => (req.body[k] ? 1 : 0))]
     );
 
     res.status(201).json({ id: result.insertId, message: 'Role created successfully' });
@@ -249,12 +230,7 @@ router.post('/roles', auth, requireAdmin, async (req, res) => {
 router.put('/roles/:id', auth, requireAdmin, async (req, res) => {
   res.on('finish', clearPermissionCache);
   try {
-    const {
-      role_name, perm_create_job_card, perm_delete_invoice, perm_view_accounts,
-      perm_view_payments, perm_edit_estimate, perm_inventory, perm_customer,
-      perm_reports, perm_settings
-    } = req.body;
-
+    const { role_name } = req.body;
     if (!role_name) return res.status(400).json({ error: 'Role name is required' });
 
     const normalizedRole = role_name.toLowerCase().trim();
@@ -265,24 +241,14 @@ router.put('/roles/:id', auth, requireAdmin, async (req, res) => {
       return res.status(400).json({ error: `Role '${role_name}' already exists` });
     }
 
+    // A permission left out of the request keeps its current value
+    const [[current]] = await db.query('SELECT * FROM roles WHERE id = ?', [req.params.id]);
+    if (!current) return res.status(404).json({ error: 'Role not found' });
+    const val = (k) => (req.body[k] === undefined ? (current[k] ? 1 : 0) : (req.body[k] ? 1 : 0));
+
     await db.execute(
-      `UPDATE roles SET role_name = ?, perm_create_job_card = ?, perm_delete_invoice = ?,
-                       perm_view_accounts = ?, perm_view_payments = ?, perm_edit_estimate = ?,
-                       perm_inventory = ?, perm_customer = ?, perm_reports = ?, perm_settings = ?
-       WHERE id = ?`,
-      [
-        normalizedRole,
-        perm_create_job_card ? 1 : 0,
-        perm_delete_invoice ? 1 : 0,
-        perm_view_accounts ? 1 : 0,
-        perm_view_payments ? 1 : 0,
-        perm_edit_estimate ? 1 : 0,
-        perm_inventory ? 1 : 0,
-        perm_customer ? 1 : 0,
-        perm_reports ? 1 : 0,
-        perm_settings ? 1 : 0,
-        req.params.id
-      ]
+      `UPDATE roles SET role_name = ?, ${PERM_KEYS.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`,
+      [normalizedRole, ...PERM_KEYS.map(val), req.params.id]
     );
 
     res.json({ message: 'Role updated successfully' });

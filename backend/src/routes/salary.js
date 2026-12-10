@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../config/db');
+const { normMode } = require('../utils/ledger');
 const auth = require('../middleware/auth');
 
 const router = express.Router();
@@ -69,7 +70,7 @@ router.get('/calculate/:staffId', async (req, res) => {
     );
 
     const present = records.filter(r => r.status === 'present').length;
-    const half = records.filter(r => r.status === 'half-day').length;
+    const half = records.filter(r => r.status === 'half' || r.status === 'half-day').length;
     const effectiveDays = present + (half * 0.5);
 
     // Formula: if effectiveDays >= totalDays, monthly_salary. Else, pro-rated by totalDays.
@@ -192,14 +193,15 @@ router.post('/', async (req, res) => {
       const cashDesc = `${payment_type === 'advance' ? 'Advance paid to' : payment_type === 'deduction' ? 'Salary deduction recovered from' : payment_type === 'bonus' ? 'Bonus paid to' : 'Salary paid to'} ${staffName} for ${payment_month} (${payment_type}) via ${payment_mode}`;
 
       const [cashRes] = await db.execute(
-        `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date)
-         VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date, payment_mode)
+         VALUES (?, ?, ?, ?, ?, ?)`,
         [
           cashEntryType,
           parseFloat(paid_amount),
           cashCategory,
           cashDesc,
-          entryDateTime
+          entryDateTime,
+          normMode(payment_mode)
         ]
       );
 

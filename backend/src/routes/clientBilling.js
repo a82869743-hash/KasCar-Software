@@ -10,6 +10,7 @@
  */
 const express = require('express');
 const db = require('../config/db');
+const { normMode } = require('../utils/ledger');
 const auth = require('../middleware/auth');
 const { sendWhatsAppMessage } = require('../utils/whatsapp');
 const BRAND = require('../config/brand');
@@ -272,9 +273,9 @@ router.post('/clients/:key/receive', async (req, res) => {
         [r.job_card_id, part, payment_mode, transaction_id || null, pDate, note, req.user?.id || null]
       );
       await conn.execute(
-        `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date)
-         VALUES ('in', ?, 'Customer Payment', ?, ?)`,
-        [part, `Payment received for Job Card ${r.job_no} (Mode: ${payment_mode}) — ${ref}`, `${pDate} ${new Date().toTimeString().slice(0, 8)}`]
+        `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date, payment_mode)
+         VALUES ('in', ?, 'Customer Payment', ?, ?, ?)`,
+        [part, `Payment received for Job Card ${r.job_no} (Mode: ${payment_mode}) — ${ref}`, `${pDate} ${new Date().toTimeString().slice(0, 8)}`, normMode(payment_mode)]
       );
       const fullyPaid = part >= r.balance - 0.5;
       if (fullyPaid) {

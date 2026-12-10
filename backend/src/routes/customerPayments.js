@@ -4,6 +4,7 @@
  */
 const express = require('express');
 const db = require('../config/db');
+const { normMode } = require('../utils/ledger');
 const auth = require('../middleware/auth');
 const { todayLocal } = require('../utils/dates');
 
@@ -271,14 +272,15 @@ router.post('/', async (req, res) => {
         }
 
         await db.execute(
-          `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date)
-           VALUES (?, ?, ?, ?, ?)`,
+          `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date, payment_mode)
+           VALUES (?, ?, ?, ?, ?, ?)`,
           [
             'in',
             parseFloat(amount),
             'Customer Payment',
             desc,
-            (payment_date || todayLocal()) + ' 00:00:00'
+            (payment_date || todayLocal()) + ' 00:00:00',
+            normMode(payment_mode)
           ]
         );
       } catch (e) {
@@ -557,9 +559,9 @@ router.patch('/approve-invoice', async (req, res) => {
         );
 
         await db.execute(
-          `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date)
-           VALUES ('in', ?, 'Customer Payment', ?, NOW())`,
-          [balance, `Payment received for Job Card ${jobNo} (Invoice: ${invNo}) via ${payMode}`]
+          `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date, payment_mode)
+           VALUES ('in', ?, 'Customer Payment', ?, NOW(), ?)`,
+          [balance, `Payment received for Job Card ${jobNo} (Invoice: ${invNo}) via ${payMode}`, normMode(payMode)]
         );
       }
     }

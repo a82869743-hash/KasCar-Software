@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../config/db');
+const { normMode } = require('../utils/ledger');
 const auth = require('../middleware/auth');
 
 const router = express.Router();
@@ -76,9 +77,9 @@ router.post('/', async (req, res) => {
 
     // Record in cash ledger
     await conn.execute(
-      `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date)
-       VALUES (?, ?, ?, ?, NOW())`,
-      ['in', total_amount, 'Spare Parts Sale', `Sold part: ${partRows[0].part_name} x ${quantity} to ${customer_name || 'Walk-in'} (Mode: ${payment_mode})`]
+      `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date, payment_mode)
+       VALUES (?, ?, ?, ?, NOW(), ?)`,
+      ['in', total_amount, 'Spare Parts Sale', `Sold part: ${partRows[0].part_name} x ${quantity} to ${customer_name || 'Walk-in'} (Mode: ${payment_mode})`, normMode(payment_mode)]
     );
 
     await conn.commit();

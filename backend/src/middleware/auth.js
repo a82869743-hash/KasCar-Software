@@ -20,6 +20,10 @@ module.exports = (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    // Staff-app tokens (attendance link) only open /api/staff-app, never the admin side
+    if (decoded && decoded.kind === 'staff') {
+      return res.status(401).json({ error: 'Invalid or expired token' });
+    }
     req.user = decoded;
     next();
   } catch (err) {

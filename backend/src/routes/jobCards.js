@@ -2,6 +2,7 @@ const BRAND = require('../config/brand');
 const express = require('express');
 const crypto = require('crypto');
 const db = require('../config/db');
+const { normMode } = require('../utils/ledger');
 const auth = require('../middleware/auth');
 const { requireAdmin, denyTechnician } = require('../middleware/roles');
 const { requirePerm, hasPerm } = require('../middleware/permissions');
@@ -1031,14 +1032,15 @@ router.post('/', requirePerm('perm_create_job_card'), async (req, res) => {
 
       // Record in cash ledger
       await conn.execute(
-        `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date)
-         VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date, payment_mode)
+         VALUES (?, ?, ?, ?, ?, ?)`,
         [
           'in',
           parseFloat(advance_payment.amount),
           'Customer Payment',
           `Advance payment received for Job Card ${job_no} (Mode: ${advance_payment.payment_type || 'cash'})`,
-          (advance_payment.payment_date || todayLocal()) + ' 00:00:00'
+          (advance_payment.payment_date || todayLocal()) + ' 00:00:00',
+          normMode(advance_payment.payment_type)
         ]
       );
     }
@@ -2131,9 +2133,9 @@ router.post('/:id/save-estimate', requirePerm('perm_edit_estimate'), async (req,
         );
 
         await conn.execute(
-          `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date)
-           VALUES (?, ?, ?, ?, NOW())`,
-          ['in', due, 'Customer Payment', `Payment received for Job Card ${existing[0].job_no} (Estimate: ${estimate_no}) via ${payment_mode}`]
+          `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date, payment_mode)
+           VALUES (?, ?, ?, ?, NOW(), ?)`,
+          ['in', due, 'Customer Payment', `Payment received for Job Card ${existing[0].job_no} (Estimate: ${estimate_no}) via ${payment_mode}`, normMode(payment_mode)]
         );
       }
     }

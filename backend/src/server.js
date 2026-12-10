@@ -100,9 +100,15 @@ app.use('/api/service-reminders', require('./routes/serviceReminders'));
 app.use('/api/warranties', require('./routes/warranties'));
 app.use('/api/client-billing', require('./routes/clientBilling'));
 app.use('/api/automation', require('./routes/automation'));
+app.use('/api/attendance-admin', require('./routes/attendanceAdmin'));
+app.use('/api/payroll', require('./routes/payroll'));
+app.use('/api/expenses', require('./routes/expenses'));
+app.use('/api/vendors', require('./routes/vendors'));
 
 // ── Public routes (NO auth) ──
 app.use('/api/public', require('./routes/publicTracking'));
+// Staff attendance app: its own PIN login and staff-only tokens (never valid on admin routes)
+app.use('/api/staff-app', require('./routes/staffApp'));
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -126,6 +132,9 @@ app.get('*', (req, res) => {
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  require('./utils/schemaPhase1').ensurePhase1Schema()
+    .then(() => console.log('Attendance / payroll / expenses tables ready'))
+    .catch((err) => console.error('Phase 1 schema update failed:', err.message));
   require('./utils/reminderSender').startReminderSender();
 });
 // Nodemon trigger comment

@@ -6,6 +6,7 @@ const db = require('../config/db');
 const PERM_KEYS = [
   'perm_create_job_card', 'perm_delete_invoice', 'perm_view_accounts', 'perm_view_payments',
   'perm_edit_estimate', 'perm_inventory', 'perm_customer', 'perm_reports', 'perm_settings',
+  'perm_attendance', 'perm_payroll', 'perm_expenses', 'perm_vendors',
 ];
 
 const CACHE_MS = 30 * 1000;
@@ -22,7 +23,7 @@ async function getPermissions(role) {
   let perms = allPerms(1);
   try {
     const [rows] = await db.execute('SELECT * FROM roles WHERE role_name = ?', [role]);
-    if (rows.length) perms = Object.fromEntries(PERM_KEYS.map((k) => [k, rows[0][k] ? 1 : 0]));
+    if (rows.length) perms = Object.fromEntries(PERM_KEYS.map((k) => [k, rows[0][k] === undefined || rows[0][k] ? 1 : 0]));
   } catch (err) {
     console.warn('Failed to load permissions for role', role, err.message);
   }
