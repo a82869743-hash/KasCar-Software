@@ -12,6 +12,7 @@
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
     "@tanstack/react-table": "^8.21.3",
+    "@vladmandic/face-api": "^1.7.15",
     "axios": "^1.13.6",
     "framer-motion": "^12.38.0",
     "react": "^19.2.4",

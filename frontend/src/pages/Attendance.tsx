@@ -1,378 +1,641 @@
-import { useState, useEffect, useCallback } from 'react';
-import { motion } from 'framer-motion';
+// Admin attendance: who is in today, the month grid, manual marking (every change is logged),
+// approval of out-of-rule punches and face registrations, staff shifts / PINs, and the rules.
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../api/axios';
 import AnimatedPage from '../components/shared/AnimatedPage';
+import Modal from '../components/shared/Modal';
+import { showToast } from '../components/shared/Toast';
 
-interface StaffMember {
-  id: number;
-  full_name: string;
-  role: string;
-  department: string;
+type Tab = 'today' | 'month' | 'requests' | 'staff' | 'settings';
+const errMsg = (e: unknown, f: string) => (e as { response?: { data?: { error?: string } } })?.response?.data?.error || f;
+const localToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const REASONS: Record<string, string> = {
+  no_location_set: 'Garage location not set', no_gps: 'No location', gps_weak: 'Weak GPS', too_far: 'Too far from garage',
+  no_face_enrolled: 'Face not registered', face_missing: 'No face seen', no_blink: 'No blink', face_mismatch: 'Face did not match',
+};
+const STATE: Record<string, [string, string]> = {
+  in: ['At work', 'bg-green-500/15 text-green-700 dark:text-green-400'],
+  done: ['Done', 'bg-blue-500/15 text-blue-700 dark:text-blue-400'],
+  present: ['Present', 'bg-green-500/15 text-green-700 dark:text-green-400'],
+  half: ['Half day', 'bg-amber-500/15 text-amber-700 dark:text-amber-400'],
+  absent: ['Absent', 'bg-red-500/15 text-red-700 dark:text-red-400'],
+  missing: ['Not in', 'bg-red-500/15 text-red-700 dark:text-red-400'],
+  leave: ['Leave', 'bg-purple-500/15 text-purple-700 dark:text-purple-400'],
+  off: ['Weekly off', 'bg-slate-500/15 text-on-surface-variant'],
+  holiday: ['Holiday', 'bg-slate-500/15 text-on-surface-variant'],
+  not_yet: ['Not yet', 'bg-slate-500/10 text-on-surface-muted'],
+};
+const CELL: Record<string, [string, string]> = {
+  present: ['P', 'bg-green-500/20 text-green-800 dark:text-green-300'],
+  half: ['H', 'bg-amber-500/25 text-amber-800 dark:text-amber-300'],
+  absent: ['A', 'bg-red-500/20 text-red-800 dark:text-red-300'],
+  leave: ['L', 'bg-purple-500/20 text-purple-800 dark:text-purple-300'],
+};
+
+/** Selfies are private: fetched with the admin login, never by a public link. */
+function PrivatePhoto({ path, className = '' }: { path: string | null; className?: string }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!path) return;
+    let u: string | null = null;
+    api.get('/attendance-admin/photo', { params: { p: path }, responseType: 'blob' })
+      .then((r) => { u = URL.createObjectURL(r.data); setUrl(u); })
+      .catch(() => setUrl(null));
+    return () => { if (u) URL.revokeObjectURL(u); };
+  }, [path]);
+  if (!path) return <div className={`bg-surface-muted rounded-lg ${className}`} />;
+  return url ? <img src={url} alt="" className={`object-cover rounded-lg ${className}`} /> : <div className={`bg-surface-muted rounded-lg animate-pulse ${className}`} />;
 }
-
-interface AttendanceRecord {
-  staff_id: number;
-  full_name: string;
-  status: string;
-  date: string;
-}
-
-type AttendanceStatus = 'present' | 'half-day' | 'absent';
 
 export default function Attendance() {
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [staffList, setStaffList] = useState<StaffMember[]>([]);
-  const [existing, setExisting] = useState<AttendanceRecord[]>([]);
-  const [attendance, setAttendance] = useState<Record<number, AttendanceStatus>>({});
-  const [entryTimes, setEntryTimes] = useState<Record<number, string>>({});
-  const [exitTimes, setExitTimes] = useState<Record<number, string>>({});
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
+  const [tab, setTab] = useState<Tab>('today');
+  const [pending, setPending] = useState(0);
+  const refreshPending = useCallback(() => {
+    api.get('/attendance-admin/requests').then((r) => setPending(r.data.punches.length + r.data.faces.length)).catch(() => {});
+  }, []);
+  useEffect(() => { refreshPending(); }, [refreshPending, tab]);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [staffRes, attRes] = await Promise.all([
-        api.get('/staff'),
-        api.get('/attendance', { params: { date } }),
-      ]);
-      const staff: StaffMember[] = staffRes.data.data || staffRes.data;
-      setStaffList(staff);
-      const records: any[] = attRes.data.records || attRes.data.data || attRes.data;
-      setExisting(records);
-      const map: Record<number, AttendanceStatus> = {};
-      const entryMap: Record<number, string> = {};
-      const exitMap: Record<number, string> = {};
-      staff.forEach((s) => {
-        const rec = records.find((r: any) => r.staff_id === s.id);
-        map[s.id] = (rec?.status as AttendanceStatus) || 'present';
-        entryMap[s.id] = rec?.entry_time || '';
-        exitMap[s.id] = rec?.exit_time || '';
-      });
-      setAttendance(map);
-      setEntryTimes(entryMap);
-      setExitTimes(exitMap);
-    } catch { /* ignore */ } finally { setLoading(false); }
-  }, [date]);
-
-  useEffect(() => { fetchData(); }, [fetchData]);
-
-  const setStatus = (staffId: number, status: AttendanceStatus) => {
-    setAttendance((prev) => ({ ...prev, [staffId]: status }));
-    // Auto-capture current time as entry_time when marking Present
-    if (status === 'present' && !entryTimes[staffId]) {
-      const now = new Date();
-      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      setEntryTimes((prev) => ({ ...prev, [staffId]: hhmm }));
-    }
-    // Clear times if marking absent
-    if (status === 'absent') {
-      setEntryTimes((prev) => ({ ...prev, [staffId]: '' }));
-      setExitTimes((prev) => ({ ...prev, [staffId]: '' }));
-    }
-  };
-
-  const markAll = (status: AttendanceStatus) => {
-    const map: Record<number, AttendanceStatus> = {};
-    staffList.forEach((s) => (map[s.id] = status));
-    setAttendance(map);
-  };
-
-  const handleSave = async () => {
-    setSaving(true);
-    try {
-      const records = staffList.map((s) => ({
-        staff_id: s.id,
-        date,
-        status: attendance[s.id] || 'present',
-        entry_time: entryTimes[s.id] || null,
-        exit_time: exitTimes[s.id] || null,
-      }));
-      await api.post('/attendance/bulk', { date, records });
-      setToast({ type: 'success', msg: `Attendance saved for ${records.length} staff members` });
-      fetchData();
-    } catch (err: any) {
-      setToast({ type: 'error', msg: err.response?.data?.error || 'Failed to save attendance' });
-    } finally {
-      setSaving(false);
-      setTimeout(() => setToast(null), 4000);
-    }
-  };
-
-  const presentCount = Object.values(attendance).filter((s) => s === 'present').length;
-  const halfDayCount = Object.values(attendance).filter((s) => s === 'half-day').length;
-  const absentCount = Object.values(attendance).filter((s) => s === 'absent').length;
-  const alreadyMarked = existing.length > 0;
-  const efficiency = staffList.length > 0 ? Math.round(((presentCount + halfDayCount * 0.5) / staffList.length) * 100) : 0;
-
-  const dateFmt = new Date(date).toLocaleDateString('en-IN', {
-    weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',
-  });
+  const tabs: [Tab, string, string][] = [
+    ['today', 'Today', 'today'], ['month', 'Month', 'calendar_month'], ['requests', 'Requests', 'pending_actions'],
+    ['staff', 'Staff & shifts', 'badge'], ['settings', 'Location & rules', 'tune'],
+  ];
 
   return (
-    <AnimatedPage className="pt-[88px] sm:pt-24 p-4 sm:p-8 space-y-8">
-      {/* Toast */}
-      {toast && (
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0 }}
-          className={`fixed top-6 right-6 z-50 px-6 py-4 rounded-2xl shadow-2xl text-sm font-bold flex items-center gap-3 border ${
-            toast.type === 'success'
-              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-              : 'bg-red-50 text-red-700 border-red-200'
-          }`}
-        >
-          <span className="material-symbols-outlined text-lg">
-            {toast.type === 'success' ? 'check_circle' : 'error'}
-          </span>
-          {toast.msg}
-        </motion.div>
-      )}
-
-      {/* Page Header */}
-      <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+    <AnimatedPage className="pt-[88px] sm:pt-6 px-4 sm:px-8 pb-12 max-w-[1600px] mx-auto">
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
         <div>
-          <h2 className="text-3xl font-extrabold font-headline tracking-tight text-on-surface">Attendance Marking</h2>
-          <p className="text-on-surface-variant font-medium flex items-center gap-1.5 mt-1">
-            <span className="material-symbols-outlined text-sm">event</span>
-            {dateFmt}
-          </p>
+          <h1 className="text-2xl font-extrabold text-on-surface font-headline">Attendance</h1>
+          <p className="text-sm text-on-surface-variant">Staff check in on their phone at the garage with face check. You can also mark it here.</p>
         </div>
-        <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
-          <div className="flex items-center gap-2 bg-white p-2 px-3 rounded-xl shadow-sm border border-gray-100 flex-1 sm:flex-initial">
-            <span className="material-symbols-outlined text-primary text-sm">calendar_month</span>
-            <input
-              type="date"
-              className="bg-transparent border-none p-0 text-sm font-semibold focus:ring-0 cursor-pointer w-full sm:w-32"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </div>
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.97 }}
-            onClick={handleSave}
-            disabled={saving || staffList.length === 0}
-            className="bg-primary hover:bg-primary/90 text-white px-5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all shadow-md shadow-primary/20 disabled:opacity-50"
-          >
-            <span className="material-symbols-outlined text-lg">
-              {saving ? 'progress_activity' : 'save'}
-            </span>
-            {saving ? 'Saving...' : alreadyMarked ? 'Update' : 'Save'}
-          </motion.button>
-        </div>
-      </header>
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col gap-1">
-          <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Total Staff</span>
-          <span className="text-3xl font-extrabold font-headline text-primary">{String(staffList.length).padStart(2, '0')}</span>
-        </div>
-        <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col gap-1 border-l-4 border-l-emerald-500">
-          <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Present</span>
-          <span className="text-3xl font-extrabold font-headline text-emerald-600">{String(presentCount).padStart(2, '0')}</span>
-        </div>
-        <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col gap-1 border-l-4 border-l-amber-500">
-          <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Half Day</span>
-          <span className="text-3xl font-extrabold font-headline text-amber-600">{String(halfDayCount).padStart(2, '0')}</span>
-        </div>
-        <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col gap-1 border-l-4 border-l-red-500">
-          <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Absent</span>
-          <span className="text-3xl font-extrabold font-headline text-red-600">{String(absentCount).padStart(2, '0')}</span>
-        </div>
-        <div className="bg-white rounded-xl p-5 shadow-sm border border-gray-100 flex flex-col gap-1 col-span-2 md:col-span-1">
-          <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Efficiency</span>
-          <span className="text-3xl font-extrabold font-headline text-primary">{efficiency}%</span>
-          <div className="w-full bg-gray-100 h-1.5 rounded-full mt-1 overflow-hidden">
-            <div className="bg-primary h-full rounded-full transition-all duration-500" style={{ width: `${efficiency}%` }}></div>
-          </div>
-        </div>
+        <StaffLinkButton />
       </div>
-
-      {/* Quick Actions */}
-      <div className="flex items-center gap-4 flex-wrap">
-        <span className="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Quick Mark All:</span>
-        {[
-          { label: 'All Present', status: 'present' as AttendanceStatus, cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100' },
-          { label: 'All Half Day', status: 'half-day' as AttendanceStatus, cls: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' },
-          { label: 'All Absent', status: 'absent' as AttendanceStatus, cls: 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100' },
-        ].map(({ label, status, cls }) => (
-          <button
-            key={status}
-            onClick={() => markAll(status)}
-            className={`text-xs font-bold uppercase tracking-wider px-4 py-2 rounded-lg border transition-colors ${cls}`}
-          >
-            {label}
+      <div className="flex gap-1 overflow-x-auto mb-5 border-b border-black/5 dark:border-white/10">
+        {tabs.map(([k, label, icon]) => (
+          <button key={k} onClick={() => setTab(k)}
+            className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 -mb-px ${tab === k ? 'border-primary text-primary' : 'border-transparent text-on-surface-variant hover:text-on-surface'}`}>
+            <span className="material-symbols-outlined text-[18px]">{icon}</span>{label}
+            {k === 'requests' && pending > 0 && <span className="ml-1 bg-red-500 text-white text-[10px] font-bold rounded-full px-1.5">{pending}</span>}
           </button>
         ))}
       </div>
-
-      {/* Status Banner */}
-      {alreadyMarked && (
-        <div className="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-xl px-4 py-3">
-          <span className="material-symbols-outlined text-primary text-lg">info</span>
-          <span className="text-xs font-bold text-primary">
-            Attendance already marked for this date. Changes will overwrite existing records.
-          </span>
-        </div>
-      )}
-
-      {/* Attendance Table */}
-      {loading ? (
-        <div className="flex justify-center py-20">
-          <span className="text-sm font-semibold text-on-surface-variant animate-pulse">
-            Loading staff roster...
-          </span>
-        </div>
-      ) : staffList.length === 0 ? (
-        <div className="bg-white rounded-xl p-12 text-center shadow-sm border border-gray-100">
-          <span className="material-symbols-outlined text-4xl text-on-surface-variant/30 mb-3 block">group_off</span>
-          <p className="text-sm font-bold text-on-surface-variant uppercase tracking-widest">No staff members found</p>
-        </div>
-      ) : (
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="bg-white rounded-xl overflow-hidden shadow-sm border border-gray-100"
-        >
-          <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
-            <h3 className="text-sm font-bold font-headline uppercase tracking-widest flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary text-lg">groups</span>
-              Staff Roster — {staffList.length} Members
-            </h3>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left min-w-[750px]">
-              <thead className="text-xs font-bold text-on-surface-variant uppercase tracking-wider bg-gray-50/50">
-                <tr>
-                  <th className="py-3 px-4 w-12">#</th>
-                  <th className="py-3 px-4">Staff Member</th>
-                  <th className="py-3 px-4">Role</th>
-                  <th className="py-3 px-4 text-center">Present</th>
-                  <th className="py-3 px-4 text-center">Half Day</th>
-                  <th className="py-3 px-4 text-center">Absent</th>
-                  <th className="py-3 px-4 text-center">Entry Time</th>
-                  <th className="py-3 px-4 text-center">Exit Time</th>
-                </tr>
-              </thead>
-              <tbody className="text-sm">
-                {staffList.map((staff, idx) => {
-                  const status = attendance[staff.id] || 'present';
-                  return (
-                    <motion.tr
-                      key={staff.id}
-                      initial={{ opacity: 0, x: -8 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: idx * 0.02 }}
-                      className={`group border-b border-gray-50 hover:bg-gray-50/50 transition-colors ${
-                        status === 'absent' ? 'bg-red-50/30' : status === 'half-day' ? 'bg-amber-50/30' : ''
-                      }`}
-                    >
-                      <td className="py-3.5 px-4 text-center">
-                        <span className="text-xs font-mono text-on-surface-variant font-bold">{idx + 1}</span>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center">
-                            <span className="text-sm font-extrabold text-primary">{staff.full_name.charAt(0)}</span>
-                          </div>
-                          <span className="text-sm font-bold text-on-surface">{staff.full_name}</span>
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant bg-gray-100 px-2 py-1 rounded-md">
-                          {staff.role || staff.department || 'Staff'}
-                        </span>
-                      </td>
-                      {/* Present Radio */}
-                      <td className="py-3.5 px-4 text-center">
-                        <label className="inline-flex items-center justify-center cursor-pointer">
-                          <input type="radio" name={`att-${staff.id}`} checked={status === 'present'} onChange={() => setStatus(staff.id, 'present')} className="hidden" />
-                          <span className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-150 border-2 ${
-                            status === 'present'
-                              ? 'bg-emerald-500 text-white border-emerald-500 shadow-lg shadow-emerald-500/30 scale-110'
-                              : 'bg-gray-50 text-gray-300 border-gray-200 hover:border-emerald-300 hover:text-emerald-400'
-                          }`}>
-                            <span className="material-symbols-outlined text-lg">check</span>
-                          </span>
-                        </label>
-                      </td>
-                      {/* Half Day Radio */}
-                      <td className="py-3.5 px-4 text-center">
-                        <label className="inline-flex items-center justify-center cursor-pointer">
-                          <input type="radio" name={`att-${staff.id}`} checked={status === 'half-day'} onChange={() => setStatus(staff.id, 'half-day')} className="hidden" />
-                          <span className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-150 border-2 ${
-                            status === 'half-day'
-                              ? 'bg-amber-500 text-white border-amber-500 shadow-lg shadow-amber-500/30 scale-110'
-                              : 'bg-gray-50 text-gray-300 border-gray-200 hover:border-amber-300 hover:text-amber-400'
-                          }`}>
-                            <span className="material-symbols-outlined text-lg">remove</span>
-                          </span>
-                        </label>
-                      </td>
-                      {/* Absent Radio */}
-                      <td className="py-3.5 px-4 text-center">
-                        <label className="inline-flex items-center justify-center cursor-pointer">
-                          <input type="radio" name={`att-${staff.id}`} checked={status === 'absent'} onChange={() => setStatus(staff.id, 'absent')} className="hidden" />
-                          <span className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-150 border-2 ${
-                            status === 'absent'
-                              ? 'bg-red-500 text-white border-red-500 shadow-lg shadow-red-500/30 scale-110'
-                              : 'bg-gray-50 text-gray-300 border-gray-200 hover:border-red-300 hover:text-red-400'
-                          }`}>
-                            <span className="material-symbols-outlined text-lg">close</span>
-                          </span>
-                        </label>
-                      </td>
-                      {/* Entry Time */}
-                      <td className="py-3.5 px-4 text-center">
-                        <input
-                          type="time"
-                          value={entryTimes[staff.id] || ''}
-                          onChange={(e) => setEntryTimes(prev => ({ ...prev, [staff.id]: e.target.value }))}
-                          disabled={status === 'absent'}
-                          className="bg-gray-50 border border-gray-200 rounded-lg text-xs font-mono py-1.5 px-2 w-24 text-center focus:ring-2 focus:ring-blue-700/20 focus:border-blue-400 disabled:opacity-30 disabled:cursor-not-allowed"
-                        />
-                      </td>
-                      {/* Exit Time */}
-                      <td className="py-3.5 px-4 text-center">
-                        <input
-                          type="time"
-                          value={exitTimes[staff.id] || ''}
-                          onChange={(e) => setExitTimes(prev => ({ ...prev, [staff.id]: e.target.value }))}
-                          disabled={status === 'absent'}
-                          className="bg-gray-50 border border-gray-200 rounded-lg text-xs font-mono py-1.5 px-2 w-24 text-center focus:ring-2 focus:ring-blue-700/20 focus:border-blue-400 disabled:opacity-30 disabled:cursor-not-allowed"
-                        />
-                      </td>
-                    </motion.tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Footer */}
-          <div className="px-6 py-4 bg-gray-50/50 border-t border-gray-100 flex justify-between items-center">
-            <span className="text-xs uppercase tracking-widest text-on-surface-variant font-bold">
-              {presentCount}P · {halfDayCount}HD · {absentCount}A
-            </span>
-            <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.97 }}
-              onClick={handleSave}
-              disabled={saving}
-              className="bg-primary hover:bg-primary/90 text-white px-5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all shadow-md shadow-primary/20 disabled:opacity-50"
-            >
-              <span className="material-symbols-outlined text-lg">
-                {saving ? 'progress_activity' : 'save'}
-              </span>
-              {saving ? 'Saving...' : 'Save Attendance'}
-            </motion.button>
-          </div>
-        </motion.div>
-      )}
+      {tab === 'today' && <TodayTab />}
+      {tab === 'month' && <MonthTab />}
+      {tab === 'requests' && <RequestsTab onChange={refreshPending} />}
+      {tab === 'staff' && <StaffTab />}
+      {tab === 'settings' && <SettingsTab />}
     </AnimatedPage>
+  );
+}
+
+function StaffLinkButton() {
+  const link = `${window.location.origin}/attend`;
+  return (
+    <div className="flex items-center gap-2 glass-card-solid px-3 py-2">
+      <span className="material-symbols-outlined text-primary">smartphone</span>
+      <div className="text-xs">
+        <p className="text-on-surface-muted">Staff attendance link</p>
+        <p className="font-mono font-semibold text-on-surface">{link}</p>
+      </div>
+      <button className="btn-secondary text-xs px-3 py-1.5" onClick={() => { navigator.clipboard?.writeText(link); showToast('Link copied'); }}>Copy</button>
+    </div>
+  );
+}
+
+// ───────── Today ─────────
+interface BoardRow {
+  staff_id: number; name: string; code: string; role: string; shift_start: string; shift_end: string; state: string; status: string | null;
+  check_in: string | null; check_out: string | null; late_minutes: number; early_minutes: number; overtime_minutes: number;
+  in_distance: number | null; in_face: number | null; in_photo: string | null; out_photo: string | null; method: string | null; note: string | null; pending: number;
+}
+
+function TodayTab() {
+  const [date, setDate] = useState(localToday());
+  const [data, setData] = useState<{ holiday: string | null; location_set: boolean; summary: Record<string, number>; staff: BoardRow[] } | null>(null);
+  const [mark, setMark] = useState<{ ids: number[]; date: string; row?: BoardRow } | null>(null);
+  const [detail, setDetail] = useState<{ id: number; name: string } | null>(null);
+  const [selected, setSelected] = useState<number[]>([]);
+
+  const load = useCallback(() => {
+    api.get('/attendance-admin/board', { params: { date } }).then((r) => setData(r.data)).catch((e) => showToast(errMsg(e, 'Failed to load'), 'error'));
+  }, [date]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (date !== localToday()) return;
+    const t = setInterval(load, 60000);
+    return () => clearInterval(t);
+  }, [date, load]);
+
+  if (!data) return <p className="text-on-surface-muted">Loading…</p>;
+  const s = data.summary;
+  const cards: [string, number, string][] = [
+    ['Staff', s.total, 'text-on-surface'], ['At work now', s.in, 'text-green-600'], ['Came in', s.present, 'text-green-600'],
+    ['Late', s.late, 'text-amber-600'], ['Not in / absent', s.absent, 'text-red-600'], ['Leave', s.leave, 'text-purple-600'], ['Off', s.off, 'text-on-surface-variant'],
+  ];
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <input type="date" className="input-field w-auto" value={date} max={localToday()} onChange={(e) => { setDate(e.target.value); setSelected([]); }} />
+        {data.holiday && <span className="text-sm font-semibold text-primary">Holiday: {data.holiday}</span>}
+        {!data.location_set && <span className="text-sm font-semibold text-red-600">Set the garage location in “Location & rules” so staff can check in.</span>}
+        <div className="flex-1" />
+        {selected.length > 0 && (
+          <button className="btn-primary text-sm" onClick={() => setMark({ ids: selected, date })}>Mark {selected.length} selected</button>
+        )}
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 mb-5">
+        {cards.map(([l, v, c]) => (
+          <div key={l} className="glass-card-solid p-3">
+            <p className="text-[11px] uppercase tracking-wider text-on-surface-muted">{l}</p>
+            <p className={`text-2xl font-extrabold ${c}`}>{v}</p>
+          </div>
+        ))}
+      </div>
+      <div className="glass-card-solid overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-[11px] uppercase tracking-wider text-on-surface-muted border-b border-black/5 dark:border-white/10">
+              <th className="p-3 w-8"><input type="checkbox" checked={selected.length === data.staff.length && data.staff.length > 0} onChange={(e) => setSelected(e.target.checked ? data.staff.map((x) => x.staff_id) : [])} /></th>
+              <th className="p-3">Staff</th><th className="p-3">Shift</th><th className="p-3">Status</th><th className="p-3">In</th><th className="p-3">Out</th>
+              <th className="p-3">Check</th><th className="p-3">Selfie</th><th className="p-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.staff.map((r) => {
+              const [label, cls] = STATE[r.state] || [r.state, ''];
+              return (
+                <tr key={r.staff_id} className="border-b border-black/5 dark:border-white/5 hover:bg-surface-hover">
+                  <td className="p-3"><input type="checkbox" checked={selected.includes(r.staff_id)} onChange={(e) => setSelected(e.target.checked ? [...selected, r.staff_id] : selected.filter((x) => x !== r.staff_id))} /></td>
+                  <td className="p-3">
+                    <p className="font-semibold text-on-surface">{r.name}</p>
+                    <p className="text-xs text-on-surface-muted">{r.role || r.code}{r.pending ? <span className="ml-2 text-amber-600 font-semibold">{r.pending} request</span> : null}</p>
+                  </td>
+                  <td className="p-3 text-on-surface-variant tabular-nums">{r.shift_start}–{r.shift_end}</td>
+                  <td className="p-3"><span className={`text-xs font-semibold px-2 py-1 rounded-full ${cls}`}>{label}</span>
+                    {r.method && r.method !== 'app' && <span className="ml-1 text-[10px] text-on-surface-muted">({r.method})</span>}
+                  </td>
+                  <td className="p-3 tabular-nums">{r.check_in || '—'}{r.late_minutes > 0 && <span className="block text-[11px] text-amber-600">{r.late_minutes} min late</span>}</td>
+                  <td className="p-3 tabular-nums">{r.check_out || '—'}
+                    {r.overtime_minutes > 0 && <span className="block text-[11px] text-green-600">+{r.overtime_minutes} min</span>}
+                    {r.check_out && r.early_minutes > 0 && <span className="block text-[11px] text-amber-600">{r.early_minutes} min early</span>}
+                  </td>
+                  <td className="p-3 text-xs text-on-surface-variant">
+                    {r.in_distance !== null ? <>{r.in_distance} m away<br /></> : null}
+                    {r.in_face !== null ? <>face {Number(r.in_face).toFixed(2)}</> : null}
+                  </td>
+                  <td className="p-3"><div className="flex gap-1">{r.in_photo && <PrivatePhoto path={r.in_photo} className="w-10 h-10" />}{r.out_photo && <PrivatePhoto path={r.out_photo} className="w-10 h-10" />}</div></td>
+                  <td className="p-3 text-right whitespace-nowrap">
+                    <button className="text-xs font-semibold text-primary px-2 py-1" onClick={() => setMark({ ids: [r.staff_id], date, row: r })}>Mark / edit</button>
+                    <button className="text-xs font-semibold text-on-surface-variant px-2 py-1" onClick={() => setDetail({ id: r.staff_id, name: r.name })}>History</button>
+                  </td>
+                </tr>
+              );
+            })}
+            {data.staff.length === 0 && <tr><td colSpan={9} className="p-6 text-center text-on-surface-muted">No active staff. Add staff on the Staff page.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {mark && <MarkModal ids={mark.ids} date={mark.date} row={mark.row} onClose={() => setMark(null)} onSaved={() => { setMark(null); setSelected([]); load(); }} />}
+      {detail && <DayDetail staffId={detail.id} name={detail.name} date={date} onClose={() => setDetail(null)} />}
+    </div>
+  );
+}
+
+function MarkModal({ ids, date: d0, row, onClose, onSaved }: { ids: number[]; date: string; row?: { status: string | null; check_in: string | null; check_out: string | null; note: string | null }; onClose: () => void; onSaved: () => void }) {
+  const [date, setDate] = useState(d0);
+  const [status, setStatus] = useState(row?.status || 'present');
+  const [inT, setInT] = useState(row?.check_in || '');
+  const [outT, setOutT] = useState(row?.check_out || '');
+  const [note, setNote] = useState(row?.note || '');
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async (st = status) => {
+    if (row?.status && !reason.trim()) { showToast('Write why you are changing it', 'warning'); return; }
+    setBusy(true);
+    try {
+      await api.post('/attendance-admin/mark', { staff_ids: ids, date, status: st, check_in: inT || null, check_out: outT || null, note, reason });
+      showToast('Saved');
+      onSaved();
+    } catch (e) { showToast(errMsg(e, 'Failed to save'), 'error'); } finally { setBusy(false); }
+  };
+  const works = status === 'present' || status === 'half';
+  return (
+    <Modal title={ids.length > 1 ? `Mark ${ids.length} staff` : 'Mark attendance'} onClose={onClose}>
+      <div className="space-y-4">
+        <div><label className="input-label">Date</label><input type="date" className="input-field" value={date} max={localToday()} onChange={(e) => setDate(e.target.value)} /></div>
+        <div className="grid grid-cols-4 gap-2">
+          {[['present', 'Present'], ['half', 'Half day'], ['absent', 'Absent'], ['leave', 'Leave']].map(([k, l]) => (
+            <button key={k} onClick={() => setStatus(k)} className={`py-2 rounded-xl text-sm font-semibold border ${status === k ? 'bg-primary text-white border-primary' : 'border-black/10 dark:border-white/10 text-on-surface'}`}>{l}</button>
+          ))}
+        </div>
+        {works && (
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="input-label">In time (optional)</label><input type="time" className="input-field" value={inT} onChange={(e) => setInT(e.target.value)} /></div>
+            <div><label className="input-label">Out time (optional)</label><input type="time" className="input-field" value={outT} onChange={(e) => setOutT(e.target.value)} /></div>
+          </div>
+        )}
+        <div><label className="input-label">Note (shown on the day)</label><input className="input-field" value={note} onChange={(e) => setNote(e.target.value)} /></div>
+        <div><label className="input-label">Reason for this change {row?.status ? <span className="text-red-500">*</span> : '(saved in history)'}</label><input className="input-field" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. phone not working" /></div>
+        <div className="flex justify-between gap-2">
+          {row?.status ? <button className="text-sm font-semibold text-red-600" disabled={busy} onClick={() => save('clear')}>Clear the day</button> : <span />}
+          <div className="flex gap-2">
+            <button className="btn-secondary" onClick={onClose}>Cancel</button>
+            <button className="btn-primary" disabled={busy} onClick={() => save()}>{busy ? 'Saving…' : 'Save'}</button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+interface EventRow { id: number; event: string; result: string; reason: string | null; distance: number | null; accuracy: number | null; face_distance: number | null; photo: string | null; note: string | null; event_at: string }
+function DayDetail({ staffId, name, date, onClose }: { staffId: number; name: string; date: string; onClose: () => void }) {
+  const [d, setD] = useState<{ record: Record<string, unknown> | null; events: EventRow[]; history: { id: number; action: string; before_value: string | null; after_value: string | null; reason: string | null; user_name: string | null; created_at: string }[] } | null>(null);
+  useEffect(() => { api.get(`/attendance-admin/day/${staffId}/${date}`).then((r) => setD(r.data)).catch(() => showToast('Failed to load', 'error')); }, [staffId, date]);
+  const short = (v: string | null) => {
+    if (!v) return '—';
+    try { const o = JSON.parse(v); return [o.status, o.check_in_at && String(o.check_in_at).slice(11, 16), o.check_out_at && String(o.check_out_at).slice(11, 16)].filter(Boolean).join(' '); } catch { return v; }
+  };
+  return (
+    <Modal title={`${name} · ${date}`} onClose={onClose} maxWidth="max-w-2xl">
+      {!d ? <p className="text-on-surface-muted">Loading…</p> : (
+        <div className="space-y-5 text-sm">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-on-surface-muted mb-2">Phone check-ins and attempts</p>
+            {d.events.length === 0 ? <p className="text-on-surface-muted">None</p> : d.events.map((e) => (
+              <div key={e.id} className="flex items-center gap-3 py-2 border-b border-black/5 dark:border-white/5">
+                <PrivatePhoto path={e.photo} className="w-12 h-12 shrink-0" />
+                <div className="flex-1">
+                  <p className="font-semibold text-on-surface">{e.event === 'check_in' ? 'Check in' : 'Check out'} · {String(e.event_at).slice(11, 16)}
+                    <span className={`ml-2 text-xs ${e.result === 'ok' || e.result === 'approved' ? 'text-green-600' : e.result === 'pending' ? 'text-amber-600' : 'text-red-600'}`}>{e.result}</span></p>
+                  <p className="text-xs text-on-surface-variant">{e.reason ? REASONS[e.reason] || e.reason : 'All checks passed'}{e.distance !== null ? ` · ${e.distance} m away` : ''}{e.accuracy !== null ? ` · GPS ±${e.accuracy} m` : ''}{e.face_distance !== null ? ` · face ${Number(e.face_distance).toFixed(2)}` : ''}{e.note ? ` · “${e.note}”` : ''}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-on-surface-muted mb-2">Changes made by admin</p>
+            {d.history.length === 0 ? <p className="text-on-surface-muted">None</p> : d.history.map((h) => (
+              <p key={h.id} className="py-1.5 border-b border-black/5 dark:border-white/5 text-on-surface-variant">
+                <span className="text-on-surface font-semibold">{h.user_name || 'Admin'}</span> · {String(h.created_at).slice(0, 16).replace('T', ' ')} · {h.action}: {short(h.before_value)} → {short(h.after_value)}{h.reason ? ` · “${h.reason}”` : ''}
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+// ───────── Month ─────────
+interface MonthRow { staff_id: number; name: string; code: string; weekly_off: number[]; joined: string | null; cells: Record<string, { s: string; in: string | null; out: string | null; late: number; ot: number; m: string | null; note: string | null }>; totals: Record<string, number> }
+function MonthTab() {
+  const [month, setMonth] = useState(localToday().slice(0, 7));
+  const [data, setData] = useState<{ days: number; holidays: { holiday_date: string; name: string }[]; staff: MonthRow[] } | null>(null);
+  const [mark, setMark] = useState<{ id: number; date: string; row?: { status: string | null; check_in: string | null; check_out: string | null; note: string | null } } | null>(null);
+  const load = useCallback(() => { api.get('/attendance-admin/month', { params: { month } }).then((r) => setData(r.data)).catch(() => showToast('Failed to load', 'error')); }, [month]);
+  useEffect(() => { load(); }, [load]);
+  const today = localToday();
+  const dates = useMemo(() => (data ? Array.from({ length: data.days }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`) : []), [data, month]);
+  const exportCsv = () => {
+    if (!data) return;
+    const head = ['Staff', ...dates.map((d) => d.slice(8)), 'Present', 'Half', 'Absent', 'Leave', 'Late', 'Unmarked'];
+    const rows = data.staff.map((s) => [s.name, ...dates.map((d) => (s.cells[d] ? (CELL[s.cells[d].s]?.[0] || s.cells[d].s) : '')), s.totals.present, s.totals.half, s.totals.absent, s.totals.leave, s.totals.late, s.totals.unmarked]);
+    const csv = [head, ...rows].map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = `attendance-${month}.csv`;
+    a.click();
+  };
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <input type="month" className="input-field w-auto" value={month} max={today.slice(0, 7)} onChange={(e) => setMonth(e.target.value)} />
+        <div className="flex gap-3 text-xs text-on-surface-variant">
+          {Object.entries(CELL).map(([k, [l, c]]) => <span key={k} className="flex items-center gap-1"><span className={`w-5 h-5 rounded flex items-center justify-center font-bold ${c}`}>{l}</span>{k === 'half' ? 'Half day' : k[0].toUpperCase() + k.slice(1)}</span>)}
+          <span className="flex items-center gap-1"><span className="w-5 h-5 rounded bg-slate-500/10" />Off / holiday</span>
+          <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-amber-500" />Late</span>
+        </div>
+        <div className="flex-1" />
+        <button className="btn-secondary text-sm" onClick={exportCsv}>Download CSV</button>
+      </div>
+      {!data ? <p className="text-on-surface-muted">Loading…</p> : (
+        <div className="glass-card-solid overflow-x-auto">
+          <table className="text-xs border-collapse">
+            <thead>
+              <tr>
+                <th className="sticky left-0 bg-surface-card z-10 p-2 text-left min-w-[140px] text-on-surface-muted">Staff</th>
+                {dates.map((d) => {
+                  const dw = new Date(`${d}T00:00:00`).getDay();
+                  return <th key={d} className={`p-1 w-8 text-center font-semibold ${data.holidays.some((h) => h.holiday_date === d) ? 'text-primary' : 'text-on-surface-muted'}`}>{d.slice(8)}<br /><span className="font-normal">{DAYS[dw][0]}</span></th>;
+                })}
+                {['P', 'H', 'A', 'L', 'Late', '?'].map((h) => <th key={h} className="p-2 text-center text-on-surface-muted">{h}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {data.staff.map((s) => (
+                <tr key={s.staff_id} className="border-t border-black/5 dark:border-white/5">
+                  <td className="sticky left-0 bg-surface-card z-10 p-2 font-semibold text-on-surface">{s.name}</td>
+                  {dates.map((d) => {
+                    const c = s.cells[d];
+                    const off = s.weekly_off.includes(new Date(`${d}T00:00:00`).getDay()) || data.holidays.some((h) => h.holiday_date === d);
+                    const future = d > today;
+                    const [l, cls] = c ? CELL[c.s] || [c.s, ''] : ['', off ? 'bg-slate-500/10' : ''];
+                    return (
+                      <td key={d} className="p-0.5">
+                        <button disabled={future}
+                          title={c ? `${c.s}${c.in ? ` ${c.in}` : ''}${c.out ? `–${c.out}` : ''}${c.late ? ` (${c.late} min late)` : ''}${c.note ? ` · ${c.note}` : ''}` : off ? 'Off' : future ? '' : 'Not marked – click to mark'}
+                          onClick={() => setMark({ id: s.staff_id, date: d, row: c ? { status: c.s, check_in: c.in, check_out: c.out, note: c.note } : undefined })}
+                          className={`relative w-7 h-7 rounded font-bold ${cls} ${!c && !off && !future ? 'border border-dashed border-black/15 dark:border-white/15' : ''} ${future ? 'opacity-30' : 'hover:ring-2 hover:ring-primary/40'}`}>
+                          {l}
+                          {c && c.late > 0 && <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-amber-500" />}
+                        </button>
+                      </td>
+                    );
+                  })}
+                  <td className="p-2 text-center font-semibold">{s.totals.present}</td>
+                  <td className="p-2 text-center">{s.totals.half}</td>
+                  <td className="p-2 text-center text-red-600">{s.totals.absent}</td>
+                  <td className="p-2 text-center">{s.totals.leave}</td>
+                  <td className="p-2 text-center text-amber-600">{s.totals.late}</td>
+                  <td className="p-2 text-center text-on-surface-muted" title="Working days not marked">{s.totals.unmarked}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-xs text-on-surface-muted mt-2">Click any day to mark or change it. Days not marked count as absent in payroll.</p>
+      {mark && <MarkModal ids={[mark.id]} date={mark.date} row={mark.row} onClose={() => setMark(null)} onSaved={() => { setMark(null); load(); }} />}
+    </div>
+  );
+}
+
+// ───────── Requests ─────────
+function RequestsTab({ onChange }: { onChange: () => void }) {
+  const [d, setD] = useState<{ punches: (EventRow & { name: string; staff_id: number })[]; faces: { staff_id: number; name: string; photo: string; samples: number; created_at: string }[]; recent: (EventRow & { name: string })[] } | null>(null);
+  const load = useCallback(() => { api.get('/attendance-admin/requests').then((r) => setD(r.data)).catch(() => showToast('Failed to load', 'error')); }, []);
+  useEffect(() => { load(); }, [load]);
+  const act = async (url: string, msg?: string) => {
+    try { const r = await api.post(url, {}); showToast(msg || r.data.message); load(); onChange(); } catch (e) { showToast(errMsg(e, 'Failed'), 'error'); }
+  };
+  if (!d) return <p className="text-on-surface-muted">Loading…</p>;
+  return (
+    <div className="grid lg:grid-cols-2 gap-5">
+      <div className="glass-card-solid p-4">
+        <h3 className="font-bold text-on-surface mb-1">Check-ins waiting for approval</h3>
+        <p className="text-xs text-on-surface-muted mb-3">The phone check failed (location or face) and the staff member asked you to approve it.</p>
+        {d.punches.length === 0 ? <p className="text-sm text-on-surface-muted">Nothing waiting.</p> : d.punches.map((e) => (
+          <div key={e.id} className="flex gap-3 py-3 border-b border-black/5 dark:border-white/5">
+            <PrivatePhoto path={e.photo} className="w-16 h-16 shrink-0" />
+            <div className="flex-1 text-sm">
+              <p className="font-semibold text-on-surface">{e.name} · {e.event === 'check_in' ? 'Check in' : 'Check out'} at {String(e.event_at).slice(0, 16)}</p>
+              <p className="text-xs text-red-600">{REASONS[e.reason || ''] || e.reason}{e.distance !== null ? ` · ${e.distance} m away` : ''}{e.accuracy !== null ? ` · GPS ±${e.accuracy} m` : ''}{e.face_distance !== null ? ` · face ${Number(e.face_distance).toFixed(2)}` : ''}</p>
+              {e.note && <p className="text-xs text-on-surface-variant">“{e.note}”</p>}
+              <div className="flex gap-2 mt-2">
+                <button className="btn-primary text-xs px-3 py-1.5" onClick={() => act(`/attendance-admin/requests/${e.id}/approve`)}>Approve</button>
+                <button className="btn-secondary text-xs px-3 py-1.5" onClick={() => act(`/attendance-admin/requests/${e.id}/decline`)}>Decline</button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="glass-card-solid p-4">
+        <h3 className="font-bold text-on-surface mb-1">New face registrations</h3>
+        <p className="text-xs text-on-surface-muted mb-3">Check the photo is really this person before approving.</p>
+        {d.faces.length === 0 ? <p className="text-sm text-on-surface-muted">Nothing waiting.</p> : d.faces.map((f) => (
+          <div key={f.staff_id} className="flex gap-3 py-3 border-b border-black/5 dark:border-white/5">
+            <PrivatePhoto path={f.photo} className="w-20 h-20 shrink-0" />
+            <div className="flex-1 text-sm">
+              <p className="font-semibold text-on-surface">{f.name}</p>
+              <p className="text-xs text-on-surface-muted">{String(f.created_at).slice(0, 16)}</p>
+              <div className="flex gap-2 mt-2">
+                <button className="btn-primary text-xs px-3 py-1.5" onClick={() => act(`/attendance-admin/faces/${f.staff_id}/approve`)}>Approve</button>
+                <button className="btn-secondary text-xs px-3 py-1.5" onClick={() => act(`/attendance-admin/faces/${f.staff_id}/reject`)}>Reject</button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="glass-card-solid p-4 lg:col-span-2">
+        <h3 className="font-bold text-on-surface mb-3">Recent failed and reviewed attempts</h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <tbody>
+              {d.recent.map((e) => (
+                <tr key={e.id} className="border-b border-black/5 dark:border-white/5">
+                  <td className="p-2"><PrivatePhoto path={e.photo} className="w-9 h-9" /></td>
+                  <td className="p-2 font-semibold text-on-surface">{e.name}</td>
+                  <td className="p-2 text-on-surface-variant">{String(e.event_at).slice(0, 16)}</td>
+                  <td className="p-2">{e.event === 'check_in' ? 'In' : 'Out'}</td>
+                  <td className={`p-2 text-xs font-semibold ${e.result === 'approved' ? 'text-green-600' : 'text-red-600'}`}>{e.result}</td>
+                  <td className="p-2 text-xs text-on-surface-variant">{REASONS[e.reason || ''] || e.reason}{e.distance !== null ? ` · ${e.distance} m` : ''}{e.face_distance !== null ? ` · face ${Number(e.face_distance).toFixed(2)}` : ''}</td>
+                </tr>
+              ))}
+              {d.recent.length === 0 && <tr><td className="p-3 text-on-surface-muted">None yet.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ───────── Staff & shifts ─────────
+interface StaffApp { id: number; name: string; code: string; role: string; mobile: string | null; pin_set: boolean; app_enabled: boolean; shift_start: string | null; shift_end: string | null; weekly_off: string | null; face: string; face_photo: string | null; last_punch: string | null }
+function StaffTab() {
+  const [d, setD] = useState<{ defaults: { shift_start: string; shift_end: string; weekly_off: string }; staff: StaffApp[] } | null>(null);
+  const [edit, setEdit] = useState<StaffApp | null>(null);
+  const [pin, setPin] = useState<{ name: string; pin: string; mobile: string | null } | null>(null);
+  const load = useCallback(() => { api.get('/attendance-admin/staff').then((r) => setD(r.data)).catch(() => showToast('Failed to load', 'error')); }, []);
+  useEffect(() => { load(); }, [load]);
+  const makePin = async (s: StaffApp) => {
+    if (s.pin_set && !window.confirm(`Make a new PIN for ${s.name}? The old PIN will stop working.`)) return;
+    try { const r = await api.post(`/attendance-admin/staff/${s.id}/pin`, {}); setPin({ name: s.name, pin: r.data.pin, mobile: s.mobile }); load(); } catch (e) { showToast(errMsg(e, 'Failed'), 'error'); }
+  };
+  const toggle = async (s: StaffApp) => {
+    try { await api.put(`/attendance-admin/staff/${s.id}`, { app_enabled: !s.app_enabled }); load(); } catch (e) { showToast(errMsg(e, 'Failed'), 'error'); }
+  };
+  const resetFace = async (s: StaffApp) => {
+    if (!window.confirm(`Remove ${s.name}'s face? They must register again on their phone.`)) return;
+    try { await api.post(`/attendance-admin/faces/${s.id}/reset`, {}); showToast('Face removed'); load(); } catch (e) { showToast(errMsg(e, 'Failed'), 'error'); }
+  };
+  if (!d) return <p className="text-on-surface-muted">Loading…</p>;
+  const offText = (w: string | null) => (w === 'none' ? 'No weekly off' : w === null || w === '' ? `Default (${String(d.defaults.weekly_off).split(',').map((x) => DAYS[Number(x)]).join(', ')})` : w.split(',').map((x) => DAYS[Number(x)]).join(', '));
+  const FACE: Record<string, string> = { approved: 'text-green-600', pending: 'text-amber-600', rejected: 'text-red-600', none: 'text-on-surface-muted' };
+  return (
+    <div className="glass-card-solid overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-[11px] uppercase tracking-wider text-on-surface-muted border-b border-black/5 dark:border-white/10">
+            <th className="p-3">Staff</th><th className="p-3">Mobile</th><th className="p-3">Shift</th><th className="p-3">Weekly off</th><th className="p-3">Face</th><th className="p-3">App</th><th className="p-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {d.staff.map((s) => (
+            <tr key={s.id} className="border-b border-black/5 dark:border-white/5">
+              <td className="p-3"><p className="font-semibold text-on-surface">{s.name}</p><p className="text-xs text-on-surface-muted">{s.role || s.code}</p></td>
+              <td className="p-3 font-mono text-xs">{s.mobile || <span className="text-red-600">add on Staff page</span>}</td>
+              <td className="p-3 tabular-nums">{s.shift_start || d.defaults.shift_start}–{s.shift_end || d.defaults.shift_end}{!s.shift_start && <span className="text-[10px] text-on-surface-muted"> (default)</span>}</td>
+              <td className="p-3 text-xs">{offText(s.weekly_off)}</td>
+              <td className="p-3"><div className="flex items-center gap-2">{s.face_photo && <PrivatePhoto path={s.face_photo} className="w-8 h-8" />}<span className={`text-xs font-semibold ${FACE[s.face]}`}>{s.face}</span></div></td>
+              <td className="p-3">
+                <button onClick={() => toggle(s)} className={`text-xs font-semibold px-2 py-1 rounded-full ${s.app_enabled && s.pin_set ? 'bg-green-500/15 text-green-700' : 'bg-slate-500/15 text-on-surface-variant'}`}>
+                  {!s.pin_set ? 'No PIN' : s.app_enabled ? 'On' : 'Off'}
+                </button>
+              </td>
+              <td className="p-3 text-right whitespace-nowrap">
+                <button className="text-xs font-semibold text-primary px-2" onClick={() => makePin(s)}>{s.pin_set ? 'New PIN' : 'Make PIN'}</button>
+                <button className="text-xs font-semibold text-on-surface-variant px-2" onClick={() => setEdit(s)}>Shift</button>
+                {s.face !== 'none' && <button className="text-xs font-semibold text-red-600 px-2" onClick={() => resetFace(s)}>Reset face</button>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {edit && <ShiftModal s={edit} defaults={d.defaults} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }} />}
+      {pin && (
+        <Modal title={`PIN for ${pin.name}`} onClose={() => setPin(null)}>
+          <div className="text-center space-y-4">
+            <p className="text-5xl font-extrabold tracking-[0.3em] text-on-surface">{pin.pin}</p>
+            <p className="text-sm text-on-surface-variant">Give this PIN to {pin.name}. It is shown only now.</p>
+            {pin.mobile && (
+              <a className="btn-primary inline-flex" target="_blank" rel="noreferrer"
+                href={`https://wa.me/91${pin.mobile.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(`Attendance link: ${window.location.origin}/attend\nLogin with your mobile number and PIN: ${pin.pin}`)}`}>
+                Send link + PIN on WhatsApp
+              </a>
+            )}
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function ShiftModal({ s, defaults, onClose, onSaved }: { s: StaffApp; defaults: { shift_start: string; shift_end: string }; onClose: () => void; onSaved: () => void }) {
+  const [start, setStart] = useState(s.shift_start || '');
+  const [end, setEnd] = useState(s.shift_end || '');
+  const [mode, setMode] = useState<'default' | 'none' | 'custom'>(s.weekly_off === 'none' ? 'none' : s.weekly_off ? 'custom' : 'default');
+  const [days, setDays] = useState<number[]>(s.weekly_off && s.weekly_off !== 'none' ? s.weekly_off.split(',').map(Number) : []);
+  const save = async () => {
+    try {
+      await api.put(`/attendance-admin/staff/${s.id}`, {
+        shift_start: start || null, shift_end: end || null,
+        weekly_off: mode === 'default' ? null : mode === 'none' ? 'none' : days.join(','),
+      });
+      showToast('Saved');
+      onSaved();
+    } catch (e) { showToast(errMsg(e, 'Failed'), 'error'); }
+  };
+  return (
+    <Modal title={`Shift for ${s.name}`} onClose={onClose}>
+      <div className="space-y-4">
+        <p className="text-xs text-on-surface-muted">Leave empty to use the garage default ({defaults.shift_start}–{defaults.shift_end}).</p>
+        <div className="grid grid-cols-2 gap-3">
+          <div><label className="input-label">Start</label><input type="time" className="input-field" value={start} onChange={(e) => setStart(e.target.value)} /></div>
+          <div><label className="input-label">End</label><input type="time" className="input-field" value={end} onChange={(e) => setEnd(e.target.value)} /></div>
+        </div>
+        <div>
+          <label className="input-label">Weekly off</label>
+          <select className="input-field" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)}>
+            <option value="default">Garage default</option><option value="custom">Choose days</option><option value="none">No weekly off</option>
+          </select>
+          {mode === 'custom' && (
+            <div className="flex gap-1 mt-2">
+              {DAYS.map((l, i) => (
+                <button key={l} onClick={() => setDays(days.includes(i) ? days.filter((x) => x !== i) : [...days, i])}
+                  className={`flex-1 py-2 rounded-lg text-xs font-semibold border ${days.includes(i) ? 'bg-primary text-white border-primary' : 'border-black/10 dark:border-white/10'}`}>{l}</button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="flex justify-end gap-2"><button className="btn-secondary" onClick={onClose}>Cancel</button><button className="btn-primary" onClick={save}>Save</button></div>
+      </div>
+    </Modal>
+  );
+}
+
+// ───────── Location & rules ─────────
+function SettingsTab() {
+  const [s, setS] = useState<Record<string, string> | null>(null);
+  const [hol, setHol] = useState<{ id: number; holiday_date: string; name: string }[]>([]);
+  const [newHol, setNewHol] = useState({ holiday_date: '', name: '' });
+  const [locating, setLocating] = useState(false);
+  const loadHol = useCallback(() => { api.get('/attendance-admin/holidays').then((r) => setHol(r.data)).catch(() => {}); }, []);
+  useEffect(() => { api.get('/attendance-admin/settings').then((r) => setS(r.data)).catch(() => showToast('Failed to load', 'error')); loadHol(); }, [loadHol]);
+  if (!s) return <p className="text-on-surface-muted">Loading…</p>;
+  const set = (k: string, v: string) => setS({ ...s, [k]: v });
+  const save = async () => {
+    try { const r = await api.put('/attendance-admin/settings', s); setS(r.data); showToast('Saved'); } catch (e) { showToast(errMsg(e, 'Failed to save'), 'error'); }
+  };
+  const useMine = () => {
+    if (!navigator.geolocation) { showToast('This device has no location', 'error'); return; }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setLocating(false); setS({ ...s, att_lat: p.coords.latitude.toFixed(6), att_lng: p.coords.longitude.toFixed(6) }); showToast(`Location found (±${Math.round(p.coords.accuracy)} m). Press Save.`, p.coords.accuracy > 30 ? 'warning' : 'success'); },
+      () => { setLocating(false); showToast('Could not get location. Allow location for this site.', 'error'); },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
+  };
+  const field = (k: string, label: string, type = 'text', hint = '') => (
+    <div><label className="input-label">{label}</label><input type={type} className="input-field" value={s[k] ?? ''} onChange={(e) => set(k, e.target.value)} />{hint && <p className="text-[11px] text-on-surface-muted mt-1">{hint}</p>}</div>
+  );
+  return (
+    <div className="grid lg:grid-cols-2 gap-5">
+      <div className="glass-card-solid p-5 space-y-4">
+        <h3 className="font-bold text-on-surface">Garage location</h3>
+        <p className="text-xs text-on-surface-muted">Stand inside the garage with this phone or laptop and press the button, or paste the numbers from Google Maps.</p>
+        <button className="btn-secondary" onClick={useMine} disabled={locating}><span className="material-symbols-outlined text-[18px] mr-1 align-middle">my_location</span>{locating ? 'Finding…' : 'Use my current location'}</button>
+        <div className="grid grid-cols-2 gap-3">{field('att_lat', 'Latitude')}{field('att_lng', 'Longitude')}</div>
+        {s.att_lat && s.att_lng && <a className="text-xs text-primary font-semibold" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${s.att_lat},${s.att_lng}`}>Check on Google Maps →</a>}
+        <div className="grid grid-cols-2 gap-3">
+          {field('att_radius_m', 'Allowed distance (m)', 'number', 'Staff must be within this distance')}
+          {field('att_max_accuracy_m', 'Needed GPS accuracy (m)', 'number', 'Weaker GPS readings are refused')}
+        </div>
+        <label className="flex items-center gap-2 text-sm text-on-surface"><input type="checkbox" checked={s.att_require_face === 'true'} onChange={(e) => set('att_require_face', e.target.checked ? 'true' : 'false')} />Face check with blink is required</label>
+        {field('att_face_threshold', 'Face match strictness (0.3 strict – 0.6 loose)', 'number', '0.5 is a good balance')}
+      </div>
+      <div className="space-y-5">
+        <div className="glass-card-solid p-5 space-y-4">
+          <h3 className="font-bold text-on-surface">Default shift</h3>
+          <div className="grid grid-cols-2 gap-3">{field('att_shift_start', 'Starts', 'time')}{field('att_shift_end', 'Ends', 'time')}</div>
+          <div className="grid grid-cols-2 gap-3">
+            {field('att_grace_minutes', 'Late after (minutes)', 'number', 'Minutes allowed after start')}
+            {field('att_ot_after_minutes', 'Overtime after (minutes)', 'number', 'Minutes after shift end')}
+          </div>
+          {field('att_half_day_if_worked_below', 'Half day if worked less than (% of shift)', 'number')}
+          <div>
+            <label className="input-label">Weekly off</label>
+            <div className="flex gap-1">
+              {DAYS.map((l, i) => {
+                const on = String(s.att_weekly_off || '').split(',').includes(String(i));
+                return <button key={l} onClick={() => { const cur = String(s.att_weekly_off || '').split(',').filter((x) => x !== ''); set('att_weekly_off', (on ? cur.filter((x) => x !== String(i)) : [...cur, String(i)]).join(',')); }}
+                  className={`flex-1 py-2 rounded-lg text-xs font-semibold border ${on ? 'bg-primary text-white border-primary' : 'border-black/10 dark:border-white/10'}`}>{l}</button>;
+              })}
+            </div>
+          </div>
+          <div className="flex justify-end"><button className="btn-primary" onClick={save}>Save settings</button></div>
+        </div>
+        <div className="glass-card-solid p-5">
+          <h3 className="font-bold text-on-surface mb-3">Holidays this year</h3>
+          <div className="flex gap-2 mb-3">
+            <input type="date" className="input-field" value={newHol.holiday_date} onChange={(e) => setNewHol({ ...newHol, holiday_date: e.target.value })} />
+            <input className="input-field" placeholder="Name, e.g. Diwali" value={newHol.name} onChange={(e) => setNewHol({ ...newHol, name: e.target.value })} />
+            <button className="btn-primary" onClick={async () => {
+              try { await api.post('/attendance-admin/holidays', newHol); setNewHol({ holiday_date: '', name: '' }); loadHol(); } catch (e) { showToast(errMsg(e, 'Failed'), 'error'); }
+            }}>Add</button>
+          </div>
+          {hol.length === 0 ? <p className="text-sm text-on-surface-muted">No holidays added.</p> : hol.map((h) => (
+            <div key={h.id} className="flex justify-between items-center py-2 border-b border-black/5 dark:border-white/5 text-sm">
+              <span className="text-on-surface">{h.holiday_date} · {DAYS[new Date(`${h.holiday_date}T00:00:00`).getDay()]} · {h.name}</span>
+              <button className="material-symbols-outlined text-red-500 text-lg" onClick={async () => { await api.delete(`/attendance-admin/holidays/${h.id}`); loadHol(); }}>delete</button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
   );
 }

@@ -101,7 +101,11 @@ const emptyRoleForm = {
   perm_inventory: 1,
   perm_customer: 1,
   perm_reports: 1,
-  perm_settings: 1
+  perm_settings: 1,
+  perm_attendance: 1,
+  perm_payroll: 1,
+  perm_expenses: 1,
+  perm_vendors: 1
 };
 
 export default function SuperAdmin() {
@@ -1401,13 +1405,17 @@ export default function SuperAdmin() {
                         <th className="py-4 px-3 text-center">Customer DB</th>
                         <th className="py-4 px-3 text-center">Reports</th>
                         <th className="py-4 px-3 text-center">Settings</th>
+                        <th className="py-4 px-3 text-center">Attendance</th>
+                        <th className="py-4 px-3 text-center">Payroll</th>
+                        <th className="py-4 px-3 text-center">Expenses</th>
+                        <th className="py-4 px-3 text-center">Vendors</th>
                         <th className="py-4 px-5 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="text-sm">
                       {roles.length === 0 ? (
                         <tr>
-                          <td colSpan={11} className="py-8 text-center text-on-surface-variant font-medium">
+                          <td colSpan={15} className="py-8 text-center text-on-surface-variant font-medium">
                             No roles defined. System default permissions will be applied.
                           </td>
                         </tr>
@@ -1463,6 +1471,26 @@ export default function SuperAdmin() {
                               <td className="px-3 py-4 text-center">
                                 <span className={`material-symbols-outlined text-lg ${r.perm_settings ? 'text-emerald-500' : 'text-slate-300'}`}>
                                   {r.perm_settings ? 'check_circle' : 'cancel'}
+                                </span>
+                              </td>
+                              <td className="px-3 py-4 text-center">
+                                <span className={`material-symbols-outlined text-lg ${r.perm_attendance === 0 ? 'text-slate-300' : 'text-emerald-500'}`}>
+                                  {r.perm_attendance === 0 ? 'cancel' : 'check_circle'}
+                                </span>
+                              </td>
+                              <td className="px-3 py-4 text-center">
+                                <span className={`material-symbols-outlined text-lg ${r.perm_payroll === 0 ? 'text-slate-300' : 'text-emerald-500'}`}>
+                                  {r.perm_payroll === 0 ? 'cancel' : 'check_circle'}
+                                </span>
+                              </td>
+                              <td className="px-3 py-4 text-center">
+                                <span className={`material-symbols-outlined text-lg ${r.perm_expenses === 0 ? 'text-slate-300' : 'text-emerald-500'}`}>
+                                  {r.perm_expenses === 0 ? 'cancel' : 'check_circle'}
+                                </span>
+                              </td>
+                              <td className="px-3 py-4 text-center">
+                                <span className={`material-symbols-outlined text-lg ${r.perm_vendors === 0 ? 'text-slate-300' : 'text-emerald-500'}`}>
+                                  {r.perm_vendors === 0 ? 'cancel' : 'check_circle'}
                                 </span>
                               </td>
                               <td className="px-5 py-4 text-right">
@@ -1946,6 +1974,10 @@ export default function SuperAdmin() {
                   { key: 'perm_customer', label: 'Manage Customer Database' },
                   { key: 'perm_reports', label: 'Access Performance Reports' },
                   { key: 'perm_settings', label: 'Access System Settings' },
+                  { key: 'perm_attendance', label: 'Manage Staff Attendance' },
+                  { key: 'perm_payroll', label: 'Payroll, Salaries & Advances' },
+                  { key: 'perm_expenses', label: 'Expenses Tracker' },
+                  { key: 'perm_vendors', label: 'Vendors & Vendor Payments' },
                 ].map(({ key, label }) => (
                   <label key={key} className="flex items-center gap-3 p-3 border border-slate-100 hover:bg-slate-50/50 rounded-xl cursor-pointer transition-colors">
                     <input

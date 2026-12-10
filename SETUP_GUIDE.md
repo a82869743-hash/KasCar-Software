@@ -1,14 +1,14 @@
 # Garage Management System — New Client Setup
 
 A fresh copy of the software with **no data**: no customers, job cards, invoices or staff.
-Colour theme: **black, orange and white**.
+Colour theme: **copper, charcoal and white**.
 
 ## What's in the box
 | File | What it is |
 |---|---|
 | `GarageGMS_frontend.zip` | The website (upload to `public_html`) |
 | `GarageGMS_backend.zip` | The server (Node.js app) |
-| `GarageGMS_database.sql` | Empty database: all 53 tables, the 3 user roles, a list of car makes/models, and one admin login |
+| `GarageGMS_database.sql` | Empty database: all 67 tables, the 3 user roles, a list of car makes/models, and one admin login |
 | `GarageGMS_source.zip` | Full source code, used to rebrand and rebuild |
 
 ## First login
@@ -67,7 +67,19 @@ Campaign messages get different wording and a different look for each person.
 To stay safe from bans, campaigns are spread over at least 7 working days (max 10 a day).
 Start with a few customers who know the garage.
 
-## Step 4: Rebrand (name, address, bank details)
+## Step 4: Staff attendance, payroll and expenses
+**The attendance link needs HTTPS.** Phones only give camera and location access on `https://` sites, so turn on SSL (cPanel → SSL/TLS Status → AutoSSL) before staff use it.
+
+1. **Garage location:** Attendance → Location & rules. Stand inside the garage with a phone or laptop and press **Use my current location** (or paste the numbers from Google Maps). The allowed distance is 30 m by default. Set the default shift times and weekly off, and add holidays.
+2. **Staff PINs:** Attendance → Staff & shifts → **Make PIN** for each person. The PIN is shown once and can be sent on WhatsApp. Set each person's own shift here if it differs.
+3. **Share the link:** the **Staff attendance link** box at the top of the Attendance page (it is `https://your-domain/attend`). Staff log in with mobile number and PIN, register their face once, and you approve the face under **Requests**.
+4. **Checking in:** staff must be within the allowed distance, show their face and blink. If a check fails, they can send it to you for approval; it appears under **Requests**.
+5. **Payroll:** set each person's pay under Payroll → Salary structure and check the Rules (default: one day = monthly salary ÷ days in the month, weekly offs paid, 3 late marks = half-day cut, overtime off). Each month: Monthly payroll → pick the month → **Run**, check the figures, **Lock**, then pay. Payments go into the cash ledger, and advances are cut automatically.
+6. **Expenses, vendors and books:** day-to-day spending goes on the Expenses page (rent and other monthly bills under **Monthly bills**). Supplier bills and payments go under Vendors. Cash Ledger has separate Cash and UPI & Bank books; set the opening balances there once.
+
+Attendance selfies are saved in `backend/private/attendance` and only admins can open them. Keep this folder when you move or back up the server.
+
+## Step 5: Rebrand (name, address, bank details)
 1. Edit **two files** with the client's details:
    - `frontend/src/config/brand.ts`
    - `backend/src/config/brand.js`
@@ -79,8 +91,8 @@ Start with a few customers who know the garage.
 The name, address, phone and GSTIN can also be changed later from the app's **Settings** page, which overrides brand.ts on printed documents. Sidebar, login page, WhatsApp/SMS text and bank details come from the brand files.
 
 ## Changing the colours
-- Main theme: `frontend/tailwind.config.js`, under "Primary Orange System".
-- The blue-family classes are mapped to orange with one line each (`blue: colors.orange`). To use another colour, change `colors.orange` to `colors.red`, `colors.emerald`, etc.
+- Main theme: `frontend/tailwind.config.js`. The `copper` scale at the top is the brand colour (main shade `600: '#A85631'`), and `primary` holds the same value.
+- The orange and blue-family classes are mapped to copper with one line each (`blue: copper`). To use another colour, change the `copper` scale values.
 - Sidebar background: `.bg-gradient-sidebar` in `frontend/src/index.css`.
 
 ## Number prefixes

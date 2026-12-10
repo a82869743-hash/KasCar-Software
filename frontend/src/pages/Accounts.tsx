@@ -5,6 +5,7 @@ import AnimatedPage from '../components/shared/AnimatedPage';
 import { showToast } from '../components/shared/Toast';
 import { getLocalDateString } from '../utils/format';
 import { useKillSwitchLock } from '../hooks/useKillSwitchLock';
+import TurnoverSection from '../components/TurnoverSection';
 
 interface SummaryData {
   income: {
@@ -457,6 +458,7 @@ export default function Accounts() {
           )}
         </div>
       </div>
+      <TurnoverSection />
     </AnimatedPage>
   );
 }

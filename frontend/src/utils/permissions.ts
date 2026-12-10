@@ -1,7 +1,8 @@
 // Mirrors backend/src/middleware/permissions.js: which role permission each page needs.
 export type PermKey =
   | 'perm_create_job_card' | 'perm_delete_invoice' | 'perm_view_accounts' | 'perm_view_payments'
-  | 'perm_edit_estimate' | 'perm_inventory' | 'perm_customer' | 'perm_reports' | 'perm_settings';
+  | 'perm_edit_estimate' | 'perm_inventory' | 'perm_customer' | 'perm_reports' | 'perm_settings'
+  | 'perm_attendance' | 'perm_payroll' | 'perm_expenses' | 'perm_vendors';
 
 export type Permissions = Partial<Record<PermKey, number | boolean>>;
 
@@ -18,6 +19,10 @@ const PAGE_PERMS: [string, PermKey][] = [
   ['/parts', 'perm_inventory'],
   ['/parts-sales', 'perm_inventory'],
   ['/product-sell', 'perm_inventory'],
+  ['/attendance', 'perm_attendance'],
+  ['/salary', 'perm_payroll'],
+  ['/expenses', 'perm_expenses'],
+  ['/vendors', 'perm_vendors'],
   ['/data-import', 'perm_settings'],
   ['/settings/sms', 'perm_settings'],
 ];

@@ -4,10 +4,11 @@ import AnimatedPage from '../components/shared/AnimatedPage';
 import { showToast } from '../components/shared/Toast';
 import { getLocalDateString } from '../utils/format';
 import { useKillSwitchLock } from '../hooks/useKillSwitchLock';
+import CashBooks from '../components/CashBooks';
 
 interface LedgerEntry {
   id: number; entry_type: 'in' | 'out'; amount: number; category: string;
-  description: string; entry_date: string;
+  description: string; entry_date: string; payment_mode?: string;
 }
 
 export default function CashLedger() {
@@ -19,6 +20,7 @@ export default function CashLedger() {
   const today = getLocalDateString();
   const [fromDate, setFromDate] = useState(today);
   const [toDate, setToDate] = useState(today);
+  const [book, setBook] = useState<'all' | 'cash' | 'bank'>('all');
 
   // Hidden backup panel state — activated by triple-click on "Account Logs" label
   const [showBackup, setShowBackup] = useState(false);
@@ -200,6 +202,14 @@ export default function CashLedger() {
         </div>
       )}
 
+      {/* Book switch: every entry, or the cash book / UPI & bank book with running balance */}
+      <div className="flex flex-wrap gap-2">
+        {([['all', 'All entries'], ['cash', 'Cash book'], ['bank', 'UPI & Bank book']] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setBook(k)}
+            className={`px-4 py-2 rounded-xl text-sm font-bold border transition-colors ${book === k ? 'bg-primary text-white border-primary' : 'bg-white text-on-surface-variant border-gray-200 hover:border-primary/40'}`}>{l}</button>
+        ))}
+      </div>
+      {book !== 'all' ? <CashBooks book={book} from={fromDate} to={toDate} /> : <>
       {/* Mini Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="bg-emerald-50 p-6 rounded-xl border border-emerald-200">
@@ -227,14 +237,15 @@ export default function CashLedger() {
                 <th className="py-3 px-6">Date & Time</th>
                 <th className="py-3 px-6">Description</th>
                 <th className="py-3 px-6 text-center">Category</th>
+                <th className="py-3 px-6 text-center">Mode</th>
                 <th className="py-3 px-6 text-right">Amount</th>
               </tr>
             </thead>
             <tbody className="text-sm">
               {loading ? (
-                <tr><td colSpan={4} className="px-6 py-12 text-center text-sm font-medium text-on-surface-variant">Loading records...</td></tr>
+                <tr><td colSpan={5} className="px-6 py-12 text-center text-sm font-medium text-on-surface-variant">Loading records...</td></tr>
               ) : entries.length === 0 ? (
-                <tr><td colSpan={4} className="px-6 py-12 text-center text-sm font-medium text-on-surface-variant">No ledger entries for selected period.</td></tr>
+                <tr><td colSpan={5} className="px-6 py-12 text-center text-sm font-medium text-on-surface-variant">No ledger entries for selected period.</td></tr>
               ) : (
                 entries.map(e => (
                   <tr key={e.id} className="hover:bg-gray-50 transition-colors border-b border-gray-50">
@@ -252,6 +263,7 @@ export default function CashLedger() {
                         {e.category}
                       </span>
                     </td>
+                    <td className="px-6 py-4 text-center text-[11px] font-bold uppercase text-on-surface-variant">{e.payment_mode || 'cash'}</td>
                     <td className="px-6 py-4 text-right">
                       <span className={`px-3 py-1 text-[10px] font-bold uppercase tracking-widest rounded-full inline-flex items-center gap-1 border ${
                         e.entry_type === 'in'
@@ -268,6 +280,7 @@ export default function CashLedger() {
           </table>
         </div>
       </div>
+      </>}
     </AnimatedPage>
   );
 }

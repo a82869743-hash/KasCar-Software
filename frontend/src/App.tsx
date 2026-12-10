@@ -37,6 +37,10 @@ import ServiceReminders from './pages/ServiceReminders';
 import Warranties from './pages/Warranties';
 import ClientBilling from './pages/ClientBilling';
 import WhatsApp from './pages/WhatsApp';
+import Payroll from './pages/Payroll';
+import Expenses from './pages/Expenses';
+import Vendors from './pages/Vendors';
+import StaffAttend from './pages/StaffAttend';
 import { useScreenProtection } from './utils/useScreenProtection';
 
 const IS_DEMO = import.meta.env.VITE_DEMO_MODE === 'true';
@@ -91,6 +95,8 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/track/:token" element={<PublicJobCardView />} />
           <Route path="/view/:token" element={<PublicDocView />} />
+          {/* Staff attendance link (own PIN login, opened on staff phones) */}
+          <Route path="/attend" element={<StaffAttend />} />
 
           {/* Print view — standalone page outside Layout */}
           <Route
@@ -126,7 +132,10 @@ export default function App() {
             <Route path="/staff" element={<Staff />} />
             <Route path="/staff-ledger" element={<StaffLedger />} />
             <Route path="/attendance" element={<Attendance />} />
-            <Route path="/salary" element={<Salary />} />
+            <Route path="/salary" element={<Payroll />} />
+            <Route path="/salary/old" element={<Salary />} />
+            <Route path="/expenses" element={<Expenses />} />
+            <Route path="/vendors" element={<Vendors />} />
             <Route path="/recycle-bin" element={<RecycleBin />} />
             <Route path="/product-sell" element={<ProductSell />} />
             <Route path="/cash-ledger" element={<CashLedger />} />

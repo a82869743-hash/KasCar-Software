@@ -24,7 +24,7 @@ const navSections = [
       { path: '/staff', icon: 'groups', label: 'Staff' },
       { path: '/staff-ledger', icon: 'menu_book', label: 'Staff Ledger' },
       { path: '/attendance', icon: 'event_available', label: 'Attendance' },
-      { path: '/salary', icon: 'account_balance_wallet', label: 'Salary' },
+      { path: '/salary', icon: 'account_balance_wallet', label: 'Payroll' },
     ],
   },
   {
@@ -34,6 +34,8 @@ const navSections = [
       { path: '/parts', icon: 'inventory_2', label: 'Parts Inventory' },
       { path: '/parts-sales', icon: 'point_of_sale', label: 'Parts Sales' },
       { path: '/cash-ledger', icon: 'receipt_long', label: 'Cash Ledger' },
+      { path: '/expenses', icon: 'trending_down', label: 'Expenses' },
+      { path: '/vendors', icon: 'local_shipping', label: 'Vendors' },
       { path: '/accounts', icon: 'account_balance', label: 'Accounts' },
       { path: '/daily-report', icon: 'assessment', label: 'Daily Report' },
       { path: '/customer-payments', icon: 'payments', label: 'Payments' },
@@ -158,7 +160,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             const items = section.items.filter((item) => {
               const role = user?.role || 'admin';
               if (role === 'technician') {
-                return item.path === '/dashboard' || item.path === '/attendance';
+                return item.path === '/dashboard' || (item.path === '/attendance' && canOpen(user, item.path));
               }
               if (role !== 'admin' && item.path === '/super-admin') return false;
               return canOpen(user, item.path);

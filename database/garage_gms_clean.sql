@@ -172,4 +172,234 @@ INSERT INTO `vehicle_master` (`id`, `make`, `model`, `fuel_types`, `is_active`, 
 INSERT INTO `vehicle_master` (`id`, `make`, `model`, `fuel_types`, `is_active`, `variants`) VALUES (401, 'Volvo', 'S60', '["Petrol"]', 1, NULL), (402, 'Volvo', 'S90', '["Petrol","Hybrid"]', 1, NULL), (403, 'Volvo', 'EX40', '["Electric"]', 1, NULL), (404, 'Volvo', 'EX90', '["Electric"]', 1, NULL), (405, 'Porsche', 'Cayenne', '["Petrol","Hybrid"]', 1, NULL), (406, 'Porsche', 'Macan', '["Petrol","Electric"]', 1, NULL), (407, 'Porsche', 'Panamera', '["Petrol","Hybrid"]', 1, NULL), (408, 'Porsche', '911', '["Petrol"]', 1, NULL), (409, 'Porsche', 'Taycan', '["Electric"]', 1, NULL), (410, 'Lamborghini', 'Urus', '["Petrol"]', 1, NULL), (411, 'Lamborghini', 'Huracan', '["Petrol"]', 1, NULL), (412, 'Lamborghini', 'Revuelto', '["Hybrid"]', 1, NULL), (413, 'Ferrari', 'Roma', '["Petrol"]', 1, NULL), (414, 'Ferrari', 'Purosangue', '["Petrol"]', 1, NULL), (415, 'Ferrari', '296 GTB', '["Hybrid"]', 1, NULL), (416, 'Bentley', 'Bentayga', '["Petrol","Hybrid"]', 1, NULL), (417, 'Bentley', 'Flying Spur', '["Petrol","Hybrid"]', 1, NULL), (418, 'Bentley', 'Continental GT', '["Petrol"]', 1, NULL), (419, 'Rolls-Royce', 'Ghost', '["Petrol"]', 1, NULL), (420, 'Rolls-Royce', 'Cullinan', '["Petrol"]', 1, NULL), (421, 'Rolls-Royce', 'Phantom', '["Petrol"]', 1, NULL), (422, 'Rolls-Royce', 'Spectre', '["Electric"]', 1, NULL), (423, 'Lexus', 'NX', '["Hybrid"]', 1, NULL), (424, 'Lexus', 'RX', '["Hybrid"]', 1, NULL), (425, 'Lexus', 'UX', '["Hybrid"]', 1, NULL), (426, 'Lexus', 'ES', '["Hybrid"]', 1, NULL), (427, 'Lexus', 'LS', '["Hybrid"]', 1, NULL), (428, 'Lexus', 'LX', '["Hybrid"]', 1, NULL), (429, 'Citroen', 'C3', '["Petrol"]', 1, NULL), (430, 'Citroen', 'C3 Aircross', '["Petrol"]', 1, NULL), (431, 'Citroen', 'eC3', '["Electric"]', 1, NULL), (432, 'Citroen', 'C5 Aircross', '["Diesel"]', 1, NULL), (433, 'Maruti Suzuki', 'Alto 800', '["Petrol","CNG"]', 1, NULL), (434, 'Maruti Suzuki', 'Alto K10', '["Petrol","CNG"]', 1, NULL), (435, 'Maruti Suzuki', 'S-Presso', '["Petrol","CNG"]', 1, NULL), (436, 'Maruti Suzuki', 'Celerio', '["Petrol","CNG"]', 1, NULL), (437, 'Maruti Suzuki', 'WagonR', '["Petrol","CNG"]', 1, NULL), (438, 'Maruti Suzuki', 'Swift', '["Petrol"]', 1, NULL), (439, 'Maruti Suzuki', 'Dzire', '["Petrol","CNG"]', 1, NULL), (440, 'Maruti Suzuki', 'Baleno', '["Petrol"]', 1, NULL), (441, 'Maruti Suzuki', 'Ignis', '["Petrol"]', 1, NULL), (442, 'Maruti Suzuki', 'Fronx', '["Petrol","CNG"]', 1, NULL), (443, 'Maruti Suzuki', 'Brezza', '["Petrol","CNG"]', 1, NULL), (444, 'Maruti Suzuki', 'Ertiga', '["Petrol","CNG"]', 1, NULL), (445, 'Maruti Suzuki', 'XL6', '["Petrol","CNG"]', 1, NULL), (446, 'Maruti Suzuki', 'Grand Vitara', '["Petrol","Hybrid"]', 1, NULL), (447, 'Maruti Suzuki', 'Jimny', '["Petrol"]', 1, NULL), (448, 'Maruti Suzuki', 'Invicto', '["Petrol","Hybrid"]', 1, NULL), (449, 'Maruti Suzuki', 'Ciaz', '["Petrol"]', 1, NULL), (450, 'Maruti Suzuki', 'Eeco', '["Petrol","CNG"]', 1, NULL), (451, 'Maruti Suzuki', 'Super Carry', '["Petrol","CNG"]', 1, NULL), (452, 'Hyundai', 'Grand i10 Nios', '["Petrol","CNG"]', 1, NULL), (453, 'Hyundai', 'i20', '["Petrol","Diesel"]', 1, NULL), (454, 'Hyundai', 'Aura', '["Petrol","CNG"]', 1, NULL), (455, 'Hyundai', 'Venue', '["Petrol","Diesel"]', 1, NULL), (456, 'Hyundai', 'Creta', '["Petrol","Diesel"]', 1, NULL), (457, 'Hyundai', 'Creta Electric', '["Electric"]', 1, NULL), (458, 'Hyundai', 'Alcazar', '["Petrol","Diesel"]', 1, NULL), (459, 'Hyundai', 'Tucson', '["Petrol","Diesel"]', 1, NULL), (460, 'Hyundai', 'Verna', '["Petrol"]', 1, NULL), (461, 'Hyundai', 'Exter', '["Petrol","CNG"]', 1, NULL), (462, 'Hyundai', 'Ioniq 5', '["Electric"]', 1, NULL), (463, 'Hyundai', 'Ioniq 6', '["Electric"]', 1, NULL), (464, 'Tata', 'Tiago', '["Petrol","CNG"]', 1, NULL), (465, 'Tata', 'Tiago EV', '["Electric"]', 1, NULL), (466, 'Tata', 'Tigor', '["Petrol","CNG"]', 1, NULL), (467, 'Tata', 'Tigor EV', '["Electric"]', 1, NULL), (468, 'Tata', 'Altroz', '["Petrol","Diesel","CNG"]', 1, NULL), (469, 'Tata', 'Altroz EV', '["Electric"]', 1, NULL), (470, 'Tata', 'Punch', '["Petrol","CNG"]', 1, NULL), (471, 'Tata', 'Punch EV', '["Electric"]', 1, NULL), (472, 'Tata', 'Nexon', '["Petrol","Diesel"]', 1, NULL), (473, 'Tata', 'Nexon EV', '["Electric"]', 1, NULL), (474, 'Tata', 'Harrier', '["Diesel"]', 1, NULL), (475, 'Tata', 'Safari', '["Diesel"]', 1, NULL), (476, 'Tata', 'Curvv', '["Petrol","Diesel"]', 1, NULL), (477, 'Tata', 'Curvv EV', '["Electric"]', 1, NULL), (478, 'Tata', 'Sierra EV', '["Electric"]', 1, NULL), (479, 'Mahindra', 'KUV100', '["Petrol","Diesel"]', 1, NULL), (480, 'Mahindra', 'Bolero', '["Diesel"]', 1, NULL), (481, 'Mahindra', 'Bolero Neo', '["Diesel"]', 1, NULL), (482, 'Mahindra', 'Scorpio Classic', '["Diesel"]', 1, NULL), (483, 'Mahindra', 'Scorpio N', '["Petrol","Diesel"]', 1, NULL), (484, 'Mahindra', 'XUV300', '["Petrol","Diesel"]', 1, NULL), (485, 'Mahindra', 'XUV400 EV', '["Electric"]', 1, NULL), (486, 'Mahindra', 'XUV700', '["Petrol","Diesel"]', 1, NULL), (487, 'Mahindra', 'Thar', '["Petrol","Diesel"]', 1, NULL), (488, 'Mahindra', 'Thar Roxx', '["Petrol","Diesel"]', 1, NULL), (489, 'Mahindra', 'BE 6', '["Electric"]', 1, NULL), (490, 'Mahindra', 'XEV 9e', '["Electric"]', 1, NULL), (491, 'Mahindra', 'Marazzo', '["Diesel"]', 1, NULL), (492, 'Mahindra', 'Supro', '["Petrol","CNG","Electric"]', 1, NULL), (493, 'Toyota', 'Glanza', '["Petrol"]', 1, NULL), (494, 'Toyota', 'Urban Cruiser Hyryder', '["Petrol","Hybrid"]', 1, NULL), (495, 'Toyota', 'Urban Cruiser Taisor', '["Petrol","CNG"]', 1, NULL), (496, 'Toyota', 'Innova Crysta', '["Diesel"]', 1, NULL), (497, 'Toyota', 'Innova HyCross', '["Petrol","Hybrid"]', 1, NULL), (498, 'Toyota', 'Fortuner', '["Petrol","Diesel"]', 1, NULL), (499, 'Toyota', 'Hilux', '["Diesel"]', 1, NULL), (500, 'Toyota', 'Camry', '["Petrol","Hybrid"]', 1, NULL), (501, 'Toyota', 'Vellfire', '["Hybrid"]', 1, NULL), (502, 'Toyota', 'Land Cruiser 300', '["Diesel"]', 1, NULL), (503, 'Toyota', 'Rumion', '["Petrol","CNG"]', 1, NULL), (504, 'Honda', 'Amaze', '["Petrol","Diesel"]', 1, NULL), (505, 'Honda', 'City', '["Petrol","Hybrid"]', 1, NULL), (506, 'Honda', 'Elevate', '["Petrol"]', 1, NULL), (507, 'Honda', 'WR-V', '["Petrol","Diesel"]', 1, NULL), (508, 'Honda', 'Jazz', '["Petrol"]', 1, NULL), (509, 'Honda', 'CR-V', '["Petrol","Diesel"]', 1, NULL), (510, 'Volkswagen', 'Polo', '["Petrol"]', 1, NULL), (511, 'Volkswagen', 'Vento', '["Petrol"]', 1, NULL), (512, 'Volkswagen', 'Virtus', '["Petrol"]', 1, NULL), (513, 'Volkswagen', 'Taigun', '["Petrol"]', 1, NULL), (514, 'Volkswagen', 'Tiguan', '["Petrol"]', 1, NULL), (515, 'Skoda', 'Rapid', '["Petrol"]', 1, NULL), (516, 'Skoda', 'Slavia', '["Petrol"]', 1, NULL), (517, 'Skoda', 'Kushaq', '["Petrol"]', 1, NULL), (518, 'Skoda', 'Octavia', '["Petrol"]', 1, NULL), (519, 'Skoda', 'Superb', '["Petrol"]', 1, NULL), (520, 'Skoda', 'Kodiaq', '["Petrol"]', 1, NULL), (521, 'Kia', 'Sonet', '["Petrol","Diesel"]', 1, NULL), (522, 'Kia', 'Seltos', '["Petrol","Diesel"]', 1, NULL), (523, 'Kia', 'Carens', '["Petrol","Diesel"]', 1, NULL), (524, 'Kia', 'EV6', '["Electric"]', 1, NULL), (525, 'Kia', 'EV9', '["Electric"]', 1, NULL), (526, 'MG', 'Hector', '["Petrol","Diesel","CNG","Hybrid"]', 1, NULL), (527, 'MG', 'Hector Plus', '["Petrol","Diesel","CNG","Hybrid"]', 1, NULL), (528, 'MG', 'Astor', '["Petrol"]', 1, NULL), (529, 'MG', 'Gloster', '["Diesel"]', 1, NULL), (530, 'MG', 'ZS EV', '["Electric"]', 1, NULL), (531, 'MG', 'Comet EV', '["Electric"]', 1, NULL), (532, 'MG', 'Windsor EV', '["Electric"]', 1, NULL), (533, 'MG', 'Cyberster', '["Electric"]', 1, NULL), (534, 'Renault', 'Kwid', '["Petrol"]', 1, NULL), (535, 'Renault', 'Triber', '["Petrol"]', 1, NULL), (536, 'Renault', 'Kiger', '["Petrol"]', 1, NULL), (537, 'Nissan', 'Magnite', '["Petrol"]', 1, NULL), (538, 'Nissan', 'X-Trail', '["Petrol","Hybrid"]', 1, NULL), (539, 'Jeep', 'Compass', '["Petrol","Diesel"]', 1, NULL), (540, 'Jeep', 'Meridian', '["Diesel"]', 1, NULL), (541, 'Jeep', 'Wrangler', '["Petrol"]', 1, NULL), (542, 'Jeep', 'Grand Cherokee', '["Diesel"]', 1, NULL), (543, 'Ford', 'Figo', '["Petrol","Diesel"]', 1, NULL), (544, 'Ford', 'Aspire', '["Petrol","Diesel"]', 1, NULL), (545, 'Ford', 'EcoSport', '["Petrol","Diesel"]', 1, NULL), (546, 'Ford', 'Endeavour', '["Diesel"]', 1, NULL), (547, 'Chevrolet', 'Beat', '["Petrol","Diesel"]', 1, NULL), (548, 'Chevrolet', 'Cruze', '["Diesel"]', 1, NULL), (549, 'Chevrolet', 'Tavera', '["Diesel"]', 1, NULL), (550, 'Chevrolet', 'Captiva', '["Diesel"]', 1, NULL), (551, 'BMW', '3 Series', '["Petrol","Diesel"]', 1, NULL), (552, 'BMW', '5 Series', '["Petrol","Diesel"]', 1, NULL), (553, 'BMW', '7 Series', '["Petrol"]', 1, NULL), (554, 'BMW', 'X1', '["Petrol","Diesel"]', 1, NULL), (555, 'BMW', 'X3', '["Petrol","Diesel"]', 1, NULL), (556, 'BMW', 'X5', '["Petrol","Diesel"]', 1, NULL), (557, 'BMW', 'X7', '["Petrol","Diesel"]', 1, NULL), (558, 'BMW', '2 Series Gran Coupe', '["Petrol"]', 1, NULL), (559, 'BMW', 'iX', '["Electric"]', 1, NULL), (560, 'BMW', 'i4', '["Electric"]', 1, NULL), (561, 'BMW', 'i7', '["Electric"]', 1, NULL), (562, 'BMW', 'XM', '["Hybrid"]', 1, NULL), (563, 'Mercedes-Benz', 'A-Class Limousine', '["Petrol"]', 1, NULL), (564, 'Mercedes-Benz', 'C-Class', '["Petrol","Diesel"]', 1, NULL), (565, 'Mercedes-Benz', 'E-Class', '["Petrol","Diesel"]', 1, NULL), (566, 'Mercedes-Benz', 'S-Class', '["Petrol"]', 1, NULL), (567, 'Mercedes-Benz', 'GLA', '["Petrol","Diesel"]', 1, NULL), (568, 'Mercedes-Benz', 'GLB', '["Petrol","Diesel"]', 1, NULL), (569, 'Mercedes-Benz', 'GLC', '["Diesel"]', 1, NULL), (570, 'Mercedes-Benz', 'GLE', '["Diesel"]', 1, NULL), (571, 'Mercedes-Benz', 'GLS', '["Diesel"]', 1, NULL), (572, 'Mercedes-Benz', 'EQB', '["Electric"]', 1, NULL), (573, 'Mercedes-Benz', 'EQE', '["Electric"]', 1, NULL), (574, 'Mercedes-Benz', 'EQS', '["Electric"]', 1, NULL), (575, 'Mercedes-Benz', 'AMG GT', '["Petrol"]', 1, NULL), (576, 'Mercedes-Benz', 'Maybach S-Class', '["Petrol"]', 1, NULL), (577, 'Audi', 'A4', '["Petrol"]', 1, NULL), (578, 'Audi', 'A6', '["Petrol"]', 1, NULL), (579, 'Audi', 'A8 L', '["Petrol"]', 1, NULL), (580, 'Audi', 'Q3', '["Petrol"]', 1, NULL), (581, 'Audi', 'Q5', '["Petrol"]', 1, NULL), (582, 'Audi', 'Q7', '["Petrol"]', 1, NULL), (583, 'Audi', 'Q8', '["Petrol"]', 1, NULL), (584, 'Audi', 'e-tron', '["Electric"]', 1, NULL), (585, 'Audi', 'e-tron GT', '["Electric"]', 1, NULL), (586, 'Audi', 'RS5', '["Petrol"]', 1, NULL), (587, 'Audi', 'RS7', '["Petrol"]', 1, NULL), (588, 'Land Rover', 'Defender', '["Diesel","Petrol"]', 1, NULL), (589, 'Land Rover', 'Discovery Sport', '["Diesel","Petrol"]', 1, NULL), (590, 'Land Rover', 'Discovery', '["Diesel"]', 1, NULL), (591, 'Land Rover', 'Range Rover Evoque', '["Diesel","Petrol"]', 1, NULL), (592, 'Land Rover', 'Range Rover Velar', '["Diesel","Petrol"]', 1, NULL), (593, 'Land Rover', 'Range Rover Sport', '["Diesel","Petrol"]', 1, NULL), (594, 'Land Rover', 'Range Rover', '["Diesel","Petrol"]', 1, NULL), (595, 'Volvo', 'XC40', '["Petrol","Electric"]', 1, NULL), (596, 'Volvo', 'XC60', '["Petrol"]', 1, NULL), (597, 'Volvo', 'XC90', '["Petrol","Hybrid"]', 1, NULL), (598, 'Volvo', 'S60', '["Petrol"]', 1, NULL), (599, 'Volvo', 'S90', '["Petrol","Hybrid"]', 1, NULL), (600, 'Volvo', 'EX40', '["Electric"]', 1, NULL);
 INSERT INTO `vehicle_master` (`id`, `make`, `model`, `fuel_types`, `is_active`, `variants`) VALUES (601, 'Volvo', 'EX90', '["Electric"]', 1, NULL), (602, 'Porsche', 'Cayenne', '["Petrol","Hybrid"]', 1, NULL), (603, 'Porsche', 'Macan', '["Petrol","Electric"]', 1, NULL), (604, 'Porsche', 'Panamera', '["Petrol","Hybrid"]', 1, NULL), (605, 'Porsche', '911', '["Petrol"]', 1, NULL), (606, 'Porsche', 'Taycan', '["Electric"]', 1, NULL), (607, 'Lamborghini', 'Urus', '["Petrol"]', 1, NULL), (608, 'Lamborghini', 'Huracan', '["Petrol"]', 1, NULL), (609, 'Lamborghini', 'Revuelto', '["Hybrid"]', 1, NULL), (610, 'Ferrari', 'Roma', '["Petrol"]', 1, NULL), (611, 'Ferrari', 'Purosangue', '["Petrol"]', 1, NULL), (612, 'Ferrari', '296 GTB', '["Hybrid"]', 1, NULL), (613, 'Bentley', 'Bentayga', '["Petrol","Hybrid"]', 1, NULL), (614, 'Bentley', 'Flying Spur', '["Petrol","Hybrid"]', 1, NULL), (615, 'Bentley', 'Continental GT', '["Petrol"]', 1, NULL), (616, 'Rolls-Royce', 'Ghost', '["Petrol"]', 1, NULL), (617, 'Rolls-Royce', 'Cullinan', '["Petrol"]', 1, NULL), (618, 'Rolls-Royce', 'Phantom', '["Petrol"]', 1, NULL), (619, 'Rolls-Royce', 'Spectre', '["Electric"]', 1, NULL), (620, 'Lexus', 'NX', '["Hybrid"]', 1, NULL), (621, 'Lexus', 'RX', '["Hybrid"]', 1, NULL), (622, 'Lexus', 'UX', '["Hybrid"]', 1, NULL), (623, 'Lexus', 'ES', '["Hybrid"]', 1, NULL), (624, 'Lexus', 'LS', '["Hybrid"]', 1, NULL), (625, 'Lexus', 'LX', '["Hybrid"]', 1, NULL), (626, 'Citroen', 'C3', '["Petrol"]', 1, NULL), (627, 'Citroen', 'C3 Aircross', '["Petrol"]', 1, NULL), (628, 'Citroen', 'eC3', '["Electric"]', 1, NULL), (629, 'Citroen', 'C5 Aircross', '["Diesel"]', 1, NULL);
 INSERT INTO `admin_users` (`id`,`username`,`password_hash`,`full_name`,`role`) VALUES (1,'admin','$2b$10$BU.Lwyj/.8mTVwx6rUsU3OdmqRlxrMVuRxLk15SMTzLJBz3BUWUry','Admin','admin');
+-- ─── Phase 1: staff attendance app, payroll, expenses, vendors ───
+-- The server also adds these on start-up if they are missing.
+CREATE TABLE IF NOT EXISTS staff_faces (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    staff_id INT NOT NULL,
+    descriptor TEXT NOT NULL,
+    photo VARCHAR(255) NULL,
+    status ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+    reviewed_by INT NULL,
+    reviewed_at DATETIME NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_faces_staff (staff_id, status)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS attendance_events (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    staff_id INT NOT NULL,
+    event ENUM('check_in','check_out') NOT NULL,
+    result ENUM('ok','rejected','pending','approved','declined') NOT NULL,
+    reason VARCHAR(255) NULL,
+    lat DECIMAL(10,7) NULL,
+    lng DECIMAL(10,7) NULL,
+    accuracy INT NULL,
+    distance INT NULL,
+    face_distance DECIMAL(5,3) NULL,
+    photo VARCHAR(255) NULL,
+    device VARCHAR(255) NULL,
+    note VARCHAR(255) NULL,
+    attendance_id INT NULL,
+    event_at DATETIME NOT NULL,
+    reviewed_by INT NULL,
+    reviewed_at DATETIME NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_att_events_staff (staff_id, event_at),
+    KEY idx_att_events_result (result)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS attendance_audit (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    staff_id INT NOT NULL,
+    attendance_date DATE NOT NULL,
+    action VARCHAR(40) NOT NULL,
+    before_value TEXT NULL,
+    after_value TEXT NULL,
+    reason VARCHAR(255) NULL,
+    user_id INT NULL,
+    user_name VARCHAR(100) NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_att_audit (staff_id, attendance_date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS holidays (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    holiday_date DATE NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_holiday_date (holiday_date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS staff_advances (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    staff_id INT NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    given_date DATE NOT NULL,
+    payment_mode VARCHAR(20) NOT NULL DEFAULT 'cash',
+    recovery ENUM('full','monthly') NOT NULL DEFAULT 'full',
+    installment DECIMAL(10,2) NOT NULL DEFAULT 0,
+    recovered DECIMAL(10,2) NOT NULL DEFAULT 0,
+    status ENUM('open','closed') NOT NULL DEFAULT 'open',
+    is_opening TINYINT(1) NOT NULL DEFAULT 0,
+    note VARCHAR(255) NULL,
+    cash_ledger_id INT NULL,
+    staff_payment_id INT NULL,
+    created_by INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_adv_staff (staff_id, status)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS payroll_runs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    month CHAR(7) NOT NULL,
+    status ENUM('draft','locked') NOT NULL DEFAULT 'draft',
+    rules TEXT NULL,
+    created_by INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    locked_by INT NULL,
+    locked_at DATETIME NULL,
+    UNIQUE KEY uq_payroll_month (month)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS payroll_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    run_id INT NOT NULL,
+    staff_id INT NOT NULL,
+    pay_type VARCHAR(10) NOT NULL DEFAULT 'monthly',
+    monthly_salary DECIMAL(10,2) NOT NULL DEFAULT 0,
+    day_rate DECIMAL(10,2) NOT NULL DEFAULT 0,
+    days_in_month INT NOT NULL DEFAULT 0,
+    counted_days DECIMAL(5,1) NOT NULL DEFAULT 0,
+    present DECIMAL(5,1) NOT NULL DEFAULT 0,
+    half_days DECIMAL(5,1) NOT NULL DEFAULT 0,
+    absent DECIMAL(5,1) NOT NULL DEFAULT 0,
+    leave_days DECIMAL(5,1) NOT NULL DEFAULT 0,
+    paid_leave DECIMAL(5,1) NOT NULL DEFAULT 0,
+    weekoffs DECIMAL(5,1) NOT NULL DEFAULT 0,
+    holidays DECIMAL(5,1) NOT NULL DEFAULT 0,
+    extra_days DECIMAL(5,1) NOT NULL DEFAULT 0,
+    late_count INT NOT NULL DEFAULT 0,
+    late_cut_days DECIMAL(5,1) NOT NULL DEFAULT 0,
+    lop_days DECIMAL(5,1) NOT NULL DEFAULT 0,
+    payable_days DECIMAL(5,1) NOT NULL DEFAULT 0,
+    ot_hours DECIMAL(6,2) NOT NULL DEFAULT 0,
+    earned DECIMAL(10,2) NOT NULL DEFAULT 0,
+    allowance DECIMAL(10,2) NOT NULL DEFAULT 0,
+    ot_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
+    bonus DECIMAL(10,2) NOT NULL DEFAULT 0,
+    fixed_deduction DECIMAL(10,2) NOT NULL DEFAULT 0,
+    other_deduction DECIMAL(10,2) NOT NULL DEFAULT 0,
+    advance_recovery DECIMAL(10,2) NOT NULL DEFAULT 0,
+    advance_override TINYINT(1) NOT NULL DEFAULT 0,
+    gross DECIMAL(10,2) NOT NULL DEFAULT 0,
+    net_pay DECIMAL(10,2) NOT NULL DEFAULT 0,
+    paid_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
+    paid_at DATE NULL,
+    payment_mode VARCHAR(20) NULL,
+    staff_payment_id INT NULL,
+    cash_ledger_id INT NULL,
+    note VARCHAR(255) NULL,
+    details TEXT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_payroll_item (run_id, staff_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS payroll_advance_recoveries (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    item_id INT NOT NULL,
+    advance_id INT NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_par_item (item_id),
+    KEY idx_par_adv (advance_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS recurring_expenses (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(150) NOT NULL,
+    category VARCHAR(100) NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    payment_mode VARCHAR(20) NOT NULL DEFAULT 'cash',
+    day_of_month INT NOT NULL DEFAULT 1,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    last_posted_month CHAR(7) NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS vendors (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(150) NOT NULL,
+    phone VARCHAR(15) NULL,
+    gstin VARCHAR(20) NULL,
+    address VARCHAR(255) NULL,
+    category VARCHAR(100) NULL,
+    opening_balance DECIMAL(12,2) NOT NULL DEFAULT 0,
+    notes VARCHAR(255) NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_vendor_name (name)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS vendor_bills (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    vendor_id INT NOT NULL,
+    bill_no VARCHAR(60) NULL,
+    bill_date DATE NOT NULL,
+    due_date DATE NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    gst_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    description VARCHAR(255) NULL,
+    is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+    created_by INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_vbill_vendor (vendor_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS vendor_payments (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    vendor_id INT NOT NULL,
+    bill_id INT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    payment_date DATE NOT NULL,
+    payment_mode VARCHAR(20) NOT NULL DEFAULT 'cash',
+    reference VARCHAR(100) NULL,
+    note VARCHAR(255) NULL,
+    cash_ledger_id INT NULL,
+    is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+    created_by INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_vpay_vendor (vendor_id),
+    KEY idx_vpay_bill (bill_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+ALTER TABLE `staff` ADD COLUMN IF NOT EXISTS `pin_hash` VARCHAR(100) NULL;
+ALTER TABLE `staff` ADD COLUMN IF NOT EXISTS `pin_set_at` DATETIME NULL;
+ALTER TABLE `staff` ADD COLUMN IF NOT EXISTS `app_enabled` TINYINT(1) NOT NULL DEFAULT 1;
+ALTER TABLE `staff` ADD COLUMN IF NOT EXISTS `shift_start` TIME NULL;
+ALTER TABLE `staff` ADD COLUMN IF NOT EXISTS `shift_end` TIME NULL;
+ALTER TABLE `staff` ADD COLUMN IF NOT EXISTS `weekly_off` VARCHAR(20) NULL;
+ALTER TABLE `staff` ADD COLUMN IF NOT EXISTS `pay_type` VARCHAR(10) NOT NULL DEFAULT 'monthly';
+ALTER TABLE `staff` ADD COLUMN IF NOT EXISTS `daily_wage` DECIMAL(10,2) NOT NULL DEFAULT 0;
+ALTER TABLE `staff` ADD COLUMN IF NOT EXISTS `allowance` DECIMAL(10,2) NOT NULL DEFAULT 0;
+ALTER TABLE `staff` ADD COLUMN IF NOT EXISTS `fixed_deduction` DECIMAL(10,2) NOT NULL DEFAULT 0;
+ALTER TABLE `staff` ADD COLUMN IF NOT EXISTS `paid_leaves_per_month` DECIMAL(4,1) NOT NULL DEFAULT 0;
+ALTER TABLE `staff` ADD COLUMN IF NOT EXISTS `ot_rate_per_hour` DECIMAL(10,2) NOT NULL DEFAULT 0;
+ALTER TABLE `staff` ADD COLUMN IF NOT EXISTS `date_of_leaving` DATE NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `check_in_at` DATETIME NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `check_out_at` DATETIME NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `in_lat` DECIMAL(10,7) NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `in_lng` DECIMAL(10,7) NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `in_accuracy` INT NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `in_distance` INT NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `in_photo` VARCHAR(255) NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `in_face` DECIMAL(5,3) NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `out_lat` DECIMAL(10,7) NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `out_lng` DECIMAL(10,7) NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `out_accuracy` INT NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `out_distance` INT NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `out_photo` VARCHAR(255) NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `out_face` DECIMAL(5,3) NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `method` VARCHAR(20) NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `late_minutes` INT NOT NULL DEFAULT 0;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `early_minutes` INT NOT NULL DEFAULT 0;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `overtime_minutes` INT NOT NULL DEFAULT 0;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `note` VARCHAR(255) NULL;
+ALTER TABLE `attendance` ADD COLUMN IF NOT EXISTS `marked_by` INT NULL;
+ALTER TABLE roles ADD COLUMN IF NOT EXISTS `perm_attendance` TINYINT(1) NOT NULL DEFAULT 1;
+ALTER TABLE roles ADD COLUMN IF NOT EXISTS `perm_payroll` TINYINT(1) NOT NULL DEFAULT 1;
+ALTER TABLE roles ADD COLUMN IF NOT EXISTS `perm_expenses` TINYINT(1) NOT NULL DEFAULT 1;
+ALTER TABLE roles ADD COLUMN IF NOT EXISTS `perm_vendors` TINYINT(1) NOT NULL DEFAULT 1;
+UPDATE roles SET perm_attendance = perm_settings, perm_payroll = perm_view_accounts, perm_expenses = perm_view_accounts, perm_vendors = perm_view_accounts;
+ALTER TABLE attendance MODIFY status ENUM('present','absent','half','leave') NOT NULL;
+INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('cash_mode_backfilled', '0');
+
 SET FOREIGN_KEY_CHECKS = 1;
