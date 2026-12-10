@@ -58,13 +58,15 @@ router.get('/job-card/:token', async (req, res) => {
     let media = [];
     try {
       const [mediaRows] = await db.query(
-        `SELECT file_path, stage, caption FROM job_card_media WHERE job_card_id = ? ORDER BY stage, id`,
+        `SELECT file_path, stage, caption, slot, media_type FROM job_card_media WHERE job_card_id = ? ORDER BY stage, id`,
         [job.id]
       );
       media = mediaRows.map(m => ({
         url: m.file_path,
         stage: m.stage,
         caption: m.caption || null,
+        slot: m.slot || null,
+        type: m.media_type,
       }));
     } catch (mediaErr) {
       if (mediaErr.code !== 'ER_NO_SUCH_TABLE') console.error('Media fetch error:', mediaErr);
@@ -100,11 +102,57 @@ router.get('/job-card/:token', async (req, res) => {
         amount: s.amount
       })),
       total,
-      media
+      media,
+      vehicle_check: await publicChecks(job.id),
     });
   } catch (err) {
     console.error('GET /public/job-card/:token error:', err);
     res.status(500).json({ error: 'Failed to fetch job card status' });
+  }
+});
+
+// What the customer sees of the vehicle checks: damage noted at arrival, belongings, handover
+async function publicChecks(jobId) {
+  try {
+    const { jobCheckStatus } = require('../utils/vehicleChecks');
+    const st = await jobCheckStatus(jobId);
+    if (!st) return null;
+    const issues = (answers) => answers.filter((a) => ['damaged', 'missing'].includes(a.answer))
+      .map((a) => ({ label: a.label, group: a.group, answer: a.answer, note: a.note }));
+    return {
+      arrival_done: st.checklists.arrival.complete,
+      arrival_issues: issues(st.checklists.arrival.answers),
+      handover_done: st.checklists.handover.complete,
+      new_damage: st.new_damage,
+      fuel_level: st.job.fuel_level,
+      odometer: st.job.odometer,
+      belongings: st.belongings.map((b) => ({ item: b.item, qty: b.qty, note: b.note, returned: !!b.is_returned })),
+      belongings_saved: !!st.job.belongings_saved_at,
+      belongings_confirmed_at: st.job.belongings_confirmed_at,
+      belongings_confirmed_via: st.job.belongings_confirmed_via,
+    };
+  } catch (err) {
+    console.warn('public checks:', err.message);
+    return null;
+  }
+}
+
+// POST /api/public/job-card/:token/confirm-belongings — the customer confirms the list
+router.post('/job-card/:token/confirm-belongings', async (req, res) => {
+  try {
+    const { token } = req.params;
+    if (!token || token.length < 10) return res.status(400).json({ error: 'Invalid tracking token' });
+    const [[job]] = await db.query('SELECT id, belongings_saved_at, belongings_confirmed_at, status FROM job_cards WHERE public_token = ?', [token]);
+    if (!job) return res.status(404).json({ error: 'Job card not found' });
+    if (!job.belongings_saved_at) return res.status(400).json({ error: 'The garage has not saved the list yet' });
+    if (['delivered', 'invoiced', 'cancelled'].includes(job.status)) return res.status(400).json({ error: 'This job is closed' });
+    if (!job.belongings_confirmed_at) {
+      await db.query("UPDATE job_cards SET belongings_confirmed_at = NOW(), belongings_confirmed_via = 'link' WHERE id = ?", [job.id]);
+    }
+    res.json({ message: 'Thank you, confirmed' });
+  } catch (err) {
+    console.error('POST confirm-belongings error:', err);
+    res.status(500).json({ error: 'Could not confirm' });
   }
 });
 

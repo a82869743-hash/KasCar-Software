@@ -64,7 +64,10 @@ router.post('/', async (req, res) => {
     }
 
     // Deduct stock
-    await conn.execute('UPDATE parts SET stock_qty = stock_qty - ? WHERE id = ?', [parseFloat(quantity), part_id]);
+    await require('../utils/stock').moveStock(conn, {
+      partId: part_id, qty: -parseFloat(quantity), type: 'sale', jobCardId: job_card_id || null,
+      note: customer_name ? `Sold to ${customer_name}` : 'Counter sale', userId: req.user?.id || null,
+    });
 
     const total_amount = parseFloat(unit_price) * parseFloat(quantity);
 

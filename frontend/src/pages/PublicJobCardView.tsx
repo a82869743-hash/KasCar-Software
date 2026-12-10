@@ -17,8 +17,22 @@ interface TrackedJob {
   is_quick_job: number;
   services: { name: string; type: string; qty: number; rate: number; amount: number }[];
   total: number;
-  media: { url: string; stage: string; caption: string | null }[];
+  media: { url: string; stage: string; caption: string | null; slot?: string | null; type?: 'image' | 'video' }[];
+  vehicle_check?: {
+    arrival_done: boolean;
+    arrival_issues: { label: string; group: string; answer: string; note: string | null }[];
+    handover_done: boolean;
+    new_damage: { label: string; answer: string; note: string | null }[];
+    fuel_level: string | null;
+    odometer: number | null;
+    belongings: { item: string; qty: number; note: string | null; returned: boolean }[];
+    belongings_saved: boolean;
+    belongings_confirmed_at: string | null;
+    belongings_confirmed_via: string | null;
+  } | null;
 }
+
+const SLOT_LABEL: Record<string, string> = { front: 'Front', back: 'Back', left: 'Left side', right: 'Right side', walkaround: 'Walk-around video' };
 
 // Standard steps for normal job card
 const NORMAL_STATUS_STEPS = [
@@ -48,6 +62,21 @@ export default function PublicJobCardView() {
   const [loading, setLoading] = useState(true);
   const [mediaTab, setMediaTab] = useState<'all' | 'before' | 'after' | 'other'>('all');
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  const confirmBelongings = async () => {
+    setConfirming(true);
+    try {
+      const res = await fetch(`${API_URL}/public/job-card/${token}/confirm-belongings`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not confirm');
+      await fetchStatus();
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setConfirming(false);
+    }
+  };
 
   const fetchStatus = async () => {
     try {
@@ -317,6 +346,76 @@ export default function PublicJobCardView() {
           </div>
         )}
 
+        {/* ─── Vehicle Check Card: condition at arrival, belongings, handover ─── */}
+        {job.vehicle_check && (job.vehicle_check.arrival_done || job.vehicle_check.belongings_saved) && (() => {
+          const vc = job.vehicle_check;
+          return (
+            <div className="bg-slate-900/50 backdrop-blur-xl border border-white/5 rounded-3xl p-6 shadow-2xl space-y-4">
+              <h3 className="text-xs font-extrabold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-sm">fact_check</span> Vehicle Check
+              </h3>
+              {vc.arrival_done && (
+                <div className="space-y-2">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Condition when the car came in</p>
+                  {vc.arrival_issues.length === 0 ? (
+                    <p className="text-sm text-emerald-400 font-semibold">No damage noted.</p>
+                  ) : (
+                    <ul className="space-y-1.5">
+                      {vc.arrival_issues.map((i, k) => (
+                        <li key={k} className="flex items-start gap-2 text-sm text-slate-200">
+                          <span className={`mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${i.answer === 'missing' ? 'bg-red-500/15 text-red-300' : 'bg-amber-500/15 text-amber-300'}`}>{i.answer}</span>
+                          <span>{i.label}{i.note ? <span className="text-slate-400"> · {i.note}</span> : null}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {(vc.fuel_level || vc.odometer) && (
+                    <p className="text-xs text-slate-400">
+                      {vc.odometer ? `Odometer ${Number(vc.odometer).toLocaleString('en-IN')} km` : ''}{vc.odometer && vc.fuel_level ? ' · ' : ''}{vc.fuel_level ? `Fuel ${vc.fuel_level}` : ''}
+                    </p>
+                  )}
+                </div>
+              )}
+              {vc.belongings_saved && (
+                <div className="space-y-2 pt-2 border-t border-white/5">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Your belongings in the car</p>
+                  {vc.belongings.length === 0 ? (
+                    <p className="text-sm text-slate-300">Nothing was left in the car.</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {vc.belongings.map((b, k) => (
+                        <li key={k} className="flex items-center gap-2 text-sm text-slate-200">
+                          <span className={`material-symbols-outlined text-sm ${b.returned ? 'text-emerald-400' : 'text-slate-500'}`}>{b.returned ? 'check_circle' : 'inventory_2'}</span>
+                          <span>{b.item}{b.qty > 1 ? ` ×${b.qty}` : ''}{b.note ? <span className="text-slate-400"> · {b.note}</span> : null}</span>
+                          {b.returned && <span className="text-[9px] text-emerald-400 font-bold uppercase">Handed back</span>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {vc.belongings_confirmed_at ? (
+                    <p className="text-xs text-emerald-400 font-semibold">You confirmed this list.</p>
+                  ) : !['delivered', 'invoiced', 'cancelled'].includes(job.status) ? (
+                    <button onClick={confirmBelongings} disabled={confirming}
+                      className="w-full mt-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold disabled:opacity-60">
+                      {confirming ? 'Confirming…' : 'This list is correct'}
+                    </button>
+                  ) : null}
+                </div>
+              )}
+              {vc.handover_done && (
+                <div className="space-y-1.5 pt-2 border-t border-white/5">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Checked at handover</p>
+                  {vc.new_damage.length === 0
+                    ? <p className="text-sm text-emerald-400 font-semibold">Same condition as when it came in.</p>
+                    : vc.new_damage.map((d, k) => (
+                      <p key={k} className="text-sm text-amber-300">{d.label}: {d.answer}{d.note ? ` · ${d.note}` : ''}</p>
+                    ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
         {/* ─── Vehicle Photos Card ─── */}
         {job.media && job.media.length > 0 && (
           <div className="bg-slate-900/50 backdrop-blur-xl border border-white/5 rounded-3xl p-6 shadow-2xl space-y-4">
@@ -355,12 +454,21 @@ export default function PublicJobCardView() {
                     onClick={() => setLightboxUrl(`${BASE_URL}/${photo.url}`)}
                     className="group relative rounded-2xl overflow-hidden border border-white/5 bg-slate-950 shadow-md aspect-video cursor-pointer hover:border-blue-500/30 transition-all duration-300"
                   >
-                    <img
-                      src={`${BASE_URL}/${photo.url}`}
-                      alt={photo.caption || `Vehicle photo`}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-all duration-500"
-                      loading="lazy"
-                    />
+                    {photo.type === 'video' ? (
+                      <video src={`${BASE_URL}/${photo.url}`} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                    ) : (
+                      <img
+                        src={`${BASE_URL}/${photo.url}`}
+                        alt={photo.caption || (photo.slot ? SLOT_LABEL[photo.slot] : 'Vehicle photo')}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-all duration-500"
+                        loading="lazy"
+                      />
+                    )}
+                    {photo.type === 'video' && (
+                      <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                        <span className="material-symbols-outlined text-4xl text-white/90 drop-shadow">play_circle</span>
+                      </span>
+                    )}
                     
                     {/* Glowing Layer */}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60 group-hover:opacity-85 transition-opacity" />
@@ -374,8 +482,8 @@ export default function PublicJobCardView() {
                       }`}>
                         {photo.stage}
                       </span>
-                      {photo.caption && (
-                        <span className="text-[8px] text-slate-400 truncate max-w-[60px]">{photo.caption}</span>
+                      {(photo.slot || photo.caption) && (
+                        <span className="text-[8px] text-slate-300 truncate max-w-[80px]">{photo.slot ? SLOT_LABEL[photo.slot] : photo.caption}</span>
                       )}
                     </div>
                   </div>
@@ -411,12 +519,18 @@ export default function PublicJobCardView() {
             <span className="material-symbols-outlined text-2xl">close</span>
           </button>
           
-          <img 
-            src={lightboxUrl} 
-            alt="Vehicle photo preview" 
-            className="max-w-full max-h-[85vh] rounded-2xl shadow-2xl object-contain border border-white/5"
-            onClick={(e) => e.stopPropagation()} 
-          />
+          {/\.(mp4|webm|mov|m4v|3gp)$/i.test(lightboxUrl) ? (
+            <video src={lightboxUrl} controls autoPlay playsInline
+              className="max-w-full max-h-[85vh] rounded-2xl shadow-2xl border border-white/5"
+              onClick={(e) => e.stopPropagation()} />
+          ) : (
+            <img 
+              src={lightboxUrl} 
+              alt="Vehicle photo preview" 
+              className="max-w-full max-h-[85vh] rounded-2xl shadow-2xl object-contain border border-white/5"
+              onClick={(e) => e.stopPropagation()} 
+            />
+          )}
         </div>
       )}
     </div>

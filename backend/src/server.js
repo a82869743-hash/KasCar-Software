@@ -104,6 +104,7 @@ app.use('/api/attendance-admin', require('./routes/attendanceAdmin'));
 app.use('/api/payroll', require('./routes/payroll'));
 app.use('/api/expenses', require('./routes/expenses'));
 app.use('/api/vendors', require('./routes/vendors'));
+app.use('/api/vehicle-checks', require('./routes/vehicleChecks'));
 
 // ── Public routes (NO auth) ──
 app.use('/api/public', require('./routes/publicTracking'));
@@ -134,7 +135,11 @@ app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
   require('./utils/schemaPhase1').ensurePhase1Schema()
     .then(() => console.log('Attendance / payroll / expenses tables ready'))
-    .catch((err) => console.error('Phase 1 schema update failed:', err.message));
+    .catch((err) => console.error('Phase 1 schema update failed:', err.message))
+    .then(() => require('./utils/schemaPhase2').ensurePhase2Schema())
+    .then(() => console.log('Vehicle checks / stock tables ready'))
+    .catch((err) => console.error('Phase 2 schema update failed:', err.message));
+  require('./utils/stockAlerts').startStockAlerts();
   require('./utils/reminderSender').startReminderSender();
 });
 // Nodemon trigger comment

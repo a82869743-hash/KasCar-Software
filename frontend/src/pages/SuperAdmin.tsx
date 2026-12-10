@@ -1,3 +1,5 @@
+import WashPackages from '../components/admin/WashPackages';
+import ChecklistSettings from '../components/admin/ChecklistSettings';
 import { useState, useEffect, useCallback } from 'react';
 import api from '../api/axios';
 import AnimatedPage from '../components/shared/AnimatedPage';
@@ -109,7 +111,7 @@ const emptyRoleForm = {
 };
 
 export default function SuperAdmin() {
-  const [activeTab, setActiveTab] = useState<'settings' | 'staff' | 'catalog' | 'packages' | 'concerns' | 'recommended' | 'users' | 'roles'>('settings');
+  const [activeTab, setActiveTab] = useState<'settings' | 'staff' | 'catalog' | 'packages' | 'wash' | 'checklists' | 'concerns' | 'recommended' | 'users' | 'roles'>('settings');
   const [loading, setLoading] = useState(true);
 
   // Settings state
@@ -495,7 +497,7 @@ export default function SuperAdmin() {
 
       {/* Tab Selector */}
       <div className="flex border-b border-gray-100 overflow-x-auto gap-2 pb-1 scrollbar-thin">
-        {(['settings', 'staff', 'catalog', 'packages', 'concerns', 'recommended', 'users', 'roles'] as const).map(tab => (
+        {(['settings', 'staff', 'catalog', 'packages', 'wash', 'checklists', 'concerns', 'recommended', 'users', 'roles'] as const).map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -509,6 +511,8 @@ export default function SuperAdmin() {
             {tab === 'staff' && 'Staff Management'}
             {tab === 'catalog' && 'Service Catalog'}
             {tab === 'packages' && 'Service Packages'}
+            {tab === 'wash' && 'Wash & Detailing Prices'}
+            {tab === 'checklists' && 'Vehicle Checklists'}
             {tab === 'concerns' && 'Customer Concerns'}
             {tab === 'recommended' && 'Recommended Services'}
             {tab === 'users' && 'User Accounts'}
@@ -1365,6 +1369,18 @@ export default function SuperAdmin() {
                   </table>
                 </div>
               </div>
+            </motion.div>
+          )}
+
+          {activeTab === 'wash' && (
+            <motion.div key="wash-tab" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }}>
+              <WashPackages />
+            </motion.div>
+          )}
+
+          {activeTab === 'checklists' && (
+            <motion.div key="checklists-tab" initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -15 }}>
+              <ChecklistSettings />
             </motion.div>
           )}
 

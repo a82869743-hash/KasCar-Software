@@ -402,4 +402,164 @@ UPDATE roles SET perm_attendance = perm_settings, perm_payroll = perm_view_accou
 ALTER TABLE attendance MODIFY status ENUM('present','absent','half','leave') NOT NULL;
 INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('cash_mode_backfilled', '0');
 
+-- ─── Phase 2: vehicle checks, belongings, stock movements, wash packages ───
+-- The server also adds these on start-up if they are missing.
+CREATE TABLE IF NOT EXISTS checklist_items (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    stage VARCHAR(20) NOT NULL,
+    group_name VARCHAR(60) NULL,
+    label VARCHAR(120) NOT NULL,
+    sort_order INT NOT NULL DEFAULT 0,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_chk_stage (stage)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS job_checklists (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    job_card_id INT NOT NULL,
+    stage VARCHAR(20) NOT NULL,
+    answers LONGTEXT NULL,
+    note VARCHAR(500) NULL,
+    is_complete TINYINT(1) NOT NULL DEFAULT 0,
+    completed_by INT NULL,
+    completed_at DATETIME NULL,
+    updated_by INT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_job_stage (job_card_id, stage)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS job_belongings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    job_card_id INT NOT NULL,
+    item VARCHAR(120) NOT NULL,
+    qty INT NOT NULL DEFAULT 1,
+    note VARCHAR(255) NULL,
+    is_returned TINYINT(1) NOT NULL DEFAULT 0,
+    returned_at DATETIME NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_belong_job (job_card_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS stock_movements (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    part_id INT NOT NULL,
+    move_type VARCHAR(20) NOT NULL,
+    qty DECIMAL(10,2) NOT NULL,
+    balance_after DECIMAL(10,2) NULL,
+    unit_cost DECIMAL(10,2) NULL,
+    vendor_id INT NULL,
+    vendor_bill_id INT NULL,
+    bill_no VARCHAR(60) NULL,
+    job_card_id INT NULL,
+    note VARCHAR(255) NULL,
+    created_by INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_move_part (part_id),
+    KEY idx_move_job (job_card_id),
+    KEY idx_move_date (created_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Body', 'Front bumper', 1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Front bumper');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Body', 'Rear bumper', 2 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Rear bumper');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Body', 'Bonnet', 3 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Bonnet');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Body', 'Roof', 4 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Roof');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Body', 'Boot / tailgate', 5 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Boot / tailgate');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Body', 'Left side doors', 6 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Left side doors');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Body', 'Right side doors', 7 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Right side doors');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Body', 'Left fender', 8 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Left fender');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Body', 'Right fender', 9 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Right fender');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Glass & mirrors', 'Windscreen', 10 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Windscreen');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Glass & mirrors', 'Rear glass', 11 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Rear glass');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Glass & mirrors', 'Side mirrors', 12 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Side mirrors');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Glass & mirrors', 'Window glasses', 13 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Window glasses');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Lights', 'Headlights', 14 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Headlights');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Lights', 'Tail lights', 15 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Tail lights');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Lights', 'Indicators', 16 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Indicators');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Lights', 'Fog lamps', 17 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Fog lamps');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Wheels', 'Tyres', 18 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Tyres');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Wheels', 'Alloys / wheel caps', 19 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Alloys / wheel caps');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Wheels', 'Spare wheel', 20 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Spare wheel');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Interior', 'Seats', 21 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Seats');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Interior', 'Dashboard', 22 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Dashboard');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Interior', 'Floor mats', 23 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Floor mats');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Interior', 'Roof lining', 24 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Roof lining');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Working', 'AC', 25 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'AC');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Working', 'Music system', 26 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Music system');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Working', 'Power windows', 27 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Power windows');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Working', 'Horn', 28 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Horn');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'arrival', 'Working', 'Warning lights on dashboard', 29 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'arrival' AND label = 'Warning lights on dashboard');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_open', NULL, 'Customer concerns written down', 1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_open' AND label = 'Customer concerns written down');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_open', NULL, 'Estimate explained to customer', 2 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_open' AND label = 'Estimate explained to customer');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_open', NULL, 'Customer approved the estimate', 3 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_open' AND label = 'Customer approved the estimate');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_open', NULL, 'Delivery time told to customer', 4 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_open' AND label = 'Delivery time told to customer');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_open', NULL, 'Fuel level and odometer noted', 5 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_open' AND label = 'Fuel level and odometer noted');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_open', NULL, 'Seat, steering and floor covers put on', 6 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_open' AND label = 'Seat, steering and floor covers put on');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_open', NULL, 'Valuables shown to customer or handed over', 7 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_open' AND label = 'Valuables shown to customer or handed over');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_close', NULL, 'All concerns fixed', 1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_close' AND label = 'All concerns fixed');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_close', NULL, 'Road test done', 2 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_close' AND label = 'Road test done');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_close', NULL, 'Old parts shown or returned', 3 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_close' AND label = 'Old parts shown or returned');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_close', NULL, 'Fluid levels checked', 4 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_close' AND label = 'Fluid levels checked');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_close', NULL, 'No tools or rags left in the car', 5 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_close' AND label = 'No tools or rags left in the car');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_close', NULL, 'Car washed and vacuumed', 6 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_close' AND label = 'Car washed and vacuumed');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_close', NULL, 'Seat, steering and floor covers removed', 7 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_close' AND label = 'Seat, steering and floor covers removed');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'job_close', NULL, 'Bill checked against the estimate', 8 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'job_close' AND label = 'Bill checked against the estimate');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'belongings', NULL, 'Spare wheel', 1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'belongings' AND label = 'Spare wheel');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'belongings', NULL, 'Jack and tools', 2 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'belongings' AND label = 'Jack and tools');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'belongings', NULL, 'RC / insurance papers', 3 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'belongings' AND label = 'RC / insurance papers');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'belongings', NULL, 'Music system / stereo', 4 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'belongings' AND label = 'Music system / stereo');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'belongings', NULL, 'Floor mats', 5 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'belongings' AND label = 'Floor mats');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'belongings', NULL, 'Mobile charger', 6 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'belongings' AND label = 'Mobile charger');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'belongings', NULL, 'Umbrella', 7 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'belongings' AND label = 'Umbrella');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'belongings', NULL, 'Sunglasses', 8 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'belongings' AND label = 'Sunglasses');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'belongings', NULL, 'Car perfume', 9 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'belongings' AND label = 'Car perfume');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'belongings', NULL, 'Seat covers', 10 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'belongings' AND label = 'Seat covers');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'belongings', NULL, 'Key fob / extra key', 11 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'belongings' AND label = 'Key fob / extra key');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'belongings', NULL, 'Parking card / FASTag', 12 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'belongings' AND label = 'Parking card / FASTag');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Body', 'Front bumper', 1 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Front bumper');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Body', 'Rear bumper', 2 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Rear bumper');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Body', 'Bonnet', 3 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Bonnet');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Body', 'Roof', 4 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Roof');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Body', 'Boot / tailgate', 5 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Boot / tailgate');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Body', 'Left side doors', 6 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Left side doors');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Body', 'Right side doors', 7 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Right side doors');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Body', 'Left fender', 8 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Left fender');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Body', 'Right fender', 9 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Right fender');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Glass & mirrors', 'Windscreen', 10 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Windscreen');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Glass & mirrors', 'Rear glass', 11 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Rear glass');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Glass & mirrors', 'Side mirrors', 12 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Side mirrors');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Glass & mirrors', 'Window glasses', 13 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Window glasses');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Lights', 'Headlights', 14 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Headlights');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Lights', 'Tail lights', 15 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Tail lights');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Lights', 'Indicators', 16 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Indicators');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Lights', 'Fog lamps', 17 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Fog lamps');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Wheels', 'Tyres', 18 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Tyres');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Wheels', 'Alloys / wheel caps', 19 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Alloys / wheel caps');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Wheels', 'Spare wheel', 20 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Spare wheel');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Interior', 'Seats', 21 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Seats');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Interior', 'Dashboard', 22 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Dashboard');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Interior', 'Floor mats', 23 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Floor mats');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Interior', 'Roof lining', 24 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Roof lining');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Working', 'AC', 25 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'AC');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Working', 'Music system', 26 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Music system');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Working', 'Power windows', 27 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Power windows');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Working', 'Horn', 28 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Horn');
+INSERT INTO checklist_items (stage, group_name, label, sort_order) SELECT 'handover', 'Working', 'Warning lights on dashboard', 29 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM checklist_items WHERE stage = 'handover' AND label = 'Warning lights on dashboard');
+ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `checks_required` TINYINT(1) NOT NULL DEFAULT 0;
+ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `checks_waived_by` INT NULL;
+ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `checks_waived_reason` VARCHAR(255) NULL;
+ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `checks_waived_at` DATETIME NULL;
+ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `belongings_saved_at` DATETIME NULL;
+ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `belongings_confirmed_at` DATETIME NULL;
+ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `belongings_confirmed_via` VARCHAR(20) NULL;
+ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `car_size` VARCHAR(20) NULL;
+ALTER TABLE `job_card_media` ADD COLUMN IF NOT EXISTS `slot` VARCHAR(20) NULL;
+ALTER TABLE `parts` ADD COLUMN IF NOT EXISTS `barcode` VARCHAR(64) NULL;
+ALTER TABLE `parts` ADD COLUMN IF NOT EXISTS `rack` VARCHAR(40) NULL;
+ALTER TABLE `parts` ADD COLUMN IF NOT EXISTS `vendor_id` INT NULL;
+ALTER TABLE parts ADD UNIQUE KEY IF NOT EXISTS uq_parts_barcode (barcode);
+ALTER TABLE `quick_services` ADD COLUMN IF NOT EXISTS `category` VARCHAR(20) NOT NULL DEFAULT 'wash';
+ALTER TABLE `quick_services` ADD COLUMN IF NOT EXISTS `includes` VARCHAR(500) NULL;
+ALTER TABLE `quick_services` ADD COLUMN IF NOT EXISTS `price_hatch` DECIMAL(10,2) NULL;
+ALTER TABLE `quick_services` ADD COLUMN IF NOT EXISTS `price_sedan` DECIMAL(10,2) NULL;
+ALTER TABLE `quick_services` ADD COLUMN IF NOT EXISTS `price_suv` DECIMAL(10,2) NULL;
+ALTER TABLE `quick_services` ADD COLUMN IF NOT EXISTS `price_luxury` DECIMAL(10,2) NULL;
+ALTER TABLE `quick_services` ADD COLUMN IF NOT EXISTS `duration_min` INT NULL;
+
 SET FOREIGN_KEY_CHECKS = 1;

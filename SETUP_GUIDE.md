@@ -8,7 +8,7 @@ Colour theme: **copper, charcoal and white**.
 |---|---|
 | `GarageGMS_frontend.zip` | The website (upload to `public_html`) |
 | `GarageGMS_backend.zip` | The server (Node.js app) |
-| `GarageGMS_database.sql` | Empty database: all 67 tables, the 3 user roles, a list of car makes/models, and one admin login |
+| `GarageGMS_database.sql` | Empty database: all 71 tables, the 3 user roles, a list of car makes/models, and one admin login |
 | `GarageGMS_source.zip` | Full source code, used to rebrand and rebuild |
 
 ## First login
@@ -78,6 +78,17 @@ Start with a few customers who know the garage.
 6. **Expenses, vendors and books:** day-to-day spending goes on the Expenses page (rent and other monthly bills under **Monthly bills**). Supplier bills and payments go under Vendors. Cash Ledger has separate Cash and UPI & Bank books; set the opening balances there once.
 
 Attendance selfies are saved in `backend/private/attendance` and only admins can open them. Keep this folder when you move or back up the server.
+
+## Step 4b: Vehicle checks, stock and wash prices
+The phone camera (photos, walk-around video, barcode scan) also needs HTTPS.
+
+1. **Vehicle checks:** every new job card has a **Vehicle checks** box. Before work starts the job needs the arrival check, the job opening checklist, 4 photos (front, back, left, right), a walk-around video and the belongings list. Before **Ready** it needs the job closing checklist. Before **Delivered** or the invoice it needs the handover check and every belonging ticked as handed back. Job cards opened before this update are never blocked.
+2. **Change the lists and rules:** Super Admin → **Vehicle Checklists**. Turn each rule on or off, choose whether the video is required, and edit the items in each list. Quick (wash) job cards skip the checks unless you turn that on.
+3. **Skipping:** an admin can press **Skip checks for this job** and must give a reason. The reason is saved on the job.
+4. **Customer:** the tracking link shows the arrival photos, video, damage found and the belongings list, and the customer can press **This list is correct**.
+5. **Wash and detailing prices:** Super Admin → **Wash & Detailing Prices**. Give each package a price for hatchback, sedan, SUV and luxury cars. The quick job card fills in the price for the car size picked.
+6. **Stock:** Parts Inventory → **Stock in** for goods received (supplier, bill number, price, paid now or on credit; credit bills appear under Vendors). **Scan** reads a barcode or QR code with the phone camera, or with a USB scanner. Every change in stock is listed under **Stock history**, including the parts used on each job.
+7. **Low-stock alert:** Parts Inventory → **Alerts**. Enter the WhatsApp number and turn it on. Parts at or below their minimum are sent once a day after 9:30 am and also show on the dashboard.
 
 ## Step 5: Rebrand (name, address, bank details)
 1. Edit **two files** with the client's details:

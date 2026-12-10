@@ -13,6 +13,8 @@ const jobMessages = require('../utils/jobMessages');
 const { agentConfigured } = require('../utils/automation');
 const { upsertCompanyRecord } = require('./companies');
 const { todayLocal } = require('../utils/dates');
+const { useOnJob } = require('../utils/stock');
+const { gate: checksGate, gateError: checksGateError } = require('../utils/vehicleChecks');
 
 const router = express.Router();
 router.use(auth);
@@ -407,6 +409,11 @@ router.patch('/bulk-status', async (req, res) => {
 
       if (!allowed.includes(status)) {
         results.skipped.push({ id, reason: `Cannot transition from "${currentStatus}" to "${status}"` });
+        continue;
+      }
+      const checksErr = await checksGateError(id, status);
+      if (checksErr) {
+        results.skipped.push({ id, reason: checksErr.error });
         continue;
       }
 
@@ -1047,6 +1054,8 @@ router.post('/', requirePerm('perm_create_job_card'), async (req, res) => {
 
     await conn.commit();
     conn.release();
+    // Jobs opened from now on need the vehicle checks (older jobs are never blocked)
+    db.query('UPDATE job_cards SET checks_required = 1 WHERE id = ?', [jobId]).catch((e) => console.warn('checks_required:', e.message));
     jobMessages.onJobCreated(jobId, req.user?.id);
 
     // Non-blocking SMS — Job Card Opened
@@ -1564,6 +1573,10 @@ router.patch('/:id/status', async (req, res) => {
       });
     }
 
+    // Vehicle checks: arrival photos and checks before work, closing check before Ready, handover before delivery
+    const checksErr = await checksGateError(req.params.id, targetStatus);
+    if (checksErr) return res.status(409).json(checksErr);
+
     // Feature 15: Check inspection before delivery (safe: skip if table missing)
     if (status === 'delivered') {
       try {
@@ -1671,7 +1684,7 @@ router.patch('/:id/status', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // POST /api/job-cards/:id/generate-invoice
 // ═══════════════════════════════════════════════════════════════
-router.post('/:id/generate-invoice', async (req, res) => {
+router.post('/:id/generate-invoice', checksGate('invoiced'), async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -1713,7 +1726,7 @@ router.post('/:id/generate-invoice', async (req, res) => {
               conn.release();
               return res.status(400).json({ error: `Insufficient stock for part: ${partInfo.part_name} (Available: ${partInfo.stock_qty})` });
             }
-            await conn.execute('UPDATE parts SET stock_qty = stock_qty - ? WHERE part_code = ?', [service.qty, service.part_code]);
+            await useOnJob(conn, service.part_code, service.qty, req.params.id, req.user?.id);
           }
         }
       }
@@ -1805,7 +1818,7 @@ router.post('/:id/generate-invoice', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // POST /api/job-cards/:id/generate-invoice-with-gst — Complete with GST
 // ═══════════════════════════════════════════════════════════════
-router.post('/:id/generate-invoice-with-gst', async (req, res) => {
+router.post('/:id/generate-invoice-with-gst', checksGate('invoiced'), async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -1847,7 +1860,7 @@ router.post('/:id/generate-invoice-with-gst', async (req, res) => {
             conn.release();
             return res.status(400).json({ error: `Insufficient stock for part: ${partInfo.part_name} (Available: ${partInfo.stock_qty})` });
           }
-          await conn.execute('UPDATE parts SET stock_qty = stock_qty - ? WHERE part_code = ?', [service.qty, service.part_code]);
+          await useOnJob(conn, service.part_code, service.qty, req.params.id, req.user?.id);
         }
       }
     }
@@ -1910,7 +1923,7 @@ router.post('/:id/generate-invoice-with-gst', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // POST /api/job-cards/:id/generate-invoice-without-gst — Complete without GST
 // ═══════════════════════════════════════════════════════════════
-router.post('/:id/generate-invoice-without-gst', async (req, res) => {
+router.post('/:id/generate-invoice-without-gst', checksGate('invoiced'), async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -1950,7 +1963,7 @@ router.post('/:id/generate-invoice-without-gst', async (req, res) => {
               await conn.rollback(); conn.release();
               return res.status(400).json({ error: `Insufficient stock for part: ${partRows[0].part_name}` });
             }
-            await conn.execute('UPDATE parts SET stock_qty = stock_qty - ? WHERE part_code = ?', [service.qty, service.part_code]);
+            await useOnJob(conn, service.part_code, service.qty, req.params.id, req.user?.id);
           }
         }
       }
@@ -2034,7 +2047,7 @@ router.post('/:id/generate-invoice-without-gst', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // POST /api/job-cards/:id/save-estimate — Save estimate (GST or Non-GST)
 // ═══════════════════════════════════════════════════════════════
-router.post('/:id/save-estimate', requirePerm('perm_edit_estimate'), async (req, res) => {
+router.post('/:id/save-estimate', requirePerm('perm_edit_estimate'), checksGate('delivered'), async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -2067,7 +2080,7 @@ router.post('/:id/save-estimate', requirePerm('perm_edit_estimate'), async (req,
             await conn.rollback(); conn.release();
             return res.status(400).json({ error: `Insufficient stock for: ${partRows[0].part_name}` });
           }
-          await conn.execute('UPDATE parts SET stock_qty = stock_qty - ? WHERE part_code = ?', [service.qty, service.part_code]);
+          await useOnJob(conn, service.part_code, service.qty, req.params.id, req.user?.id);
         }
       }
     }
@@ -2410,7 +2423,7 @@ const mediaStorage = multer.diskStorage({
 });
 const uploadMedia = multer({
   storage: mediaStorage,
-  limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB max
+  limits: { fileSize: 80 * 1024 * 1024 }, // 80 MB max (walk-around videos); photos are shrunk on the phone first
   fileFilter: (_req, file, cb) => {
     if (MEDIA_EXTENSIONS[file.mimetype]) {
       cb(null, true);
@@ -2452,19 +2465,39 @@ router.post('/:id/media', (req, res, next) => {
     const stage = ['before', 'after', 'other'].includes(req.body.stage) ? req.body.stage : 'before';
     const filePath = `uploads/media/${parseInt(req.params.id, 10)}/${req.file.filename}`;
 
+    // Required shots: front / back / left / right photos and the walk-around video.
+    // A new file for a shot replaces the old one.
+    const { PHOTO_SLOTS, VIDEO_SLOT } = require('../utils/vehicleChecks');
+    let slot = null;
+    if (req.body.slot) {
+      slot = String(req.body.slot);
+      const okSlot = (PHOTO_SLOTS.includes(slot) && mediaType === 'image') || (slot === VIDEO_SLOT && mediaType === 'video');
+      if (!okSlot || stage === 'other') {
+        fs.unlink(req.file.path, () => {});
+        return res.status(400).json({ error: slot === VIDEO_SLOT ? 'The walk-around must be a video' : 'This shot must be a photo' });
+      }
+      const [old] = await db.query('SELECT id, file_path FROM job_card_media WHERE job_card_id = ? AND stage = ? AND slot = ?', [req.params.id, stage, slot]);
+      for (const o of old) {
+        const abs = path.join(__dirname, '../..', o.file_path);
+        if (abs.startsWith(path.join(__dirname, '../../uploads/media'))) fs.unlink(abs, () => {});
+        await db.query('DELETE FROM job_card_media WHERE id = ?', [o.id]);
+      }
+    }
+
     const [result] = await db.execute(
-      `INSERT INTO job_card_media (job_card_id, media_type, stage, file_name, file_path, mime_type, file_size, caption, uploaded_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO job_card_media (job_card_id, media_type, stage, file_name, file_path, mime_type, file_size, caption, uploaded_by, slot)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         req.params.id, mediaType, stage,
         req.file.originalname, filePath,
         req.file.mimetype, req.file.size,
         req.body.caption || null,
         req.user?.id || null,
+        slot,
       ]
     );
 
-    res.status(201).json({ id: result.insertId, file_path: filePath, message: 'Media uploaded' });
+    res.status(201).json({ id: result.insertId, file_path: filePath, slot, message: 'Media uploaded' });
   } catch (err) {
     console.error('POST /job-cards/:id/media error:', err);
     res.status(500).json({ error: 'Failed to upload media: ' + err.message });

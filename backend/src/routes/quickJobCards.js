@@ -27,9 +27,15 @@ async function generateJobNo(conn = db) {
 // ═══════════════════════════════════════════════════════════════
 router.get('/quick-services', async (req, res) => {
   try {
-    const [rows] = await db.query(
-      'SELECT id, service_name, default_rate, sort_order FROM quick_services WHERE is_active = 1 ORDER BY sort_order ASC'
-    );
+    let rows;
+    try {
+      [rows] = await db.query(
+        `SELECT id, service_name, default_rate, sort_order, category, includes, price_hatch, price_sedan, price_suv, price_luxury, duration_min
+         FROM quick_services WHERE is_active = 1 ORDER BY sort_order ASC, service_name`);
+    } catch (colErr) {
+      if (colErr.code !== 'ER_BAD_FIELD_ERROR') throw colErr;
+      [rows] = await db.query('SELECT id, service_name, default_rate, sort_order FROM quick_services WHERE is_active = 1 ORDER BY sort_order ASC');
+    }
     res.json({ data: rows });
   } catch (err) {
     // If quick_services table doesn't exist yet, return empty array
@@ -70,6 +76,85 @@ router.post('/quick-services', async (req, res) => {
   } catch (err) {
     console.error('POST /quick-services error:', err);
     res.status(500).json({ error: 'Failed to save quick service preset' });
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// Wash & detailing packages (Super Admin): a price for each car size
+// ═══════════════════════════════════════════════════════════════
+const SIZES = ['hatch', 'sedan', 'suv', 'luxury'];
+const CATEGORIES = ['wash', 'detailing', 'coating', 'interior', 'other'];
+const { requirePerm } = require('../middleware/permissions');
+
+function readPackage(b) {
+  const name = String(b.service_name || '').trim().slice(0, 200);
+  if (!name) throw Object.assign(new Error('Package name is required'), { status: 400 });
+  const price = (v) => {
+    if (v === '' || v === null || v === undefined) return null;
+    const n = Math.round(parseFloat(v) * 100) / 100;
+    if (!(n >= 0)) throw Object.assign(new Error('Prices must be 0 or more'), { status: 400 });
+    return n;
+  };
+  const prices = { price_hatch: price(b.price_hatch), price_sedan: price(b.price_sedan), price_suv: price(b.price_suv), price_luxury: price(b.price_luxury) };
+  const def = price(b.default_rate);
+  return {
+    service_name: name,
+    category: CATEGORIES.includes(b.category) ? b.category : 'wash',
+    includes: String(b.includes || '').trim().slice(0, 500) || null,
+    ...prices,
+    // the plain rate is used when no car size is picked
+    default_rate: def ?? prices.price_sedan ?? prices.price_hatch ?? 0,
+    duration_min: Number.isFinite(parseInt(b.duration_min, 10)) ? Math.max(0, parseInt(b.duration_min, 10)) : null,
+    sort_order: parseInt(b.sort_order, 10) || 0,
+    is_active: b.is_active === false || b.is_active === 0 ? 0 : 1,
+  };
+}
+
+router.get('/packages', async (req, res) => {
+  try {
+    const [rows] = await db.query('SELECT * FROM quick_services ORDER BY is_active DESC, sort_order ASC, service_name');
+    res.json({ data: rows, sizes: SIZES, categories: CATEGORIES });
+  } catch (err) {
+    console.error('GET /quick-job-cards/packages error:', err);
+    res.status(500).json({ error: 'Failed to load packages' });
+  }
+});
+
+router.post('/packages', requirePerm('perm_settings'), async (req, res) => {
+  try {
+    const p = readPackage(req.body || {});
+    const [r] = await db.query('INSERT INTO quick_services SET ?', [p]);
+    res.status(201).json({ id: r.insertId, message: 'Package added' });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'A package with this name already exists' });
+    console.error('POST /quick-job-cards/packages error:', err);
+    res.status(500).json({ error: 'Failed to add package' });
+  }
+});
+
+router.put('/packages/:id(\\d+)', requirePerm('perm_settings'), async (req, res) => {
+  try {
+    const p = readPackage(req.body || {});
+    const [r] = await db.query('UPDATE quick_services SET ? WHERE id = ?', [p, Number(req.params.id)]);
+    if (!r.affectedRows) return res.status(404).json({ error: 'Package not found' });
+    res.json({ message: 'Package saved' });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'A package with this name already exists' });
+    console.error('PUT /quick-job-cards/packages error:', err);
+    res.status(500).json({ error: 'Failed to save package' });
+  }
+});
+
+// Hidden, not deleted: old job cards still show the name
+router.delete('/packages/:id(\\d+)', requirePerm('perm_settings'), async (req, res) => {
+  try {
+    await db.query('UPDATE quick_services SET is_active = 0 WHERE id = ?', [Number(req.params.id)]);
+    res.json({ message: 'Package hidden' });
+  } catch (err) {
+    console.error('DELETE /quick-job-cards/packages error:', err);
+    res.status(500).json({ error: 'Failed to remove package' });
   }
 });
 
@@ -234,6 +319,8 @@ router.post('/', require('../middleware/permissions').requirePerm('perm_create_j
     }
 
     await conn.commit();
+    const size = SIZES.includes(req.body.car_size) ? req.body.car_size : null;
+    db.query('UPDATE job_cards SET checks_required = 1, car_size = ? WHERE id = ?', [size, jobId]).catch((e) => console.warn('quick job checks:', e.message));
     require('../utils/jobMessages').onJobCreated(jobId, req.user?.id);
     conn.release();
 

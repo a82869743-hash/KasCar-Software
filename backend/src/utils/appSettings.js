@@ -27,6 +27,15 @@ const DEFAULTS = {
   book_opening_date: '',
   book_cash_opening: '0',
   book_bank_opening: '0',
+  // Vehicle checks (jobs opened after Phase 2)
+  chk_req_start: 'true', // arrival check, job opening check, 4 photos + video and belongings before work starts
+  chk_req_close: 'true', // closing check before Ready / Delivered / invoice
+  chk_req_handover: 'true', // handover check and belongings returned before Delivered / invoice
+  chk_quick_jobs: 'false', // apply the rules to quick (wash) job cards too
+  chk_require_video: 'true',
+  // Inventory
+  inv_alert_enabled: 'false', // daily WhatsApp list of low-stock parts
+  inv_alert_mobile: '',
 };
 
 async function getSettings(prefix) {

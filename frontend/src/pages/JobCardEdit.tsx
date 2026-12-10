@@ -13,6 +13,7 @@ import { JOB_CATEGORY_PRESETS } from './JobCardNew';
 
 import { BRAND } from '../config/brand';
 import WarrantyPanel from '../components/WarrantyPanel';
+import VehicleChecksPanel from '../components/VehicleChecksPanel';
 interface Service {
   id?: number;
   _uid?: string;
@@ -287,6 +288,18 @@ export default function JobCardEdit() {
 
   // ─── Warranty & Maintenance prompt (opens after a job is invoiced) ───
   const [warrantyPromptKey, setWarrantyPromptKey] = useState(0);
+  const [checksRefresh, setChecksRefresh] = useState(0);
+
+  // A move was refused because vehicle checks are not finished: show the checks panel
+  const showChecksIfBlocked = (err: unknown) => {
+    const data = (err as { response?: { data?: { code?: string; error?: string } } })?.response?.data;
+    if (data?.code !== 'checks_missing') return false;
+    setShowModal(null);
+    setChecksRefresh(k => k + 1);
+    showToast(data.error || 'Finish the vehicle checks first', 'error');
+    setTimeout(() => document.getElementById('vehicle-checks')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+    return true;
+  };
 
 
   // Manual Job States
@@ -984,6 +997,16 @@ export default function JobCardEdit() {
   // ─── Status transition ───
   const handleStatusChange = async (newStatus: string) => {
     if (newStatus === 'delivered') {
+      // Vehicle checks first, so the invoice form does not open for a car that may not leave yet
+      try {
+        const chk = await api.get(`/vehicle-checks/job/${id}`);
+        const m = chk.data?.missing;
+        const left = chk.data?.enforced && !['delivered', 'invoiced'].includes(chk.data?.job?.status) ? [...m.start, ...m.close, ...m.handover] : [];
+        if (left.length) {
+          showChecksIfBlocked({ response: { data: { code: 'checks_missing', error: `Finish the vehicle checks first: ${left.join('; ')}.` } } });
+          return;
+        }
+      } catch { /* the server checks again when the invoice is made */ }
       // Intercept delivered transition to prompt for GST and payment mode
       setGstMode('with_gst');
       setShowModal('invoice');
@@ -994,6 +1017,7 @@ export default function JobCardEdit() {
       showToast(`Status → ${newStatus.replace('_', ' ').toUpperCase()}`, 'success');
       fetchJob();
     } catch (err: any) {
+      if (showChecksIfBlocked(err)) return;
       showToast(err.response?.data?.error || 'Failed', 'error');
     }
   };
@@ -1194,6 +1218,7 @@ export default function JobCardEdit() {
       // Every ended job: ask for warranty & maintenance (can be filled later)
       setWarrantyPromptKey(k => k + 1);
     } catch (err: any) {
+      if (showChecksIfBlocked(err)) return;
       showToast(err.response?.data?.error || 'Failed', 'error');
     }
   };
@@ -2570,6 +2595,9 @@ export default function JobCardEdit() {
           ))}
         </div>
       )}
+
+      {/* ═══ Vehicle checks: photos, checklists, belongings ═══ */}
+      <VehicleChecksPanel jobId={Number(id)} refreshKey={checksRefresh} />
 
       {/* ═══ Warranty & Maintenance ═══ */}
       <WarrantyPanel jobId={Number(id)} job={job} carName={job.car_name} promptKey={warrantyPromptKey} />

@@ -4,15 +4,20 @@ import Modal from '../components/shared/Modal';
 import AnimatedPage from '../components/shared/AnimatedPage';
 import { showToast } from '../components/shared/Toast';
 import { formatCurrency } from '../utils/format';
+import { apiError } from '../utils/apiError';
+import BarcodeScanner from '../components/BarcodeScanner';
+import StockInModal from '../components/inventory/StockInModal';
+import StockHistoryModal from '../components/inventory/StockHistoryModal';
 
 interface Part {
   id: number; part_code: string; part_name: string; category: string; unit: string;
   buying_price: number; selling_price: number; stock_qty: number; low_stock_alert: number; is_low: number;
-  hsn_sac?: string;
+  hsn_sac?: string; barcode?: string | null; rack?: string | null; vendor_id?: number | null; vendor_name?: string | null;
 }
+interface VendorOption { id: number; name: string; is_active: number }
 interface JobOption { id: number; job_no: string; reg_no: string; }
 
-const emptyForm = { part_name: '', category: 'General', unit: 'pc', buying_price: '', selling_price: '', stock_qty: '', low_stock_alert: '5', hsn_sac: '8708' };
+const emptyForm = { part_name: '', category: 'General', unit: 'pc', buying_price: '', selling_price: '', stock_qty: '', low_stock_alert: '5', hsn_sac: '8708', barcode: '', rack: '', vendor_id: '' };
 const CATEGORIES = ['General', 'Ceramics', 'Detailing', 'Polish', 'PPF', 'Wash', 'Tools', 'Accessories'];
 
 export default function Parts() {
@@ -27,6 +32,12 @@ export default function Parts() {
   const [modal, setModal] = useState<{ mode: 'add' | 'edit'; data: typeof emptyForm; id?: number } | null>(null);
   const [restockModal, setRestockModal] = useState<{ part: Part; adjustment: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [vendors, setVendors] = useState<VendorOption[]>([]);
+  const [stockIn, setStockIn] = useState<{ first?: Part | null } | null>(null);
+  const [history, setHistory] = useState<{ partId?: number; name?: string } | null>(null);
+  const [scanFor, setScanFor] = useState<'find' | 'form' | null>(null);
+  const [found, setFound] = useState<Part | null>(null);
+  const [alertModal, setAlertModal] = useState<{ inv_alert_enabled: boolean; inv_alert_mobile: string } | null>(null);
 
   // Quick POS State
   const [posForm, setPosForm] = useState({ part_id: '', quantity: '1', payment_mode: 'UPI', customer_name: '', job_card_id: '' });
@@ -50,11 +61,55 @@ export default function Parts() {
   useEffect(() => { 
     fetchParts(); 
     fetchJobs();
+    api.get('/vendors').then(r => setVendors((r.data.vendors || []).filter((v: VendorOption) => v.is_active))).catch(() => {});
   }, [fetchParts, fetchJobs]);
+
+  const editForm = (p: Part) => setModal({
+    mode: 'edit', id: p.id,
+    data: { part_name: p.part_name, category: p.category, unit: p.unit, buying_price: String(p.buying_price), selling_price: String(p.selling_price), stock_qty: String(p.stock_qty), low_stock_alert: String(p.low_stock_alert), hsn_sac: p.hsn_sac || '8708', barcode: p.barcode || '', rack: p.rack || '', vendor_id: p.vendor_id ? String(p.vendor_id) : '' }
+  });
+
+  const onScanned = async (code: string) => {
+    const mode = scanFor;
+    setScanFor(null);
+    if (mode === 'form') {
+      setModal(m => (m ? { ...m, data: { ...m.data, barcode: code } } : m));
+      return;
+    }
+    try {
+      const r = await api.get('/parts/lookup', { params: { code } });
+      setFound(r.data.part);
+    } catch {
+      showToast(`No part has the code ${code}`, 'error');
+      setModal({ mode: 'add', data: { ...emptyForm, barcode: code } });
+    }
+  };
+
+  const openAlertSettings = async () => {
+    try {
+      const r = await api.get('/parts/alert-settings');
+      setAlertModal({ inv_alert_enabled: r.data.settings.inv_alert_enabled === 'true', inv_alert_mobile: r.data.settings.inv_alert_mobile || '' });
+    } catch { showToast('Could not load', 'error'); }
+  };
+  const saveAlertSettings = async (test = false) => {
+    if (!alertModal) return;
+    try {
+      await api.put('/parts/alert-settings', alertModal);
+      if (test) {
+        const r = await api.post('/parts/alert-settings/test');
+        showToast(r.data.message, 'success');
+        if (r.data.fallbackUrl) window.open(r.data.fallbackUrl, '_blank');
+      } else {
+        showToast('Saved', 'success');
+        setAlertModal(null);
+      }
+    } catch (err) { showToast(apiError(err, 'Could not save'), 'error'); }
+  };
 
   const getFilteredAndSortedParts = () => {
     let list = parts.filter(p => {
-      const matchesSearch = p.part_name.toLowerCase().includes(search.toLowerCase()) || p.part_code.toLowerCase().includes(search.toLowerCase());
+      const q = search.toLowerCase();
+      const matchesSearch = p.part_name.toLowerCase().includes(q) || p.part_code.toLowerCase().includes(q) || (!!q && (p.barcode || '') === search.trim()) || (p.rack || '').toLowerCase() === q;
       const matchesCategory = selectedCategory === 'All' || p.category === selectedCategory;
       return matchesSearch && matchesCategory;
     });
@@ -144,7 +199,19 @@ export default function Parts() {
             <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-on-surface-variant font-label">STOCK MASTER & POS</span>
           </div>
         </div>
-        <div className="flex gap-3 w-full sm:w-auto">
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+          <button onClick={() => setScanFor('find')} className="btn-secondary" title="Find a part by its barcode">
+            <span className="material-symbols-outlined text-lg">barcode_scanner</span> Scan
+          </button>
+          <button onClick={() => setHistory({})} className="btn-secondary">
+            <span className="material-symbols-outlined text-lg">history</span> Stock history
+          </button>
+          <button onClick={openAlertSettings} className="btn-secondary" title="Daily WhatsApp list of low-stock parts">
+            <span className="material-symbols-outlined text-lg">notifications</span> Alerts
+          </button>
+          <button onClick={() => setStockIn({})} className="btn-secondary">
+            <span className="material-symbols-outlined text-lg">local_shipping</span> Stock in
+          </button>
           <button 
             onClick={() => setModal({ mode: 'add', data: { ...emptyForm } })}
             className="btn-primary w-full sm:w-auto justify-center"
@@ -244,6 +311,8 @@ export default function Parts() {
                         <td className="px-6 py-4 font-mono text-xs text-primary/60 font-bold">
                           {p.part_code}
                           {p.hsn_sac && <div className="text-[10px] text-slate-400 font-semibold mt-0.5">HSN: {p.hsn_sac}</div>}
+                          {p.rack && <div className="text-[10px] text-slate-500 font-semibold mt-0.5">Rack {p.rack}</div>}
+                          {p.barcode && <div className="text-[10px] text-slate-400 mt-0.5 flex items-center gap-0.5"><span className="material-symbols-outlined text-[11px]">barcode</span>{p.barcode}</div>}
                         </td>
                         <td className="px-6 py-4">
                           <div className="flex flex-col items-start gap-1">
@@ -268,18 +337,29 @@ export default function Parts() {
                         </td>
                         <td className="px-6 py-4 text-right">
                           <div className="flex items-center justify-end gap-2">
+                            <button
+                              onClick={() => setStockIn({ first: p })}
+                              className="btn-ghost w-8 h-8 p-0 flex items-center justify-center rounded-lg"
+                              title="Stock in from a supplier"
+                            >
+                              <span className="material-symbols-outlined text-[18px]">local_shipping</span>
+                            </button>
+                            <button
+                              onClick={() => setHistory({ partId: p.id, name: p.part_name })}
+                              className="btn-ghost w-8 h-8 p-0 flex items-center justify-center rounded-lg"
+                              title="Stock history"
+                            >
+                              <span className="material-symbols-outlined text-[18px]">history</span>
+                            </button>
                             <button 
                               onClick={() => setRestockModal({ part: p, adjustment: '' })}
                               className="btn-ghost w-8 h-8 p-0 flex items-center justify-center rounded-lg"
-                              title="Restock"
+                              title="Quick stock change (no supplier bill)"
                             >
                               <span className="material-symbols-outlined text-[18px]">inventory</span>
                             </button>
                             <button 
-                              onClick={() => setModal({
-                                mode: 'edit', id: p.id,
-                                data: { part_name: p.part_name, category: p.category, unit: p.unit, buying_price: String(p.buying_price), selling_price: String(p.selling_price), stock_qty: String(p.stock_qty), low_stock_alert: String(p.low_stock_alert), hsn_sac: p.hsn_sac || '8708' }
-                              })}
+                              onClick={() => editForm(p)}
                               className="btn-ghost w-8 h-8 p-0 flex items-center justify-center rounded-lg"
                               title="Edit Part"
                             >
@@ -444,6 +524,28 @@ export default function Parts() {
                 <input type="text" value={modal.data.hsn_sac} onChange={e => setModal({ ...modal, data: { ...modal.data, hsn_sac: e.target.value } })} className="input-field" placeholder="e.g. 8708" />
               </div>
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="input-label">Barcode</label>
+                <div className="flex gap-1">
+                  <input type="text" value={modal.data.barcode} onChange={e => setModal({ ...modal, data: { ...modal.data, barcode: e.target.value } })} className="input-field" placeholder="Scan or type" />
+                  <button type="button" onClick={() => setScanFor('form')} className="btn-secondary !px-2" title="Scan barcode" aria-label="Scan barcode">
+                    <span className="material-symbols-outlined text-[18px]">barcode_scanner</span>
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label className="input-label">Rack / shelf</label>
+                <input type="text" value={modal.data.rack} maxLength={40} onChange={e => setModal({ ...modal, data: { ...modal.data, rack: e.target.value } })} className="input-field" placeholder="e.g. A2" />
+              </div>
+              <div>
+                <label className="input-label">Usual supplier</label>
+                <select value={modal.data.vendor_id} onChange={e => setModal({ ...modal, data: { ...modal.data, vendor_id: e.target.value } })} className="input-field">
+                  <option value="">—</option>
+                  {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+                </select>
+              </div>
+            </div>
           </div>
           <div className="mt-8 flex justify-end">
             <button onClick={handleSave} disabled={saving} className="btn-primary">
@@ -468,8 +570,9 @@ export default function Parts() {
           </div>
           <div className="space-y-4">
             <div>
-              <label className="input-label">New Units Added</label>
-              <input type="number" step="any" value={restockModal.adjustment} onChange={e => setRestockModal({ ...restockModal, adjustment: e.target.value })} placeholder="Enter positive value..." autoFocus className="input-field py-3 text-lg" />
+              <label className="input-label">Units to add (use minus to reduce)</label>
+              <input type="number" step="any" value={restockModal.adjustment} onChange={e => setRestockModal({ ...restockModal, adjustment: e.target.value })} placeholder="e.g. 5 or -1" autoFocus className="input-field py-3 text-lg" />
+              <p className="text-[11px] text-on-surface-muted mt-1">For goods bought from a supplier, use Stock in instead: it records the bill and the payment.</p>
             </div>
           </div>
           <div className="mt-8 flex justify-end">
@@ -477,6 +580,47 @@ export default function Parts() {
               <span className="material-symbols-outlined text-[18px]">inventory_2</span>
               {saving ? 'Updating Ledger...' : 'Update Stock Ledger'}
             </button>
+          </div>
+        </Modal>
+      )}
+      {stockIn && (
+        <StockInModal parts={parts} firstPart={stockIn.first || null} onClose={() => setStockIn(null)}
+          onSaved={() => { setStockIn(null); fetchParts(); }} />
+      )}
+      {history && <StockHistoryModal partId={history.partId} partName={history.name} onClose={() => setHistory(null)} />}
+      {scanFor && <BarcodeScanner title={scanFor === 'form' ? 'Scan the part barcode' : 'Find a part by barcode'} onCode={onScanned} onClose={() => setScanFor(null)} />}
+      {found && (
+        <Modal title={found.part_name} onClose={() => setFound(null)} maxWidth="max-w-md">
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="rounded-xl bg-surface-hover/60 p-3"><p className="text-[10px] font-bold uppercase text-on-surface-muted">In stock</p><p className={`text-xl font-black ${Number(found.stock_qty) <= Number(found.low_stock_alert) ? 'text-red-600' : 'text-primary'}`}>{Number(found.stock_qty)}</p></div>
+              <div className="rounded-xl bg-surface-hover/60 p-3"><p className="text-[10px] font-bold uppercase text-on-surface-muted">MRP</p><p className="text-xl font-black text-on-surface">{fmt(found.selling_price)}</p></div>
+              <div className="rounded-xl bg-surface-hover/60 p-3"><p className="text-[10px] font-bold uppercase text-on-surface-muted">Rack</p><p className="text-xl font-black text-on-surface">{found.rack || '—'}</p></div>
+            </div>
+            <p className="text-xs text-on-surface-variant font-mono">{found.part_code}{found.vendor_name ? ` · ${found.vendor_name}` : ''}</p>
+            <div className="flex flex-wrap gap-2 justify-end">
+              <button onClick={() => { setHistory({ partId: found.id, name: found.part_name }); setFound(null); }} className="btn-secondary">History</button>
+              <button onClick={() => { editForm(found); setFound(null); }} className="btn-secondary">Edit</button>
+              <button onClick={() => { setStockIn({ first: found }); setFound(null); }} className="btn-primary">Stock in</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {alertModal && (
+        <Modal title="Low-stock WhatsApp alert" onClose={() => setAlertModal(null)} maxWidth="max-w-md">
+          <div className="space-y-4">
+            <p className="text-sm text-on-surface-variant">Every morning after 9:30 the list of parts at or below their alert level is sent to this number on WhatsApp (needs the WhatsApp agent linked). Low stock also shows on the Dashboard.</p>
+            <label className="flex items-center gap-2 text-sm text-on-surface">
+              <input type="checkbox" checked={alertModal.inv_alert_enabled} onChange={e => setAlertModal({ ...alertModal, inv_alert_enabled: e.target.checked })} /> Send the daily alert
+            </label>
+            <div>
+              <label className="input-label">Mobile number</label>
+              <input value={alertModal.inv_alert_mobile} onChange={e => setAlertModal({ ...alertModal, inv_alert_mobile: e.target.value })} inputMode="tel" placeholder="10-digit mobile" className="input-field" />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => saveAlertSettings(true)} className="btn-secondary" disabled={!alertModal.inv_alert_mobile}>Save and send now</button>
+              <button onClick={() => saveAlertSettings(false)} className="btn-primary">Save</button>
+            </div>
           </div>
         </Modal>
       )}

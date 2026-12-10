@@ -4,12 +4,20 @@ import Modal from './shared/Modal';
 import api from '../api/axios';
 import { showToast } from './shared/Toast';
 import { formatCurrency } from '../utils/format';
+import { CAR_SIZES, packagePrice, type CarSize } from '../utils/washPackages';
 
 interface QuickService {
   id: number;
   service_name: string;
   default_rate: number;
   sort_order: number;
+  category?: string;
+  includes?: string | null;
+  price_hatch?: number | string | null;
+  price_sedan?: number | string | null;
+  price_suv?: number | string | null;
+  price_luxury?: number | string | null;
+  duration_min?: number | null;
 }
 
 interface SelectedService {
@@ -27,6 +35,21 @@ interface Props {
 export default function QuickJobCardModal({ onClose, onCreated }: Props) {
   const [quickServices, setQuickServices] = useState<QuickService[]>([]);
   const [selectedServices, setSelectedServices] = useState<SelectedService[]>([]);
+  const [carSize, setCarSize] = useState<CarSize | ''>('');
+  const priceOf = (svc: QuickService, size: CarSize | '' = carSize) => packagePrice({
+    default_rate: svc.default_rate, price_hatch: svc.price_hatch ?? null, price_sedan: svc.price_sedan ?? null,
+    price_suv: svc.price_suv ?? null, price_luxury: svc.price_luxury ?? null,
+  }, size);
+  // Picking a car size re-prices the packages already chosen
+  const pickSize = (size: CarSize | '') => {
+    setCarSize(size);
+    setSelectedServices(prev => prev.map(sel => {
+      const pkg = quickServices.find(q => q.service_name === sel.service_name);
+      if (!pkg) return sel;
+      const rate = priceOf(pkg, size);
+      return { ...sel, rate, amount: rate * sel.qty };
+    }));
+  };
   const [customService, setCustomService] = useState('');
   const [customRate, setCustomRate] = useState('');
   const [saving, setSaving] = useState(false);
@@ -139,11 +162,12 @@ export default function QuickJobCardModal({ onClose, onCreated }: Props) {
     if (exists) {
       setSelectedServices(prev => prev.filter(s => s.service_name !== svc.service_name));
     } else {
+      const rate = priceOf(svc);
       setSelectedServices(prev => [...prev, {
         service_name: svc.service_name,
-        rate: 0,
+        rate,
         qty: 1,
-        amount: 0
+        amount: rate
       }]);
     }
   };
@@ -177,6 +201,7 @@ export default function QuickJobCardModal({ onClose, onCreated }: Props) {
         fuel_level: fuelType === 'electric' ? null : fuelLevel,
         charging_pct: fuelType === 'electric' ? (chargingPct || '80') : null,
         odometer: odometer.trim(),
+        car_size: carSize || null,
         services: selectedServices,
         custom_service: customService.trim(),
         custom_service_rate: customRate,
@@ -393,8 +418,19 @@ export default function QuickJobCardModal({ onClose, onCreated }: Props) {
 
         {/* ── Quick Service Buttons ── */}
         <div>
+          <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">
+            Car size
+          </label>
+          <div className="flex flex-wrap gap-2 mb-4">
+            {CAR_SIZES.map(sz => (
+              <button key={sz.key} type="button" onClick={() => pickSize(carSize === sz.key ? '' : sz.key)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${carSize === sz.key ? 'bg-primary text-white border-primary' : 'bg-white text-on-surface-muted border-gray-200 hover:border-primary/40'}`}>
+                {sz.label}
+              </button>
+            ))}
+          </div>
           <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-3">
-            Quick Services
+            Packages and quick services
           </label>
           <div className="flex flex-wrap gap-2">
             {quickServices.map(svc => (
@@ -412,7 +448,11 @@ export default function QuickJobCardModal({ onClose, onCreated }: Props) {
                 <span className="material-symbols-outlined text-sm">
                   {isSelected(svc.service_name) ? 'check_circle' : 'add_circle_outline'}
                 </span>
-                {svc.service_name}
+                <span className="text-left">
+                  {svc.service_name}
+                  {priceOf(svc) > 0 && <span className="ml-1.5 font-mono opacity-80">{formatCurrency(priceOf(svc))}</span>}
+                  {svc.includes && <span className="block text-[10px] font-medium opacity-75 max-w-[220px] truncate" title={svc.includes}>{svc.includes}</span>}
+                </span>
               </motion.button>
             ))}
           </div>
@@ -461,7 +501,7 @@ export default function QuickJobCardModal({ onClose, onCreated }: Props) {
         {selectedServices.length > 0 && (
           <div className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-100">
             <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider">
-              Enter Service Prices (Manual)
+              Prices (change if needed)
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {selectedServices.map((svc, idx) => (
