@@ -41,11 +41,16 @@ export default function WhatsApp() {
   }, []);
 
   useEffect(() => {
-    loadStatus();
-    // poll faster while a QR code is on screen
-    const t = setInterval(loadStatus, status?.whatsapp?.status === 'qr' || status?.whatsapp?.status === 'connecting' ? 3000 : 15000);
+    const t = setTimeout(loadStatus, 0); // first load
+    return () => clearTimeout(t);
+  }, [loadStatus]);
+
+  // poll faster while a QR code is on screen
+  const linking = status?.whatsapp?.status === 'qr' || status?.whatsapp?.status === 'connecting';
+  useEffect(() => {
+    const t = setInterval(loadStatus, linking ? 3000 : 15000);
     return () => clearInterval(t);
-  }, [loadStatus, status?.whatsapp?.status]);
+  }, [loadStatus, linking]);
 
   const tabs: { key: Tab; label: string; icon: string; show: boolean; badge?: number }[] = [
     { key: 'overview', label: 'Connection', icon: 'qr_code_2', show: manage },
