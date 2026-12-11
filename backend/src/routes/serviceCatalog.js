@@ -6,6 +6,11 @@ const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').readOnlyForTechnician);
 
+// Changing the catalog is a Super Admin job. Anyone who makes job cards may
+// still save a new category name while typing one in.
+const settingsPerm = require('../middleware/permissions').requirePerm('perm_settings', { writesOnly: true });
+router.use((req, res, next) => (req.path.startsWith('/custom-categories') ? next() : settingsPerm(req, res, next)));
+
 // ═══════════════════════════════════════════════════════════════
 // GET /api/service-catalog — Search & filter service catalog
 // ═══════════════════════════════════════════════════════════════
@@ -119,6 +124,112 @@ router.post('/', async (req, res) => {
   } catch (err) {
     console.error('POST /service-catalog error:', err);
     res.status(500).json({ error: 'Failed to add catalog item' });
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// POST /api/service-catalog/import — add or update many items at once
+// body: { rows: [{ name, rate, type, category, hsn, gst }], dry_run }
+// An item whose name is already in the catalog gets the new price; others are added.
+// ═══════════════════════════════════════════════════════════════
+const CATALOG_CATEGORIES = ['mechanical', 'electrical', 'body', 'detailing', 'ac', 'tyre', 'oil', 'general', 'parts'];
+const CATEGORY_WORDS = [
+  [/wash|detail|ppf|coat|polish|ceramic|interior|clean/, 'detailing'],
+  [/tyre|tire|wheel|align|balanc/, 'tyre'],
+  [/oil|lube|pms|periodic|filter/, 'oil'],
+  [/\bac\b|a\/c|air ?con|cool/, 'ac'],
+  [/electric|battery|wiring|light|sensor/, 'electrical'],
+  [/body|dent|paint|denting/, 'body'],
+  [/mechan|engine|brake|clutch|suspension|gear/, 'mechanical'],
+  [/part|spare/, 'parts'],
+];
+function catalogCategory(v) {
+  const t = String(v || '').toLowerCase().trim();
+  if (!t) return 'general';
+  if (CATALOG_CATEGORIES.includes(t)) return t;
+  const hit = CATEGORY_WORDS.find(([re]) => re.test(t));
+  return hit ? hit[1] : 'general';
+}
+const toNum = (v) => {
+  if (v === null || v === undefined || String(v).trim() === '') return null;
+  const n = parseFloat(String(v).replace(/[₹,\s]|rs\.?/gi, ''));
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+};
+
+router.post('/import', async (req, res) => {
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+  const dryRun = !!req.body?.dry_run;
+  if (!rows || !rows.length) return res.status(400).json({ error: 'Nothing to import' });
+  if (rows.length > 2000) return res.status(400).json({ error: 'At most 2000 lines at a time' });
+
+  const conn = await db.getConnection();
+  try {
+    const [existing] = await conn.query('SELECT id, name, default_rate, item_type, category, hsn_sac, tax_pct, is_active FROM service_catalog');
+    const byName = new Map(existing.map((r) => [r.name.trim().toLowerCase(), r]));
+    const seen = new Set();
+    const result = [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i] || {};
+      const name = String(r.name || '').trim().replace(/\s+/g, ' ').slice(0, 200);
+      const line = { line: i + 1, name };
+      if (!name) { result.push({ ...line, action: 'error', error: 'Name is missing' }); continue; }
+      const key = name.toLowerCase();
+      if (seen.has(key)) { result.push({ ...line, action: 'error', error: 'Listed twice' }); continue; }
+      seen.add(key);
+      const rate = toNum(r.rate);
+      if (rate === null || Number.isNaN(rate) || rate < 0) { result.push({ ...line, action: 'error', error: 'Price is missing or not a number' }); continue; }
+      const gst = toNum(r.gst);
+      if (Number.isNaN(gst) || (gst !== null && (gst < 0 || gst > 28))) { result.push({ ...line, action: 'error', error: 'GST % must be between 0 and 28' }); continue; }
+      const typeText = String(r.type || '').toLowerCase();
+      const item = {
+        name,
+        default_rate: rate,
+        item_type: /part|spare|material/.test(typeText) ? 'part' : (typeText ? 'labour' : null),
+        category: r.category ? catalogCategory(r.category) : null,
+        hsn_sac: r.hsn ? String(r.hsn).trim().slice(0, 20) : null,
+        tax_pct: gst,
+      };
+      const old = byName.get(key);
+      if (old) {
+        const next = {
+          default_rate: item.default_rate,
+          item_type: item.item_type || old.item_type,
+          category: item.category || old.category,
+          hsn_sac: item.hsn_sac || old.hsn_sac,
+          tax_pct: item.tax_pct ?? Number(old.tax_pct),
+          is_active: 1,
+        };
+        const same = Number(old.default_rate) === next.default_rate && old.item_type === next.item_type
+          && old.category === next.category && (old.hsn_sac || null) === next.hsn_sac
+          && Number(old.tax_pct) === next.tax_pct && old.is_active === 1;
+        if (same) { result.push({ ...line, action: 'same', rate }); continue; }
+        if (!dryRun) await conn.query('UPDATE service_catalog SET ? WHERE id = ?', [next, old.id]);
+        result.push({ ...line, action: 'update', rate, old_rate: Number(old.default_rate) });
+      } else {
+        if (!dryRun) {
+          await conn.query('INSERT INTO service_catalog SET ?', [{
+            ...item,
+            item_type: item.item_type || 'labour',
+            category: item.category || 'general',
+            tax_pct: item.tax_pct ?? 18,
+          }]);
+        }
+        result.push({ ...line, action: 'add', rate });
+      }
+    }
+
+    const count = (a) => result.filter((x) => x.action === a).length;
+    res.json({
+      dry_run: dryRun,
+      added: count('add'), updated: count('update'), same: count('same'), errors: count('error'),
+      rows: result,
+    });
+  } catch (err) {
+    console.error('POST /service-catalog/import error:', err);
+    res.status(500).json({ error: 'Failed to import the price list' });
+  } finally {
+    conn.release();
   }
 });
 

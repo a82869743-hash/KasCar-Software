@@ -5,6 +5,7 @@ import { showToast } from '../shared/Toast';
 import { formatCurrency } from '../../utils/format';
 import { apiError } from '../../utils/apiError';
 import { CAR_SIZES, PACKAGE_CATEGORIES, type WashPackage } from '../../utils/washPackages';
+import PriceListImport from './PriceListImport';
 
 const empty = { service_name: '', category: 'wash', includes: '', default_rate: '', price_hatch: '', price_sedan: '', price_suv: '', price_luxury: '', duration_min: '', sort_order: '0', is_active: true };
 type Form = typeof empty;
@@ -13,6 +14,7 @@ export default function WashPackages() {
   const [rows, setRows] = useState<WashPackage[]>([]);
   const [form, setForm] = useState<(Form & { id?: number }) | null>(null);
   const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   const load = useCallback(async () => {
     const r = await api.get('/quick-job-cards/packages');
@@ -62,8 +64,12 @@ export default function WashPackages() {
           <h3 className="text-base font-bold text-on-surface">Wash and detailing packages</h3>
           <p className="text-xs text-on-surface-variant">Shown on the quick job card. Set a price for each car size; the right one is filled in when the car size is picked.</p>
         </div>
+        <button type="button" onClick={() => setImporting(true)} className="btn-secondary text-sm">Import price list</button>
         <button type="button" onClick={() => setForm({ ...empty })} className="btn-primary text-sm">Add package</button>
       </div>
+      {importing && (
+        <PriceListImport target="wash" onClose={() => setImporting(false)} onDone={() => { load().catch(() => {}); }} />
+      )}
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>

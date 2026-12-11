@@ -4,6 +4,7 @@ import api from '../api/axios';
 import { formatCurrency, formatNumber } from '../utils/format';
 
 import { BRAND } from '../config/brand';
+import { termLines, footerLine } from '../utils/brand';
 import { uploadUrl } from '../utils/serverUrl';
 interface PrintJob {
   id: number;
@@ -501,7 +502,7 @@ export default function PrintView() {
                 <div style={{ color: '#334155', fontSize: '9.5px' }}>
                   {businessInfo.business_address}<br />
                   <strong>GSTIN:</strong> {businessInfo.business_gstin}<br />
-                  <strong>Contact:</strong> {businessInfo.business_phone} | {BRAND.phone2}<br />
+                  <strong>Contact:</strong> {[businessInfo.business_phone, BRAND.phone2].filter(Boolean).join(' | ')}<br />
                   <strong>Email:</strong> {businessInfo.business_email}
                 </div>
               </td>
@@ -775,7 +776,7 @@ export default function PrintView() {
         )}
 
         {/* ── Terms & Conditions (Only for Job Card / Estimate) ── */}
-        {!isWorkOrder && (
+        {!isWorkOrder && termLines('jobcard').length > 0 && (
           <div style={{ marginTop: '15px', pageBreakInside: 'avoid' }}>
             <div style={{ fontWeight: '800', fontSize: '10.5px', color: '#A85631', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '5px' }}>
               Terms & Conditions
@@ -784,9 +785,7 @@ export default function PrintView() {
               This is a system-generated job card. All work descriptions, parts and amounts above have been discussed with and acknowledged by the customer. No physical signature is required.
             </div>
             <ul style={{ fontSize: '8.5px', lineHeight: '1.4', color: '#475569', paddingLeft: '12px', margin: 0 }}>
-              <li style={{ marginBottom: '3px' }}>Customer accepts that the vehicle condition indicated is true and correct, and consents to the work being carried out using necessary parts and material.</li>
-              <li style={{ marginBottom: '3px' }}>Customer agrees to pay for labour, spare parts and materials at the repairer's current rates. The repairer shall not be liable for loss / damage to the vehicle, its accessories or contents while garaged or driven in connection with the work.</li>
-              <li style={{ marginBottom: '3px' }}>If delivery is not taken from {BRAND.name}, storage charges of Rs. 250/- per day will apply from the date of work completion till physical delivery.</li>
+              {termLines('jobcard').map((t, i) => <li key={i} style={{ marginBottom: '3px' }}>{t}</li>)}
             </ul>
           </div>
         )}
@@ -804,7 +803,7 @@ export default function PrintView() {
           clipPath: 'polygon(0 0, 98% 0, 100% 100%, 0% 100%)',
           letterSpacing: '0.2px'
         }}>
-          {BRAND.address} | Ph: {BRAND.phone2} / {BRAND.phone} | {BRAND.email}
+          {footerLine()}
         </div>
 
         {/* ── Service Photos Checklist (Only if present and type allows) ── */}
@@ -1298,20 +1297,22 @@ export default function PrintView() {
                   🏦 Bank Account Details
                 </p>
                 <strong>A/C Name:</strong> {BRAND.name}<br />
-                <strong>A/C No:</strong> {BRAND.bankAccount}<br />
-                <strong>IFSC Code:</strong> {BRAND.bankIfsc}<br />
-                <strong>Bank:</strong> {BRAND.bankName}
+                {BRAND.bankAccount && <><strong>A/C No:</strong> {BRAND.bankAccount}<br /></>}
+                {BRAND.bankIfsc && <><strong>IFSC Code:</strong> {BRAND.bankIfsc}<br /></>}
+                {BRAND.bankName && <><strong>Bank:</strong> {BRAND.bankName}</>}
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '90px', borderLeft: '1px solid #e2e8f0', paddingLeft: '10px' }}>
-                <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=${encodeURIComponent(
-                    `upi://pay?pa=${BRAND.upiId}&pn=${encodeURIComponent(BRAND.name)}&am=${balanceDue > 0 ? balanceDue : invoiceGrandTotal}&cu=INR`
-                  )}`}
-                  alt="UPI QR Code"
-                  style={{ width: '70px', height: '70px', display: 'block' }}
-                />
-                <span style={{ fontSize: '7px', fontWeight: 'bold', marginTop: '3px', color: '#555', whiteSpace: 'nowrap' }}>Scan to Pay via UPI</span>
-              </div>
+              {BRAND.upiId && (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '90px', borderLeft: '1px solid #e2e8f0', paddingLeft: '10px' }}>
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=${encodeURIComponent(
+                      `upi://pay?pa=${BRAND.upiId}&pn=${encodeURIComponent(BRAND.name)}&am=${balanceDue > 0 ? balanceDue : invoiceGrandTotal}&cu=INR`
+                    )}`}
+                    alt="UPI QR Code"
+                    style={{ width: '70px', height: '70px', display: 'block' }}
+                  />
+                  <span style={{ fontSize: '7px', fontWeight: 'bold', marginTop: '3px', color: '#555', whiteSpace: 'nowrap' }}>Scan to Pay via UPI</span>
+                </div>
+              )}
             </div>
           )}
 
@@ -1427,16 +1428,16 @@ export default function PrintView() {
         </div>
 
         {/* ── Terms & Conditions ── */}
-        <div style={{ marginTop: '20px', pageBreakInside: 'avoid' }}>
-          <div style={{ fontWeight: '800', fontSize: '10.5px', color: '#000', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '5px' }}>
-            Terms & Conditions
+        {termLines('invoice').length > 0 && (
+          <div style={{ marginTop: '20px', pageBreakInside: 'avoid' }}>
+            <div style={{ fontWeight: '800', fontSize: '10.5px', color: '#000', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '5px' }}>
+              Terms & Conditions
+            </div>
+            <ul style={{ fontSize: '8.5px', lineHeight: '1.4', color: '#475569', paddingLeft: '12px', margin: 0 }}>
+              {termLines('invoice').map((t, i) => <li key={i} style={{ marginBottom: '3px' }}>{t}</li>)}
+            </ul>
           </div>
-          <ul style={{ fontSize: '8.5px', lineHeight: '1.4', color: '#475569', paddingLeft: '12px', margin: 0 }}>
-            <li style={{ marginBottom: '3px' }}>All disputes are subject to {BRAND.city} jurisdiction only.</li>
-            <li style={{ marginBottom: '3px' }}>Goods once sold will not be taken back or exchanged.</li>
-            <li style={{ marginBottom: '3px' }}>Interest @18% p.a. will be charged if payment is not made within due date.</li>
-          </ul>
-        </div>
+        )}
 
         {/* ── Certification (Estimate/Proforma only) ── */}
         {(printType === 'estimate' || printType === 'proforma') && (

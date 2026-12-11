@@ -154,25 +154,24 @@ router.post('/execute', upload.single('file'), async (req, res) => {
             continue; 
           }
           
-          let cat = (getValueByAliases(row, ['category', 'group']) || 'general').toString().toLowerCase().trim().replace(/[^a-z0-9]/g, '_');
-          const validCats = ['relevant_parts', 'all_services', 'wheel_alignment', 'wheel_balancing', 'wash_detailing', 'pms_checkup', 'tyres_services', 'general'];
-          if (!validCats.includes(cat)) {
-            cat = 'general';
-          }
-          
+          // Same column names and category list as Super Admin → Catalog
+          const catText = (getValueByAliases(row, ['category', 'group']) || '').toString().toLowerCase().trim();
+          const validCats = ['mechanical', 'electrical', 'body', 'detailing', 'ac', 'tyre', 'oil', 'general', 'parts'];
+          const cat = validCats.includes(catText) ? catText : 'general';
+
           let iType = (getValueByAliases(row, ['item_type', 'type', 'service_type']) || 'labour').toString().toLowerCase().trim();
           if (iType === 'service' || iType === 'labor') iType = 'labour';
           if (!['part', 'labour'].includes(iType)) {
             iType = 'labour';
           }
-          
-          const rate = parseFloat(getValueByAliases(row, ['rate', 'default_rate', 'price', 'amount', 'cost']) || 0);
-          const partNo = getValueByAliases(row, ['part_no', 'part_number', 'part_code', 'code']) || null;
-          const labourCode = getValueByAliases(row, ['labour_code', 'labour_number', 'labour_no']) || null;
-          const taxPct = parseFloat(getValueByAliases(row, ['tax_pct', 'default_tax_pct', 'tax_percent', 'gst_percent', 'gst_pct', 'tax']) || 18);
 
-          await db.execute('INSERT INTO service_catalog (item_name,category,item_type,part_no,labour_code,default_rate,default_tax_pct) VALUES (?,?,?,?,?,?,?)',
-            [itemName, cat, iType, partNo, labourCode, rate, taxPct]);
+          const rate = parseFloat(getValueByAliases(row, ['rate', 'default_rate', 'price', 'amount', 'cost']) || 0) || 0;
+          const hsn = getValueByAliases(row, ['hsn', 'hsn_sac', 'sac', 'hsn_code']) || null;
+          const taxRaw = parseFloat(getValueByAliases(row, ['tax_pct', 'default_tax_pct', 'tax_percent', 'gst_percent', 'gst_pct', 'gst', 'tax']));
+          const taxPct = Number.isFinite(taxRaw) ? taxRaw : 18;
+
+          await db.execute('INSERT INTO service_catalog (name, category, item_type, default_rate, hsn_sac, tax_pct) VALUES (?,?,?,?,?,?)',
+            [String(itemName).trim().slice(0, 200), cat, iType, rate, hsn ? String(hsn).slice(0, 20) : null, taxPct]);
         }
         imported++;
       } catch (e) { 

@@ -7,9 +7,14 @@ const BRAND = require('../config/brand');
  * All settings stored as key-value pairs in the `settings` table.
  */
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
+const multer = require('multer');
 const db = require('../config/db');
 const auth = require('../middleware/auth');
 const { requireAdmin, denyTechnician } = require('../middleware/roles');
+
+const { refreshBrand, publicBrand } = require('../utils/brand');
 
 const router = express.Router();
 router.use(auth);
@@ -17,12 +22,22 @@ router.use(require('../middleware/roles').readOnlyForTechnician);
 router.use(require('../middleware/permissions').requirePerm('perm_settings', { writesOnly: true }));
 
 // ─── Default settings (fallback values if not in DB) ───
-const DEFAULTS = {
+// Built on each request so they follow the live brand details (utils/brand.js).
+const defaults = () => ({
   business_name: BRAND.name,
   business_address: BRAND.address,
   business_phone: BRAND.phone,
   business_email: BRAND.email,
   business_gstin: BRAND.gstin,
+  business_city: BRAND.city,
+  business_phone2: BRAND.phone2,
+  bank_account: BRAND.bankAccount,
+  bank_ifsc: BRAND.bankIfsc,
+  bank_name: BRAND.bankName,
+  upi_id: BRAND.upiId,
+  doc_terms_jobcard: BRAND.termsJobcard,
+  doc_terms_invoice: BRAND.termsInvoice,
+  doc_footer: BRAND.docFooter,
   business_state: 'Gujarat',
   business_state_code: '24',
   default_gst_percent: '18',
@@ -58,7 +73,7 @@ const DEFAULTS = {
   sms_template_status_invoiced: ('Dear {#var#}, invoice for vehicle {#var#} has been generated. Thank you for your business! - ' + BRAND.smsSenderId),
   sms_template_status_cancelled: ('Dear {#var#}, service for vehicle {#var#} has been cancelled. Please contact us for details. - ' + BRAND.smsSenderId),
   sms_template_invoice: ('Dear {#var#}, invoice {#var#} for vehicle {#var#} amounting to Rs.{#var#} is ready. Thank you - ' + BRAND.name + '. - ' + BRAND.smsSenderId),
-};
+});
 
 // Secrets only an admin may read back.
 const SECRET_KEYS = ['msg91_auth_key'];
@@ -81,12 +96,12 @@ router.get('/', async (req, res) => {
     } catch (err) {
       // Table may not exist yet — return defaults
       if (err.code === 'ER_NO_SUCH_TABLE') {
-        return res.json({ data: hideSecrets(req, DEFAULTS) });
+        return res.json({ data: hideSecrets(req, defaults()) });
       }
       throw err;
     }
 
-    const settings = { ...DEFAULTS };
+    const settings = defaults();
     for (const row of rows) {
       settings[row.setting_key] = row.setting_value;
     }
@@ -107,11 +122,11 @@ router.get('/:key', async (req, res) => {
       return res.status(403).json({ error: 'Access denied: Admin role required' });
     }
     const [rows] = await db.query('SELECT setting_value FROM settings WHERE setting_key = ?', [req.params.key]);
-    const value = rows.length > 0 ? rows[0].setting_value : (DEFAULTS[req.params.key] || null);
+    const value = rows.length > 0 ? rows[0].setting_value : (defaults()[req.params.key] || null);
     res.json({ key: req.params.key, value });
   } catch (err) {
     if (err.code === 'ER_NO_SUCH_TABLE') {
-      return res.json({ key: req.params.key, value: DEFAULTS[req.params.key] || null });
+      return res.json({ key: req.params.key, value: defaults()[req.params.key] || null });
     }
     console.error('GET /settings/:key error:', err);
     res.status(500).json({ error: 'Failed to fetch setting' });
@@ -149,10 +164,51 @@ router.put('/', requireAdmin, async (req, res) => {
       );
     }
 
-    res.json({ message: 'Settings updated', count: Object.keys(settings).length });
+    await refreshBrand();
+    res.json({ message: 'Settings updated', count: Object.keys(settings).length, brand: publicBrand() });
   } catch (err) {
     console.error('PUT /settings error:', err);
     res.status(500).json({ error: 'Failed to update settings' });
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// POST /api/settings/logo — upload the logo printed on documents
+// DELETE /api/settings/logo — remove it
+// ═══════════════════════════════════════════════════════════════
+const LOGO_PATH = path.join(__dirname, '../../uploads/logo.png');
+const logoUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } });
+const isImage = (b) => b && b.length > 12 && (
+  (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) ||            // PNG
+  (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) ||                              // JPEG
+  (b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP')   // WEBP
+);
+
+router.post('/logo', requireAdmin, (req, res) => {
+  logoUpload.single('logo')(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'Logo must be under 2 MB' : 'Could not read the file' });
+    }
+    if (!req.file) return res.status(400).json({ error: 'Choose a logo image' });
+    if (!isImage(req.file.buffer)) return res.status(400).json({ error: 'Logo must be a PNG, JPG or WEBP image' });
+    try {
+      fs.mkdirSync(path.dirname(LOGO_PATH), { recursive: true });
+      fs.writeFileSync(LOGO_PATH, req.file.buffer);
+      res.json({ message: 'Logo saved' });
+    } catch (e) {
+      console.error('POST /settings/logo error:', e);
+      res.status(500).json({ error: 'Could not save the logo' });
+    }
+  });
+});
+
+router.delete('/logo', requireAdmin, (req, res) => {
+  try {
+    if (fs.existsSync(LOGO_PATH)) fs.unlinkSync(LOGO_PATH);
+    res.json({ message: 'Logo removed' });
+  } catch (e) {
+    console.error('DELETE /settings/logo error:', e);
+    res.status(500).json({ error: 'Could not remove the logo' });
   }
 });
 

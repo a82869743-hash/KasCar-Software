@@ -4,6 +4,7 @@ import api from '../api/axios';
 
 
 import { BRAND } from '../config/brand';
+import { termLines } from '../utils/brand';
 const TITLES: Record<string, string> = {
   estimate: 'ESTIMATE',
   proforma: 'PROFORMA INVOICE',
@@ -249,7 +250,7 @@ export default function InvoiceTemplate() {
           </div>
         </div>
         <div style={{ textAlign: 'right', fontSize: 10, opacity: 0.9, marginLeft: 16 }}>
-          <p style={{ margin: 0 }}><strong>Phone:</strong> {businessInfo.phone} | {BRAND.phone2}</p>
+          <p style={{ margin: 0 }}><strong>Phone:</strong> {[businessInfo.phone, BRAND.phone2].filter(Boolean).join(' | ')}</p>
           <p style={{ margin: '2px 0 0' }}><strong>Email:</strong> {businessInfo.email}</p>
           <p style={{ margin: '2px 0 0' }}>
             <strong>GSTIN:</strong> {businessInfo.gstin}
@@ -553,20 +554,22 @@ export default function InvoiceTemplate() {
               🏦 Bank Account Details
             </p>
             <strong>A/C Name:</strong> {BRAND.name}<br />
-            <strong>A/C No:</strong> {BRAND.bankAccount}<br />
-            <strong>IFSC Code:</strong> {BRAND.bankIfsc}<br />
-            <strong>Bank:</strong> {BRAND.bankName}
+            {BRAND.bankAccount && <><strong>A/C No:</strong> {BRAND.bankAccount}<br /></>}
+            {BRAND.bankIfsc && <><strong>IFSC Code:</strong> {BRAND.bankIfsc}<br /></>}
+            {BRAND.bankName && <><strong>Bank:</strong> {BRAND.bankName}</>}
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: 90, borderLeft: '1px solid #E5E7EB', paddingLeft: 10 }}>
-            <img
-              src={`https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=${encodeURIComponent(
-                `upi://pay?pa=${BRAND.upiId}&pn=${encodeURIComponent(BRAND.name)}&am=${balanceDue > 0 ? balanceDue : grandTotal}&cu=INR`
-              )}`}
-              alt="UPI QR Code"
-              style={{ width: 70, height: 70, display: 'block' }}
-            />
-            <span style={{ fontSize: 7, fontWeight: 'bold', marginTop: 3, color: '#6B7280', whiteSpace: 'nowrap' }}>Scan to Pay via UPI</span>
-          </div>
+          {BRAND.upiId && (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: 90, borderLeft: '1px solid #E5E7EB', paddingLeft: 10 }}>
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=${encodeURIComponent(
+                  `upi://pay?pa=${BRAND.upiId}&pn=${encodeURIComponent(BRAND.name)}&am=${balanceDue > 0 ? balanceDue : grandTotal}&cu=INR`
+                )}`}
+                alt="UPI QR Code"
+                style={{ width: 70, height: 70, display: 'block' }}
+              />
+              <span style={{ fontSize: 7, fontWeight: 'bold', marginTop: 3, color: '#6B7280', whiteSpace: 'nowrap' }}>Scan to Pay via UPI</span>
+            </div>
+          )}
         </div>
 
         <table style={{ width: '46%', fontSize: 12 }}>
@@ -707,13 +710,11 @@ export default function InvoiceTemplate() {
       </div>
 
       {/* ── Terms & Conditions ── */}
-      {(printType === 'proforma' || printType === 'tax_invoice') && (
+      {(printType === 'proforma' || printType === 'tax_invoice') && termLines('invoice').length > 0 && (
         <div style={{ fontSize: 9, color: '#9CA3AF', marginBottom: 24, lineHeight: 1.8 }}>
           <p style={{ fontWeight: 700, color: '#6B7280', marginBottom: 4 }}>Terms & Conditions:</p>
           <ol style={{ margin: 0, paddingLeft: 16 }}>
-            <li>Payment due upon delivery of vehicle.</li>
-            <li>Warranty on parts as per manufacturer policy.</li>
-            <li>Vehicle not collected within 7 days of completion may incur storage charges.</li>
+            {termLines('invoice').map((t, i) => <li key={i}>{t}</li>)}
           </ol>
         </div>
       )}

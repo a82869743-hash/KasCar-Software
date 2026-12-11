@@ -197,6 +197,13 @@
   .input-field:hover {
     @apply border-gray-300;
   }
+  /* Super Admin forms use this name */
+  .form-input {
+    @apply w-full min-w-0 bg-surface border border-gray-200 rounded-xl py-2.5 px-3.5 text-sm
+           text-on-surface font-medium placeholder:text-on-surface-muted
+           focus:ring-2 focus:ring-primary/20 focus:border-primary focus:outline-none
+           transition-all duration-200;
+  }
   .input-label {
     @apply block text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-1.5 ml-0.5;
   }
@@ -437,6 +444,9 @@
 .dark .input-field {
   @apply bg-slate-50 border-gray-200 text-gray-900 placeholder:text-gray-400
          focus:ring-primary/20 focus:border-primary;
+}
+.dark .form-input {
+  @apply bg-slate-50 border-gray-200 text-gray-900 placeholder:text-gray-400;
 }
 .dark .input-field:hover {
   @apply border-gray-300;

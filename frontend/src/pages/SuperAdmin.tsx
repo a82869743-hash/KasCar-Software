@@ -1,5 +1,8 @@
 import WashPackages from '../components/admin/WashPackages';
 import ChecklistSettings from '../components/admin/ChecklistSettings';
+import BrandSettings from '../components/admin/BrandSettings';
+import PriceListImport from '../components/admin/PriceListImport';
+import { applyBrand } from '../utils/brand';
 import { useState, useEffect, useCallback } from 'react';
 import api from '../api/axios';
 import AnimatedPage from '../components/shared/AnimatedPage';
@@ -111,12 +114,20 @@ const emptyRoleForm = {
   perm_leads: 1
 };
 
+const PROFILE_KEYS = [
+  'business_name', 'business_gstin', 'business_phone', 'business_phone2', 'business_email', 'business_address',
+  'business_city', 'business_state', 'business_state_code', 'bank_name', 'bank_account', 'bank_ifsc', 'upi_id',
+  'doc_terms_jobcard', 'doc_terms_invoice', 'doc_footer',
+  'invoice_prefix', 'estimate_prefix', 'job_prefix', 'default_gst_percent',
+];
+
 export default function SuperAdmin() {
   const [activeTab, setActiveTab] = useState<'settings' | 'staff' | 'catalog' | 'packages' | 'wash' | 'checklists' | 'concerns' | 'recommended' | 'users' | 'roles'>('settings');
   const [loading, setLoading] = useState(true);
 
   // Settings state
   const [settings, setSettings] = useState<Record<string, string>>({});
+  const [importingPrices, setImportingPrices] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
 
   // Staff state
@@ -194,8 +205,25 @@ export default function SuperAdmin() {
   const handleSaveSettings = async () => {
     setSavingSettings(true);
     try {
-      await api.put('/settings', { settings });
-      showToast('Settings updated successfully', 'success');
+      if (!(settings.business_name || '').trim()) {
+        showToast('Business name cannot be empty', 'warning');
+        return;
+      }
+      const ifsc = (settings.bank_ifsc || '').trim().toUpperCase();
+      if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+        showToast('IFSC code should look like SBIN0001234', 'warning');
+        return;
+      }
+      const upi = (settings.upi_id || '').trim();
+      if (upi && !/^[\w.-]+@[\w.-]+$/.test(upi)) {
+        showToast('UPI ID should look like name@bank', 'warning');
+        return;
+      }
+      // Only this tab's fields: other settings (SMS wording, keys) are saved on their own pages
+      const own = Object.fromEntries(PROFILE_KEYS.map((k) => [k, settings[k] ?? '']));
+      const res = await api.put('/settings', { settings: { ...own, bank_ifsc: ifsc, upi_id: upi } });
+      applyBrand(res.data?.brand);
+      showToast('Settings saved. Printed documents use them straight away.', 'success');
     } catch {
       showToast('Failed to update system settings', 'error');
     } finally {
@@ -566,7 +594,7 @@ export default function SuperAdmin() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                     <div>
                       <label className="text-xs font-bold text-on-surface-variant uppercase block mb-1.5">Contact Phone</label>
                       <input
@@ -574,6 +602,15 @@ export default function SuperAdmin() {
                         className="form-input"
                         value={settings.business_phone || ''}
                         onChange={e => handleSettingChange('business_phone', e.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-on-surface-variant uppercase block mb-1.5">Second Phone</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={settings.business_phone2 || ''}
+                        onChange={e => handleSettingChange('business_phone2', e.target.value)}
                       />
                     </div>
                     <div>
@@ -597,7 +634,16 @@ export default function SuperAdmin() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                    <div>
+                      <label className="text-xs font-bold text-on-surface-variant uppercase block mb-1.5">City</label>
+                      <input
+                        type="text"
+                        className="form-input"
+                        value={settings.business_city || ''}
+                        onChange={e => handleSettingChange('business_city', e.target.value)}
+                      />
+                    </div>
                     <div>
                       <label className="text-xs font-bold text-on-surface-variant uppercase block mb-1.5">State</label>
                       <input
@@ -618,6 +664,8 @@ export default function SuperAdmin() {
                     </div>
                   </div>
                 </div>
+
+                <BrandSettings settings={settings} onChange={handleSettingChange} />
 
                 <div className="glass-card-solid p-6 space-y-6">
                   <h3 className="font-headline text-xl font-bold text-on-surface border-b pb-3 flex items-center gap-2">
@@ -706,7 +754,7 @@ export default function SuperAdmin() {
                           <strong>GSTIN:</strong> {settings.business_gstin || 'GSTIN...'}
                         </p>
                         <p>
-                          <strong>Contact:</strong> {settings.business_phone || 'Phone...'} |{' '}
+                          <strong>Contact:</strong> {[settings.business_phone || 'Phone...', settings.business_phone2].filter(Boolean).join(' / ')} |{' '}
                           <strong>Email:</strong> {settings.business_email || 'Email...'}
                         </p>
                       </div>
@@ -829,6 +877,10 @@ export default function SuperAdmin() {
             </motion.div>
           )}
 
+          {importingPrices && (
+            <PriceListImport target="catalog" onClose={() => setImportingPrices(false)} onDone={fetchData} />
+          )}
+
           {activeTab === 'catalog' && (
             <motion.div
               key="catalog-tab"
@@ -853,6 +905,13 @@ export default function SuperAdmin() {
                       onChange={e => setCatalogSearch(e.target.value)}
                     />
                   </div>
+                  <button
+                    onClick={() => setImportingPrices(true)}
+                    className="bg-white hover:bg-gray-50 text-on-surface border border-gray-200 px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shadow-sm active:scale-95 whitespace-nowrap"
+                  >
+                    <span className="material-symbols-outlined text-base">upload_file</span>
+                    Import price list
+                  </button>
                   <button
                     onClick={() => setCatalogModal({ mode: 'add', data: { ...emptyCatalogForm } })}
                     className="bg-primary hover:bg-primary/90 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all shadow-md active:scale-95 whitespace-nowrap"

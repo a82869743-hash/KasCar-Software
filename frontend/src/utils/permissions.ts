@@ -21,6 +21,7 @@ const PAGE_PERMS: [string, PermKey][] = [
   ['/product-sell', 'perm_inventory'],
   ['/attendance', 'perm_attendance'],
   ['/salary', 'perm_payroll'],
+  ['/staff-ledger', 'perm_payroll'],
   ['/expenses', 'perm_expenses'],
   ['/vendors', 'perm_vendors'],
   ['/leads', 'perm_leads'],

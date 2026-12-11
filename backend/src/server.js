@@ -66,6 +66,8 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads'), {
     }
   }
 }));
+// A missing upload is a 404, not the app's index page
+app.use('/uploads', (req, res) => res.status(404).end());
 
 // Routes
 app.use('/api/auth', require('./routes/auth'));
@@ -143,7 +145,8 @@ app.listen(PORT, () => {
     .catch((err) => console.error('Phase 2 schema update failed:', err.message))
     .then(() => require('./utils/schemaPhase3').ensurePhase3Schema())
     .then(() => console.log('Leads / offers tables ready'))
-    .catch((err) => console.error('Phase 3 schema update failed:', err.message));
+    .catch((err) => console.error('Phase 3 schema update failed:', err.message))
+    .then(() => require('./utils/brand').refreshBrand());
   require('./utils/stockAlerts').startStockAlerts();
   require('./utils/leadAlerts').startLeadAlerts();
   require('./utils/reminderSender').startReminderSender();

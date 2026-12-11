@@ -147,6 +147,74 @@ router.put('/packages/:id(\\d+)', requirePerm('perm_settings'), async (req, res)
   }
 });
 
+// POST /quick-job-cards/packages/import — paste a wash / detailing price list.
+// body: { rows: [{ name, hatch, sedan, suv, luxury, price, category, includes, duration }], dry_run }
+// A package whose name already exists gets the new prices; others are added.
+router.post('/packages/import', requirePerm('perm_settings'), async (req, res) => {
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+  const dryRun = !!req.body?.dry_run;
+  if (!rows || !rows.length) return res.status(400).json({ error: 'Nothing to import' });
+  if (rows.length > 500) return res.status(400).json({ error: 'At most 500 lines at a time' });
+  const clean = (v) => (v === null || v === undefined ? '' : String(v).replace(/[₹,\s]|rs\.?/gi, ''));
+  try {
+    const [existing] = await db.query('SELECT * FROM quick_services');
+    const byName = new Map(existing.map((r) => [r.service_name.trim().toLowerCase(), r]));
+    const seen = new Set();
+    const result = [];
+    const cols = ['price_hatch', 'price_sedan', 'price_suv', 'price_luxury', 'default_rate'];
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i] || {};
+      const name = String(r.name || '').trim().replace(/\s+/g, ' ');
+      const line = { line: i + 1, name };
+      try {
+        if (!name) throw Object.assign(new Error('Name is missing'), { status: 400 });
+        const key = name.toLowerCase();
+        if (seen.has(key)) throw Object.assign(new Error('Listed twice'), { status: 400 });
+        seen.add(key);
+        const given = {
+          price_hatch: clean(r.hatch), price_sedan: clean(r.sedan), price_suv: clean(r.suv),
+          price_luxury: clean(r.luxury), default_rate: clean(r.price),
+        };
+        if (!cols.some((c) => given[c] !== '')) throw Object.assign(new Error('No price given'), { status: 400 });
+        for (const c of cols) {
+          if (given[c] !== '' && !Number.isFinite(Number(given[c]))) {
+            throw Object.assign(new Error('Price is not a number'), { status: 400 });
+          }
+        }
+        const old = byName.get(key);
+        const p = readPackage({
+          service_name: name,
+          category: String(r.category || '').toLowerCase().trim() || old?.category || 'wash',
+          includes: r.includes || old?.includes || '',
+          duration_min: r.duration ?? old?.duration_min,
+          sort_order: old?.sort_order || 0,
+          is_active: 1,
+          ...given,
+        });
+        if (old) {
+          const same = cols.every((c) => (old[c] === null ? null : Number(old[c])) === p[c])
+            && old.category === p.category && (old.includes || null) === p.includes
+            && (old.duration_min ?? null) === p.duration_min && old.is_active === 1;
+          if (same) { result.push({ ...line, action: 'same', rate: p.default_rate }); continue; }
+          if (!dryRun) await db.query('UPDATE quick_services SET ? WHERE id = ?', [p, old.id]);
+          result.push({ ...line, action: 'update', rate: p.default_rate, old_rate: Number(old.default_rate) });
+        } else {
+          if (!dryRun) await db.query('INSERT INTO quick_services SET ?', [p]);
+          result.push({ ...line, action: 'add', rate: p.default_rate });
+        }
+      } catch (e) {
+        if (!e.status) throw e;
+        result.push({ ...line, action: 'error', error: e.message });
+      }
+    }
+    const count = (a) => result.filter((x) => x.action === a).length;
+    res.json({ dry_run: dryRun, added: count('add'), updated: count('update'), same: count('same'), errors: count('error'), rows: result });
+  } catch (err) {
+    console.error('POST /quick-job-cards/packages/import error:', err);
+    res.status(500).json({ error: 'Failed to import the price list' });
+  }
+});
+
 // Hidden, not deleted: old job cards still show the name
 router.delete('/packages/:id(\\d+)', requirePerm('perm_settings'), async (req, res) => {
   try {

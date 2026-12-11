@@ -4,6 +4,7 @@ import axios from 'axios';
 import { formatCurrency, formatNumber } from '../utils/format';
 
 import { BRAND } from '../config/brand';
+import { termLines, footerLine } from '../utils/brand';
 /**
  * PublicDocView — Public-facing document viewer (no auth required)
  * URL: /view/:token?type=estimate|invoice|job_card
@@ -286,7 +287,7 @@ export default function PublicDocView() {
               </div>
             </div>
             <div style={{ display: 'flex', gap: '15px', fontSize: '9.5px', color: '#475569', fontWeight: '600', borderTop: '1px solid #e2e8f0', width: '100%', justifyContent: 'center', paddingTop: '4px' }}>
-              <span><strong>Phone:</strong> {biz.business_phone || BRAND.phone2} | {BRAND.phone}</span>
+              <span><strong>Phone:</strong> {[biz.business_phone || BRAND.phone, BRAND.phone2].filter(Boolean).join(' | ')}</span>
               <span><strong>Email:</strong> {biz.business_email || BRAND.email}</span>
               {!isNonGst && <span><strong>GSTIN:</strong> {biz.business_gstin || BRAND.gstin}</span>}
             </div>
@@ -441,11 +442,14 @@ export default function PublicDocView() {
             <div style={{ backgroundColor: '#FBF6F1', border: '1px solid #ECD3BE', borderRadius: '6px', padding: '8px 12px', fontSize: '9.5px', color: '#0369a1', marginBottom: '8px' }}>
               This is a system-generated job card. All work descriptions, parts and amounts above have been discussed with and acknowledged by the customer. No physical signature is required.
             </div>
+            <ul style={{ fontSize: '8.5px', lineHeight: '1.4', color: '#475569', paddingLeft: '12px', margin: 0 }}>
+              {termLines('jobcard').map((t, i) => <li key={i} style={{ marginBottom: '3px' }}>{t}</li>)}
+            </ul>
           </div>
 
           {/* Footer */}
           <div style={{ backgroundColor: '#A85631', color: 'white', padding: '6px 12px', textAlign: 'center', fontSize: '9.5px', fontWeight: '700', borderRadius: '4px', marginTop: '15px' }}>
-            {BRAND.name}, {BRAND.city} | Ph: {BRAND.phone2} / {BRAND.phone} | {BRAND.email}
+            {footerLine(false)}
           </div>
         </div>
       </>
@@ -793,20 +797,22 @@ export default function PublicDocView() {
                   🏦 Bank Account Details
                 </p>
                 <strong>A/C Name:</strong> {BRAND.name}<br />
-                <strong>A/C No:</strong> {BRAND.bankAccount}<br />
-                <strong>IFSC Code:</strong> {BRAND.bankIfsc}<br />
-                <strong>Bank:</strong> {BRAND.bankName}
+                {BRAND.bankAccount && <><strong>A/C No:</strong> {BRAND.bankAccount}<br /></>}
+                {BRAND.bankIfsc && <><strong>IFSC Code:</strong> {BRAND.bankIfsc}<br /></>}
+                {BRAND.bankName && <><strong>Bank:</strong> {BRAND.bankName}</>}
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '90px', borderLeft: '1px solid #e2e8f0', paddingLeft: '10px' }}>
-                <img
-                  src={`https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=${encodeURIComponent(
-                    `upi://pay?pa=${BRAND.upiId}&pn=${encodeURIComponent(BRAND.name)}&am=${docBalanceDue > 0 ? docBalanceDue : invoiceGrandTotal}&cu=INR`
-                  )}`}
-                  alt="UPI QR Code"
-                  style={{ width: '70px', height: '70px', display: 'block' }}
-                />
-                <span style={{ fontSize: '7px', fontWeight: 'bold', marginTop: '3px', color: '#555', whiteSpace: 'nowrap' }}>Scan to Pay via UPI</span>
-              </div>
+              {BRAND.upiId && (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', width: '90px', borderLeft: '1px solid #e2e8f0', paddingLeft: '10px' }}>
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=${encodeURIComponent(
+                      `upi://pay?pa=${BRAND.upiId}&pn=${encodeURIComponent(BRAND.name)}&am=${docBalanceDue > 0 ? docBalanceDue : invoiceGrandTotal}&cu=INR`
+                    )}`}
+                    alt="UPI QR Code"
+                    style={{ width: '70px', height: '70px', display: 'block' }}
+                  />
+                  <span style={{ fontSize: '7px', fontWeight: 'bold', marginTop: '3px', color: '#555', whiteSpace: 'nowrap' }}>Scan to Pay via UPI</span>
+                </div>
+              )}
             </div>
           )}
 
@@ -922,16 +928,16 @@ export default function PublicDocView() {
         </div>
 
         {/* ── Terms & Conditions ── */}
-        <div style={{ marginTop: '20px', pageBreakInside: 'avoid' }}>
-          <div style={{ fontWeight: '800', fontSize: '10.5px', color: '#000', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '5px' }}>
-            Terms & Conditions
+        {termLines('invoice').length > 0 && (
+          <div style={{ marginTop: '20px', pageBreakInside: 'avoid' }}>
+            <div style={{ fontWeight: '800', fontSize: '10.5px', color: '#000', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '5px' }}>
+              Terms & Conditions
+            </div>
+            <ul style={{ fontSize: '8.5px', lineHeight: '1.4', color: '#475569', paddingLeft: '12px', margin: 0 }}>
+              {termLines('invoice').map((t, i) => <li key={i} style={{ marginBottom: '3px' }}>{t}</li>)}
+            </ul>
           </div>
-          <ul style={{ fontSize: '8.5px', lineHeight: '1.4', color: '#475569', paddingLeft: '12px', margin: 0 }}>
-            <li style={{ marginBottom: '3px' }}>All disputes are subject to {BRAND.city} jurisdiction only.</li>
-            <li style={{ marginBottom: '3px' }}>Goods once sold will not be taken back or exchanged.</li>
-            <li style={{ marginBottom: '3px' }}>Interest @18% p.a. will be charged if payment is not made within due date.</li>
-          </ul>
-        </div>
+        )}
 
         {/* ── Certification (Estimate/Proforma only) ── */}
         {(printType === 'estimate' || printType === 'proforma' || isNonGst) && (

@@ -5,6 +5,8 @@ import AnimatedPage, { StaggerContainer, StaggerItem } from '../components/share
 import Modal from '../components/shared/Modal';
 import { showToast } from '../components/shared/Toast';
 import { formatCurrency } from '../utils/format';
+import { useAuth } from '../context/AuthContext';
+import { can } from '../utils/permissions';
 
 interface StaffMember {
   id: number; staff_code: string; full_name: string; role: string;
@@ -22,6 +24,7 @@ interface SummaryData {
 const emptyForm = { full_name: '', role: '', mobile_no: '', date_of_joining: '', monthly_salary: '', is_active: 1, create_login: false, username: '', password: '', disable_login: false };
 
 export default function Staff() {
+  const { user } = useAuth();
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -111,13 +114,15 @@ export default function Staff() {
           <p className="text-on-surface-variant font-medium mt-1">Global Workforce Registry</p>
         </div>
         <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-          <Link
-            to="/staff-ledger"
-            className="bg-slate-800 hover:bg-slate-900 text-yellow-300 px-5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all shadow-md active:scale-[0.98] w-full sm:w-auto justify-center"
-          >
-            <span className="material-symbols-outlined text-lg">menu_book</span>
-            Staff Ledger
-          </Link>
+          {can(user, 'perm_payroll') && (
+            <Link
+              to="/staff-ledger"
+              className="bg-slate-800 hover:bg-slate-900 text-yellow-300 px-5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all shadow-md active:scale-[0.98] w-full sm:w-auto justify-center"
+            >
+              <span className="material-symbols-outlined text-lg">menu_book</span>
+              Staff Ledger
+            </Link>
+          )}
           <button
             onClick={() => setModal({ mode: 'add', data: { ...emptyForm } })}
             className="bg-primary hover:bg-primary/90 text-white px-5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all shadow-md shadow-primary/20 active:scale-[0.98] w-full sm:w-auto justify-center"

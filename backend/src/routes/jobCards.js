@@ -3137,14 +3137,14 @@ async function renderInvoiceHtml(req, res) {
     <div class="summary-container">
       <!-- Left Box: Bank Details -->
       <div class="bank-details-box">
-        <div class="bank-info">
+        ${(BRAND.bankAccount || BRAND.bankName) ? `<div class="bank-info">
           <p class="bank-info-title">🏦 Bank Account Details</p>
-          <strong>A/C Name:</strong> ${BRAND.name}<br />
-          <strong>A/C No:</strong> ${BRAND.bankAccount}<br />
-          <strong>IFSC Code:</strong> ${BRAND.bankIfsc}<br />
-          <strong>Bank:</strong> ${BRAND.bankName}
-        </div>
-        <div class="qr-container">
+          <strong>A/C Name:</strong> ${escHtml(BRAND.name)}<br />
+          ${BRAND.bankAccount ? `<strong>A/C No:</strong> ${escHtml(BRAND.bankAccount)}<br />` : ''}
+          ${BRAND.bankIfsc ? `<strong>IFSC Code:</strong> ${escHtml(BRAND.bankIfsc)}<br />` : ''}
+          ${BRAND.bankName ? `<strong>Bank:</strong> ${escHtml(BRAND.bankName)}` : ''}
+        </div>` : ''}
+        ${BRAND.upiId ? `<div class="qr-container">
           <img
             src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=${encodeURIComponent(
               `upi://pay?pa=${BRAND.upiId}&pn=${encodeURIComponent(BRAND.name)}&am=${balanceValue > 0 ? balanceValue : grandTotal}&cu=INR`
@@ -3152,7 +3152,7 @@ async function renderInvoiceHtml(req, res) {
             alt="UPI QR Code"
           />
           <span class="qr-text">Scan to Pay via UPI</span>
-        </div>
+        </div>` : ''}
       </div>
 
       <table class="grand-summary">

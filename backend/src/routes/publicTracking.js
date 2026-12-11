@@ -6,6 +6,15 @@ const router = express.Router();
 // ── NO AUTH MIDDLEWARE — This is a PUBLIC route ──
 
 // ═══════════════════════════════════════════════════════════════
+// GET /api/public/brand — garage name, address, bank and printed terms
+// (all of it is printed on documents customers receive anyway)
+// ═══════════════════════════════════════════════════════════════
+router.get('/brand', (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.json({ data: require('../utils/brand').publicBrand() });
+});
+
+// ═══════════════════════════════════════════════════════════════
 // GET /api/public/job-card/:token — Public job card tracking
 // ═══════════════════════════════════════════════════════════════
 router.get('/job-card/:token', async (req, res) => {

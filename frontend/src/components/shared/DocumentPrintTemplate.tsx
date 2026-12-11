@@ -132,7 +132,7 @@ export const DocumentPrintTemplate: React.FC<DocumentPrintData> = ({
           </div>
         </div>
         <div style={{ textAlign: 'right', fontSize: 10, opacity: 0.9, marginLeft: 16 }}>
-          <p style={{ margin: 0 }}><strong>Phone:</strong> {businessInfo.phone} | {BRAND.phone2}</p>
+          <p style={{ margin: 0 }}><strong>Phone:</strong> {[businessInfo.phone, BRAND.phone2].filter(Boolean).join(' | ')}</p>
           <p style={{ margin: '2px 0 0' }}><strong>Email:</strong> {businessInfo.email}</p>
           <p style={{ margin: '2px 0 0' }}>
             <strong>GSTIN:</strong> {businessInfo.gstin}

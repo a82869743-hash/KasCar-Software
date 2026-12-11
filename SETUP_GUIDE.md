@@ -98,16 +98,18 @@ The phone camera (photos, walk-around video, barcode scan) also needs HTTPS.
 5. **Campaigns:** the share button on an offer makes a WhatsApp campaign with the offer text. In a new campaign you can also add an offer to the message, and send it to **Open enquiries**.
 6. **Who can see it:** Super Admin → Roles has a new **Leads & Enquiries** permission. Making and changing offers needs **Access System Settings**.
 
-## Step 5: Rebrand (name, address, bank details)
-1. Edit **two files** with the client's details:
-   - `frontend/src/config/brand.ts`
-   - `backend/src/config/brand.js`
+## Step 5: Your details, prices and printed terms (no rebuild needed)
+Everything here is typed into the app as admin. It shows on printed job cards, estimates and invoices, the sidebar, the login page and WhatsApp / SMS messages as soon as you save. Open pages pick it up after a refresh.
 
-   These hold: name, city, address, phones, email, GSTIN, bank account, IFSC, bank name, UPI ID and SMS sender ID.
-2. Rebuild the frontend: `cd frontend`, then `npm install`, then `npm run build`. Upload the new `dist` folder.
-3. Re-upload the `backend/src` folder and restart the app.
+1. **Garage details:** Super Admin → **Business Profile & Settings** → *Company Details*. Name, GSTIN, phone, second phone, email, address, city, state and state code.
+2. **Bank and UPI:** the *Bank & UPI* box. Bank name, account number, IFSC and UPI ID. The UPI ID makes the "Scan to pay" QR on invoices. Leave a box empty to leave it off.
+3. **Logo:** the *Logo* box. PNG, JPG or WEBP under 2 MB; it is saved as soon as you pick it.
+4. **Printed terms:** the *Printed Terms & Footer* box. One term per line for job cards / estimates and for invoices. Write `{name}` for the garage name and `{city}` for the city. Empty a box to print no terms. The footer line replaces the "address | phones | email" line at the bottom of job cards.
+5. Press **Save Live Overrides**.
+6. **Service and parts prices:** Super Admin → **Service Catalog** → **Import price list**. Copy the rows from Excel or Google Sheets and paste them, or choose a CSV file. Columns: Name, Price, Type (labour / part), Category, GST %, HSN. Only Name and Price are needed. With a heading row the columns can be in any order. Press **Check** to see what will be added or changed, then **Save**. Names already in the list get the new price. Nothing is deleted.
+7. **Wash and detailing prices:** Super Admin → **Wash & Detailing Prices** → **Import price list**, the same way. Columns: Name, Hatch, Sedan, SUV, Luxury, Type (wash / detailing / coating / interior / other), Includes, Minutes.
 
-The name, address, phone and GSTIN can also be changed later from the app's **Settings** page, which overrides brand.ts on printed documents. Sidebar, login page, WhatsApp/SMS text and bank details come from the brand files.
+The SMS sender ID and SMS wording are set under **Settings → SMS** (they must match what the DLT portal approved). The starting values, used until something is saved in the app, are in `frontend/src/config/brand.ts` and `backend/src/config/brand.js`; there is no need to edit them.
 
 ## Changing the colours
 - Main theme: `frontend/tailwind.config.js`. The `copper` scale at the top is the brand colour (main shade `600: '#A85631'`), and `primary` holds the same value.

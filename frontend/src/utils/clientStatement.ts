@@ -86,7 +86,7 @@ export function printStatement(st: Statement, business?: { name?: string; addres
     ${st.totals.previous_balance > 0 ? `<tr><td>Previous balance (${st.previous_rows.length} earlier bill(s))</td><td class="n">${esc(formatCurrency(st.totals.previous_balance))}</td></tr>` : ''}
     <tr class="due"><td>Total due</td><td class="n">${esc(formatCurrency(st.totals.total_due))}</td></tr>
   </table>
-  <div class="pay"><b>Payment details</b> — ${esc(BRAND.bankName)} · A/c ${esc(BRAND.bankAccount)} · IFSC ${esc(BRAND.bankIfsc)} · UPI ${esc(BRAND.upiId)}<br/>
+  <div class="pay"><b>Payment details</b> — ${[BRAND.bankName, BRAND.bankAccount && `A/c ${BRAND.bankAccount}`, BRAND.bankIfsc && `IFSC ${BRAND.bankIfsc}`, BRAND.upiId && `UPI ${BRAND.upiId}`].filter(Boolean).map((x) => esc(String(x))).join(' · ')}<br/>
     Please mention statement no. <b>${esc(st.statement_no || '')}</b> with your payment.</div>
   <p class="noprint" style="text-align:center;margin-top:20px"><button onclick="window.print()">Print / Save as PDF</button></p>
 </body></html>`);

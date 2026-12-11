@@ -8,6 +8,9 @@ const { todayLocal } = require('../utils/dates');
 const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').denyTechnician);
+// The list of names (for tabs) is used on other pages too; the money needs payroll access.
+const payrollPerm = require('../middleware/permissions').requirePerm('perm_payroll');
+router.use((req, res, next) => (req.method === 'GET' && req.path === '/tabs' ? next() : payrollPerm(req, res, next)));
 
 // Helper to format date string to YYYY-MM-DD
 function formatDate(d) {
