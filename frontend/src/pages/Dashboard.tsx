@@ -97,6 +97,7 @@ export default function Dashboard() {
   const [search, setSearch] = useState('');
   const [bookingsToday, setBookingsToday] = useState<any>(null);
   const [lowStockAlerts, setLowStockAlerts] = useState<any[]>([]);
+  const [leadsDue, setLeadsDue] = useState<{ data: { id: number; customer_name: string; mobile_no: string; car_model: string | null; service_interest: string | null; next_followup_date: string }[]; count: number; overdue: number } | null>(null);
   const navigate = useNavigate();
 
   // FAB / Modal States
@@ -122,12 +123,14 @@ export default function Dashboard() {
       api.get('/staff').catch(() => ({ data: { data: [] } })),
       api.get('/advance-bookings/today').catch(() => ({ data: { total: 0, pending: 0, confirmed: 0, arrived: 0, upcoming: [] } })),
       api.get('/parts/low-stock-alerts').catch(() => ({ data: { alerts: [], count: 0 } })),
-    ]).then(([dashRes, jobsRes, staffRes, bookingsRes, lowStockRes]) => {
+      api.get('/leads/due').catch(() => ({ data: null })),
+    ]).then(([dashRes, jobsRes, staffRes, bookingsRes, lowStockRes, leadsRes]) => {
       setData(dashRes.data);
       setJobs(jobsRes.data.data);
       setStaffList(staffRes.data.data || []);
       setBookingsToday(bookingsRes.data);
       setLowStockAlerts(lowStockRes.data.alerts || []);
+      setLeadsDue(leadsRes.data);
     }).catch(console.error)
       .finally(() => setLoading(false));
   }, []);
@@ -364,6 +367,49 @@ export default function Dashboard() {
           )}
         </div>
       </motion.div>
+
+      {/* ═══ Enquiries to follow up today ═══ */}
+      {!loading && leadsDue && leadsDue.count > 0 && (
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.25 }}
+          className="bg-white rounded-xl shadow-sm overflow-hidden border border-primary/15"
+        >
+          <div className="px-6 py-4 border-b border-primary/10 flex items-center justify-between bg-primary/5">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 bg-primary/10 rounded-xl flex items-center justify-center">
+                <span className="material-symbols-outlined text-primary">person_search</span>
+              </div>
+              <div>
+                <h3 className="font-headline font-extrabold text-on-surface text-sm">Enquiries to call today</h3>
+                <p className="text-[10px] text-primary font-bold">{leadsDue.count} to follow up{leadsDue.overdue ? ` · ${leadsDue.overdue} late` : ''}</p>
+              </div>
+            </div>
+            <button
+              onClick={() => navigate('/leads')}
+              className="text-[10px] uppercase tracking-widest font-bold text-primary hover:opacity-80 transition-colors flex items-center gap-1"
+            >
+              Open leads <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
+            </button>
+          </div>
+          <div className="px-6 py-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {leadsDue.data.slice(0, 6).map((l) => {
+              const late = l.next_followup_date.slice(0, 10) < new Date().toLocaleDateString('sv-SE');
+              return (
+                <div key={l.id} className="flex items-center gap-3 p-3 rounded-xl border border-black/5 bg-surface-container-low/40">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold text-on-surface truncate">{l.customer_name}</p>
+                    <p className="text-[10px] text-on-surface-muted truncate">{[l.car_model, l.service_interest].filter(Boolean).join(' · ') || l.mobile_no}</p>
+                  </div>
+                  {late && <span className="text-[9px] font-bold uppercase text-red-600">Late</span>}
+                  <a href={`tel:${l.mobile_no}`} className="p-2 rounded-lg text-primary hover:bg-primary/10" title={`Call ${l.mobile_no}`}><span className="material-symbols-outlined text-lg">call</span></a>
+                </div>
+              );
+            })}
+          </div>
+        </motion.section>
+      )}
 
       {/* ═══ Section 3.5: Low Stock Inventory Alerts ═══ */}
       {!loading && lowStockAlerts.length > 0 && (

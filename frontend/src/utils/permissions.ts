@@ -2,7 +2,7 @@
 export type PermKey =
   | 'perm_create_job_card' | 'perm_delete_invoice' | 'perm_view_accounts' | 'perm_view_payments'
   | 'perm_edit_estimate' | 'perm_inventory' | 'perm_customer' | 'perm_reports' | 'perm_settings'
-  | 'perm_attendance' | 'perm_payroll' | 'perm_expenses' | 'perm_vendors';
+  | 'perm_attendance' | 'perm_payroll' | 'perm_expenses' | 'perm_vendors' | 'perm_leads';
 
 export type Permissions = Partial<Record<PermKey, number | boolean>>;
 
@@ -23,6 +23,7 @@ const PAGE_PERMS: [string, PermKey][] = [
   ['/salary', 'perm_payroll'],
   ['/expenses', 'perm_expenses'],
   ['/vendors', 'perm_vendors'],
+  ['/leads', 'perm_leads'],
   ['/data-import', 'perm_settings'],
   ['/settings/sms', 'perm_settings'],
 ];

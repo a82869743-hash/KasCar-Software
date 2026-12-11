@@ -14,6 +14,7 @@ import { JOB_CATEGORY_PRESETS } from './JobCardNew';
 import { BRAND } from '../config/brand';
 import WarrantyPanel from '../components/WarrantyPanel';
 import VehicleChecksPanel from '../components/VehicleChecksPanel';
+import OfferBox, { type OfferLine } from '../components/OfferBox';
 interface Service {
   id?: number;
   _uid?: string;
@@ -986,6 +987,38 @@ export default function JobCardEdit() {
 
 
 
+
+  // ─── Offers: the line value before discount and GST, and setting a discount % on lines ───
+  const isNonGstJob = () => !!(job?.completion_type === 'estimate' || (job?.invoice && (job.invoice.gst_percent === undefined || job.invoice.gst_percent === null)));
+  const lineTaxPct = (s: Service) => (isNonGstJob() ? 0 : s.tax_pct === '' ? (s.item_type === 'labour' ? 0 : 18) : (Number(s.tax_pct) || 0));
+  const lineBase = (s: Service) => {
+    const tax = lineTaxPct(s);
+    const rate = Number(s.rate) || 0;
+    const baseRate = s.price_type === 'mrp' && tax > 0 ? rate / (1 + tax / 100) : rate;
+    return Math.round((Number(s.qty) || 0) * baseRate * 100) / 100;
+  };
+  const offerLines = (): OfferLine[] => servicesRef.current.map((s, idx) => ({
+    idx, service_name: s.service_name, item_type: s.item_type, base: lineBase(s), pct: Number(s.discount_pct) || 0,
+  }));
+  const setOfferDiscounts = (changes: { idx: number; pct: number; name: string }[]) => {
+    const list = [...servicesRef.current];
+    for (const c of changes) {
+      let i = c.idx;
+      if (!list[i] || list[i].service_name !== c.name) i = list.findIndex((x) => x.service_name === c.name);
+      if (i < 0) continue;
+      const item = { ...list[i], discount_pct: c.pct };
+      if (item.qty !== '' && item.rate !== '') {
+        // same sums as typing the discount in the line's Disc % box
+        item.amount = parseFloat((lineBase(item) * (1 - c.pct / 100)).toFixed(2));
+        const tax = lineTaxPct(item);
+        item.tax_amount = tax > 0 ? parseFloat((item.amount * tax / 100).toFixed(2)) : 0;
+      }
+      list[i] = item;
+    }
+    servicesRef.current = list;
+    setServices(list);
+    autoSave(list, concernsRef.current);
+  };
 
   const subtotal = services.reduce((sum, s) => sum + (Number(s.amount) || 0), 0) + (parseFloat(jobCategoryAmount) || 0);
   const totalTax = services.reduce((sum, s) => sum + (Number(s.tax_amount) || 0), 0) + ((parseFloat(jobCategoryAmount) || 0) * (parseFloat(jobCategoryGstPct) || 0) / 100);
@@ -2359,8 +2392,9 @@ export default function JobCardEdit() {
 
       {/* ═══ Service Totals ═══ */}
       <div className="glass-card-solid overflow-hidden mb-6">
-        <div className="px-6 py-6 bg-gray-50/50 flex justify-end">
-          <div className="w-72 space-y-3">
+        <div className="px-6 py-6 bg-gray-50/50 flex flex-wrap justify-between gap-6">
+          <OfferBox jobId={Number(id)} locked={['delivered', 'invoiced', 'done', 'cancelled'].includes(job.status)} lines={offerLines} setDiscounts={setOfferDiscounts} />
+          <div className="w-72 space-y-3 ml-auto">
             <div className="flex justify-between text-sm">
               <span className="text-on-surface-muted font-bold uppercase tracking-widest text-xs">Subtotal</span>
               <span className="font-bold font-mono text-on-surface">{formatCurrency(subtotal)}</span>

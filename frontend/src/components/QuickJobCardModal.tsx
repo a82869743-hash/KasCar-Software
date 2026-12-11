@@ -28,11 +28,13 @@ interface SelectedService {
 }
 
 interface Props {
+  /** Opened from an enquiry on the Leads page: fills in the customer and marks the enquiry converted */
+  leadId?: number | null;
   onClose: () => void;
   onCreated: (data: { id: number; job_no: string; tracking_url: string; public_token: string }) => void;
 }
 
-export default function QuickJobCardModal({ onClose, onCreated }: Props) {
+export default function QuickJobCardModal({ leadId = null, onClose, onCreated }: Props) {
   const [quickServices, setQuickServices] = useState<QuickService[]>([]);
   const [selectedServices, setSelectedServices] = useState<SelectedService[]>([]);
   const [carSize, setCarSize] = useState<CarSize | ''>('');
@@ -66,6 +68,17 @@ export default function QuickJobCardModal({ onClose, onCreated }: Props) {
   const [fuelLevel, setFuelLevel] = useState<'Empty' | '1/4' | '1/2' | '3/4' | 'Full'>('1/2');
   const [chargingPct, setChargingPct] = useState('80');
   const [odometer, setOdometer] = useState('');
+
+  useEffect(() => {
+    if (!leadId) return;
+    api.get(`/leads/${leadId}`).then((r) => {
+      const l = r.data;
+      setOwnerName(l.customer_name || '');
+      setMobile(l.mobile_no || '');
+      if (l.reg_no) setRegNo(l.reg_no);
+      if (l.car_model) setCarName(l.car_model);
+    }).catch(() => {});
+  }, [leadId]);
 
   // Auto-fill suggestions state
   const [suggestions, setSuggestions] = useState<any[]>([]);
@@ -205,7 +218,8 @@ export default function QuickJobCardModal({ onClose, onCreated }: Props) {
         services: selectedServices,
         custom_service: customService.trim(),
         custom_service_rate: customRate,
-        save_custom_service: saveCustomService
+        save_custom_service: saveCustomService,
+        lead_id: leadId || undefined
       });
       showToast(`Quick job ${res.data.job_no} created!`, 'success');
       onCreated(res.data);

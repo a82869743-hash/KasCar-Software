@@ -107,7 +107,8 @@ const emptyRoleForm = {
   perm_attendance: 1,
   perm_payroll: 1,
   perm_expenses: 1,
-  perm_vendors: 1
+  perm_vendors: 1,
+  perm_leads: 1
 };
 
 export default function SuperAdmin() {
@@ -1425,6 +1426,7 @@ export default function SuperAdmin() {
                         <th className="py-4 px-3 text-center">Payroll</th>
                         <th className="py-4 px-3 text-center">Expenses</th>
                         <th className="py-4 px-3 text-center">Vendors</th>
+                        <th className="py-4 px-3 text-center">Leads</th>
                         <th className="py-4 px-5 text-right">Actions</th>
                       </tr>
                     </thead>
@@ -1507,6 +1509,11 @@ export default function SuperAdmin() {
                               <td className="px-3 py-4 text-center">
                                 <span className={`material-symbols-outlined text-lg ${r.perm_vendors === 0 ? 'text-slate-300' : 'text-emerald-500'}`}>
                                   {r.perm_vendors === 0 ? 'cancel' : 'check_circle'}
+                                </span>
+                              </td>
+                              <td className="px-3 py-4 text-center">
+                                <span className={`material-symbols-outlined text-lg ${r.perm_leads === 0 ? 'text-slate-300' : 'text-emerald-500'}`}>
+                                  {r.perm_leads === 0 ? 'cancel' : 'check_circle'}
                                 </span>
                               </td>
                               <td className="px-5 py-4 text-right">
@@ -1994,6 +2001,7 @@ export default function SuperAdmin() {
                   { key: 'perm_payroll', label: 'Payroll, Salaries & Advances' },
                   { key: 'perm_expenses', label: 'Expenses Tracker' },
                   { key: 'perm_vendors', label: 'Vendors & Vendor Payments' },
+                  { key: 'perm_leads', label: 'Leads & Enquiries' },
                 ].map(({ key, label }) => (
                   <label key={key} className="flex items-center gap-3 p-3 border border-slate-100 hover:bg-slate-50/50 rounded-xl cursor-pointer transition-colors">
                     <input

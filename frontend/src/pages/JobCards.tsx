@@ -268,6 +268,7 @@ export default function JobCards() {
   const activeStatus = searchParams.get('status') || 'all';
   const navigate = useNavigate();
   const [showQuickModal, setShowQuickModal] = useState(false);
+  const [quickLeadId, setQuickLeadId] = useState<number | null>(null);
   const [trackingData, setTrackingData] = useState<{ id: number; job_no: string; tracking_url: string; public_token: string } | null>(null);
 
   // Job Card Viewer Modal State
@@ -426,9 +427,11 @@ export default function JobCards() {
 
   useEffect(() => {
     if (searchParams.get('quick') === 'true') {
+      setQuickLeadId(Number(searchParams.get('lead')) || null);
       setShowQuickModal(true);
       const newParams = new URLSearchParams(searchParams);
       newParams.delete('quick');
+      newParams.delete('lead');
       setSearchParams(newParams, { replace: true });
     }
   }, [searchParams, setSearchParams]);
@@ -785,9 +788,11 @@ export default function JobCards() {
       {/* ── Quick Job Card Modal ── */}
       {showQuickModal && (
         <QuickJobCardModal
-          onClose={() => setShowQuickModal(false)}
+          leadId={quickLeadId}
+          onClose={() => { setShowQuickModal(false); setQuickLeadId(null); }}
           onCreated={(data) => {
             setShowQuickModal(false);
+            setQuickLeadId(null);
             showToast(`Quick Job Card ${data.job_no} created!`, 'success');
             navigate(`/job-cards/${data.id}/edit`);
           }}

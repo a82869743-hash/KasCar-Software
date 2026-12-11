@@ -36,6 +36,9 @@ const DEFAULTS = {
   // Inventory
   inv_alert_enabled: 'false', // daily WhatsApp list of low-stock parts
   inv_alert_mobile: '',
+  // Leads
+  lead_alert_enabled: 'false', // daily WhatsApp list of lead follow-ups due
+  lead_alert_mobile: '',
 };
 
 async function getSettings(prefix) {

@@ -13,6 +13,8 @@ const jobMessages = require('../utils/jobMessages');
 const { agentConfigured } = require('../utils/automation');
 const { upsertCompanyRecord } = require('./companies');
 const { todayLocal } = require('../utils/dates');
+const { linkLeadToJob } = require('../utils/leads');
+const { refreshOfferDiscount } = require('../utils/offers');
 const { useOnJob } = require('../utils/stock');
 const { gate: checksGate, gateError: checksGateError } = require('../utils/vehicleChecks');
 
@@ -181,6 +183,7 @@ async function syncAutoPayment(conn, jobCard, remarkPrefix, ledgerKind, total) {
 }
 
 async function recalculateJobCardTotals(jobCardId, conn = db) {
+  await refreshOfferDiscount(jobCardId, conn);
   // 1. Fetch job card
   const [jobRows] = await conn.query('SELECT * FROM job_cards WHERE id = ?', [jobCardId]);
   if (jobRows.length === 0) return;
@@ -1056,6 +1059,8 @@ router.post('/', requirePerm('perm_create_job_card'), async (req, res) => {
     conn.release();
     // Jobs opened from now on need the vehicle checks (older jobs are never blocked)
     db.query('UPDATE job_cards SET checks_required = 1 WHERE id = ?', [jobId]).catch((e) => console.warn('checks_required:', e.message));
+    // The enquiry this job came from (or an open one with the same number) is now converted
+    linkLeadToJob({ leadId: Number(req.body.lead_id) || null, mobile: mobile_no, jobId, jobNo: job_no, userId: req.user?.id });
     jobMessages.onJobCreated(jobId, req.user?.id);
 
     // Non-blocking SMS — Job Card Opened

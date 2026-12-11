@@ -105,6 +105,8 @@ app.use('/api/payroll', require('./routes/payroll'));
 app.use('/api/expenses', require('./routes/expenses'));
 app.use('/api/vendors', require('./routes/vendors'));
 app.use('/api/vehicle-checks', require('./routes/vehicleChecks'));
+app.use('/api/leads', require('./routes/leads'));
+app.use('/api/offers', require('./routes/offers'));
 
 // ── Public routes (NO auth) ──
 app.use('/api/public', require('./routes/publicTracking'));
@@ -138,8 +140,12 @@ app.listen(PORT, () => {
     .catch((err) => console.error('Phase 1 schema update failed:', err.message))
     .then(() => require('./utils/schemaPhase2').ensurePhase2Schema())
     .then(() => console.log('Vehicle checks / stock tables ready'))
-    .catch((err) => console.error('Phase 2 schema update failed:', err.message));
+    .catch((err) => console.error('Phase 2 schema update failed:', err.message))
+    .then(() => require('./utils/schemaPhase3').ensurePhase3Schema())
+    .then(() => console.log('Leads / offers tables ready'))
+    .catch((err) => console.error('Phase 3 schema update failed:', err.message));
   require('./utils/stockAlerts').startStockAlerts();
+  require('./utils/leadAlerts').startLeadAlerts();
   require('./utils/reminderSender').startReminderSender();
 });
 // Nodemon trigger comment

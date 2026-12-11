@@ -1,0 +1,133 @@
+// Phase 3 tables and columns: leads (enquiries) with follow-ups, offers and their use on job cards.
+// Runs once at start-up; only adds what is missing, never drops anything.
+// crm_leads and crm_followups already exist and the WhatsApp agent writes to them, so their
+// old columns and status values are kept as they are.
+const db = require('../config/db');
+
+const T = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
+
+async function columns(table) {
+  const [rows] = await db.query(
+    'SELECT COLUMN_NAME c, COLUMN_TYPE t FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+    [table]
+  );
+  return Object.fromEntries(rows.map((r) => [r.c, r.t]));
+}
+
+async function addColumns(table, defs) {
+  const have = await columns(table);
+  for (const [name, def] of defs) {
+    if (!have[name]) await db.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${name}\` ${def}`);
+  }
+}
+
+async function addIndex(table, name, cols) {
+  const [idx] = await db.query(`SHOW INDEX FROM \`${table}\` WHERE Key_name = ?`, [name]);
+  if (!idx.length) await db.query(`ALTER TABLE \`${table}\` ADD KEY ${name} (${cols})`);
+}
+
+const LEAD_STATUSES = ['new', 'contacted', 'quoted', 'scheduled', 'converted', 'lost'];
+
+const TABLES = [
+  // Same definitions as the original database, for installs that never had them
+  `CREATE TABLE IF NOT EXISTS crm_leads (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_name VARCHAR(150) NOT NULL,
+    mobile_no VARCHAR(15) NOT NULL,
+    reg_no VARCHAR(20) DEFAULT NULL,
+    car_model VARCHAR(100) DEFAULT NULL,
+    source VARCHAR(50) DEFAULT 'manual',
+    lead_status ENUM(${LEAD_STATUSES.map((s) => `'${s}'`).join(',')}) DEFAULT 'new',
+    notes TEXT DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  ) ${T}`,
+  // Lead history: calls, WhatsApp messages, visits, notes, status changes
+  `CREATE TABLE IF NOT EXISTS crm_followups (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    lead_id INT DEFAULT NULL,
+    job_card_id INT DEFAULT NULL,
+    followup_date DATE NOT NULL,
+    followup_type VARCHAR(50) DEFAULT 'call',
+    notes TEXT DEFAULT NULL,
+    status ENUM('pending','completed','cancelled') DEFAULT 'pending',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  ) ${T}`,
+  // Offers: flat or % off, for a date range, on all work, labour, parts or chosen services
+  `CREATE TABLE IF NOT EXISTS offers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(120) NOT NULL,
+    code VARCHAR(30) NULL,
+    description VARCHAR(500) NULL,
+    discount_type VARCHAR(10) NOT NULL DEFAULT 'percent',
+    value DECIMAL(10,2) NOT NULL DEFAULT 0,
+    max_discount DECIMAL(10,2) NULL,
+    min_bill DECIMAL(10,2) NULL,
+    applies_to VARCHAR(20) NOT NULL DEFAULT 'all',
+    services LONGTEXT NULL,
+    valid_from DATE NULL,
+    valid_to DATE NULL,
+    usage_limit INT NULL,
+    per_customer_limit INT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_by INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_offer_code (code)
+  ) ${T}`,
+  // Each time an offer is put on a job card. One applied offer per job card at a time.
+  `CREATE TABLE IF NOT EXISTS offer_redemptions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    offer_id INT NOT NULL,
+    job_card_id INT NOT NULL,
+    customer_mobile VARCHAR(15) NULL,
+    base_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    discount_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    line_detail LONGTEXT NULL,
+    status VARCHAR(10) NOT NULL DEFAULT 'applied',
+    applied_by INT NULL,
+    applied_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    removed_by INT NULL,
+    removed_at DATETIME NULL,
+    KEY idx_redeem_offer (offer_id),
+    KEY idx_redeem_job (job_card_id),
+    KEY idx_redeem_mobile (customer_mobile)
+  ) ${T}`,
+];
+
+async function ensurePhase3Schema() {
+  for (const sql of TABLES) await db.query(sql);
+
+  // 'quoted' is new; the WhatsApp agent only uses new / contacted / scheduled
+  const leadCols = await columns('crm_leads');
+  if (leadCols.lead_status && !leadCols.lead_status.includes("'quoted'")) {
+    await db.query(`ALTER TABLE crm_leads MODIFY lead_status ENUM(${LEAD_STATUSES.map((s) => `'${s}'`).join(',')}) DEFAULT 'new'`);
+  }
+  await addColumns('crm_leads', [
+    ['service_interest', 'VARCHAR(150) NULL'],
+    ['quoted_amount', 'DECIMAL(10,2) NULL'],
+    ['next_followup_date', 'DATE NULL'],
+    ['assigned_staff_id', 'INT NULL'],
+    ['lost_reason', 'VARCHAR(255) NULL'],
+    ['booking_id', 'INT NULL'],
+    ['job_card_id', 'INT NULL'],
+    ['converted_at', 'DATETIME NULL'],
+    ['last_contact_at', 'DATETIME NULL'],
+    ['offer_id', 'INT NULL'],
+    ['created_by', 'INT NULL'],
+  ]);
+  await addIndex('crm_leads', 'idx_leads_status', 'lead_status');
+  await addIndex('crm_leads', 'idx_leads_followup', 'next_followup_date');
+  await addIndex('crm_leads', 'idx_leads_mobile', 'mobile_no');
+  await addColumns('crm_followups', [['created_by', 'INT NULL']]);
+  await addIndex('crm_followups', 'idx_followup_lead', 'lead_id');
+
+  // Leads page permission: roles that can manage customers start with it
+  const roleCols = await columns('roles');
+  if (Object.keys(roleCols).length && !roleCols.perm_leads) {
+    await db.query('ALTER TABLE roles ADD COLUMN `perm_leads` TINYINT(1) NOT NULL DEFAULT 1');
+    if (roleCols.perm_customer) await db.query('UPDATE roles SET perm_leads = perm_customer');
+  }
+}
+
+module.exports = { ensurePhase3Schema, LEAD_STATUSES };

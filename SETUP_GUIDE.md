@@ -8,7 +8,7 @@ Colour theme: **copper, charcoal and white**.
 |---|---|
 | `GarageGMS_frontend.zip` | The website (upload to `public_html`) |
 | `GarageGMS_backend.zip` | The server (Node.js app) |
-| `GarageGMS_database.sql` | Empty database: all 71 tables, the 3 user roles, a list of car makes/models, and one admin login |
+| `GarageGMS_database.sql` | Empty database: all 73 tables, the 3 user roles, a list of car makes/models, and one admin login |
 | `GarageGMS_source.zip` | Full source code, used to rebrand and rebuild |
 
 ## First login
@@ -89,6 +89,14 @@ The phone camera (photos, walk-around video, barcode scan) also needs HTTPS.
 5. **Wash and detailing prices:** Super Admin → **Wash & Detailing Prices**. Give each package a price for hatchback, sedan, SUV and luxury cars. The quick job card fills in the price for the car size picked.
 6. **Stock:** Parts Inventory → **Stock in** for goods received (supplier, bill number, price, paid now or on credit; credit bills appear under Vendors). **Scan** reads a barcode or QR code with the phone camera, or with a USB scanner. Every change in stock is listed under **Stock history**, including the parts used on each job.
 7. **Low-stock alert:** Parts Inventory → **Alerts**. Enter the WhatsApp number and turn it on. Parts at or below their minimum are sent once a day after 9:30 am and also show on the dashboard.
+
+## Step 4c: Leads and offers
+1. **Leads:** every enquiry (walk-in, phone call, WhatsApp, Instagram, Google…) goes on the Leads page with a next follow-up date. **To follow up** lists who to call, late ones first, and the dashboard shows today's list. After each call, press **Note a call / message**, write what they said and pick the next date. From an enquiry you can **Book a visit** (it goes into Advance Bookings), **Make job card** (the form is filled in) or **Mark lost** with the reason. Enquiries from the WhatsApp assistant appear here by themselves.
+2. **Converted:** when a job card is opened for an enquiry's mobile number, the enquiry is marked converted on its own. The **Report** tab shows enquiries, conversions and lost reasons by source and by staff.
+3. **Daily reminder:** Leads → **Daily reminder**. Enter the WhatsApp number and turn it on; the day's follow-up list is sent after 9:30 am.
+4. **Offers:** Offers → **New offer**. % or ₹ off, on the whole bill, labour, parts or chosen services, with dates, a minimum bill and use limits. On a job card, pick the offer (or type its code) under the totals and press **Apply offer**: it becomes the line discount, so GST is worked out on the discounted price. The **Usage report** tab shows how often each offer was used and the discount given.
+5. **Campaigns:** the share button on an offer makes a WhatsApp campaign with the offer text. In a new campaign you can also add an offer to the message, and send it to **Open enquiries**.
+6. **Who can see it:** Super Admin → Roles has a new **Leads & Enquiries** permission. Making and changing offers needs **Access System Settings**.
 
 ## Step 5: Rebrand (name, address, bank details)
 1. Edit **two files** with the client's details:

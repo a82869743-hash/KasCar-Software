@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api/axios';
 import AnimatedPage from '../components/shared/AnimatedPage';
@@ -795,6 +795,21 @@ export default function JobCardNew() {
 
   // Concerns
   const [concerns, setConcerns] = useState<string[]>(() => getDraftValue('concerns', []));
+
+  // Opened from an enquiry (Leads page): fill in what the enquiry already has
+  const [searchParams] = useSearchParams();
+  const leadId = Number(searchParams.get('lead')) || null;
+  const [fromLead, setFromLead] = useState<{ customer_name: string; service_interest: string | null } | null>(null);
+  useEffect(() => {
+    if (!leadId) return;
+    api.get(`/leads/${leadId}`).then((r) => {
+      const l = r.data;
+      setFromLead({ customer_name: l.customer_name, service_interest: l.service_interest });
+      setCustomer((c) => ({ ...c, customer_name: c.customer_name || l.customer_name || '', mobile_no: c.mobile_no || l.mobile_no || '' }));
+      setVehicle((v) => ({ ...v, reg_no: v.reg_no || l.reg_no || '', model: v.model || l.car_model || '' }));
+      if (l.service_interest) setConcerns((cs) => (cs.includes(l.service_interest) ? cs : [...cs, l.service_interest]));
+    }).catch(() => showToast('Could not load the enquiry', 'error'));
+  }, [leadId]);
   const [newConcern, setNewConcern] = useState('');
   const [concernPresets, setConcernPresets] = useState<{id:number; concern_text:string; category:string}[]>([]);
 
@@ -1104,6 +1119,7 @@ export default function JobCardNew() {
         job_category_gst_pct: 18.00,
         spare_wheel: spareWheel ? 1 : 0,
         pointers: pointers || null,
+        lead_id: leadId || undefined,
       };
 
       if (advancePayment.enabled && parseFloat(advancePayment.amount) > 0) {
@@ -1197,6 +1213,7 @@ export default function JobCardNew() {
             </button>
             <h2 className="text-3xl font-extrabold font-headline tracking-tight text-on-surface">Create New Job Card</h2>
             <p className="text-slate-500 font-medium">Step {step + 1}: {steps[step].label}</p>
+            {fromLead && <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-primary/10 text-primary"><span className="material-symbols-outlined text-sm">person_search</span>From enquiry: {fromLead.customer_name}{fromLead.service_interest ? ` · ${fromLead.service_interest}` : ''}</p>}
           </div>
           <div className="flex items-center gap-2">
             {/* Draft state indicators removed per user request */}

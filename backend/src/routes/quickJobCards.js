@@ -321,6 +321,7 @@ router.post('/', require('../middleware/permissions').requirePerm('perm_create_j
     await conn.commit();
     const size = SIZES.includes(req.body.car_size) ? req.body.car_size : null;
     db.query('UPDATE job_cards SET checks_required = 1, car_size = ? WHERE id = ?', [size, jobId]).catch((e) => console.warn('quick job checks:', e.message));
+    require('../utils/leads').linkLeadToJob({ leadId: Number(req.body.lead_id) || null, mobile, jobId, jobNo: job_no, userId: req.user?.id });
     require('../utils/jobMessages').onJobCreated(jobId, req.user?.id);
     conn.release();
 

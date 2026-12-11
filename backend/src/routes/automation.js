@@ -61,6 +61,7 @@ const days = (v, d) => Math.min(3650, Math.max(1, parseInt(v, 10) || d));
  *   service         a job card whose work matches the keyword (optionally in the last N days)
  *   warranty_expiring  warranty ending in the next N days
  *   maintenance_due    maintenance / service reminder due in the next N days
+ *   leads           open enquiries (optionally from the last N days)
  *   manual          pasted numbers, one per line: "9876543210" or "9876543210, Name"
  */
 async function buildAudience(a = {}) {
@@ -71,6 +72,13 @@ async function buildAudience(a = {}) {
       const [p, ...rest] = line.split(/[,\t]/);
       return { phone: String(p || '').replace(/\D/g, '').slice(-10), name: rest.join(' ').trim() || null };
     });
+  } else if (type === 'leads') {
+    // enquiries not yet converted or lost (optionally only those from the last N days)
+    const recent = a.days ? 'AND created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)' : '';
+    [rows] = await db.query(
+      `SELECT ${PHONE('mobile_no')} AS phone, MAX(customer_name) AS name, MAX(service_interest) AS info
+       FROM crm_leads WHERE lead_status IN ('new','contacted','quoted','scheduled') ${recent} GROUP BY phone`,
+      a.days ? [days(a.days, 30)] : []);
   } else if (type === 'warranty_expiring') {
     [rows] = await db.query(
       `SELECT ${PHONE('customer_mobile')} AS phone, MAX(customer_name) AS name, MIN(end_date) AS info
@@ -124,6 +132,7 @@ function describe(a = {}) {
     service: `Service "${a.keyword || ''}"${a.days ? ` in the last${d}` : ''}`,
     warranty_expiring: `Warranty ending in the next${d}`,
     maintenance_due: `Maintenance due in the next${d}`,
+    leads: a.days ? `Open enquiries from the last${d}` : 'Open enquiries',
     manual: 'Pasted numbers',
   })[a.type] || String(a.type || '');
 }

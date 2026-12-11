@@ -562,4 +562,64 @@ ALTER TABLE `quick_services` ADD COLUMN IF NOT EXISTS `price_suv` DECIMAL(10,2) 
 ALTER TABLE `quick_services` ADD COLUMN IF NOT EXISTS `price_luxury` DECIMAL(10,2) NULL;
 ALTER TABLE `quick_services` ADD COLUMN IF NOT EXISTS `duration_min` INT NULL;
 
+-- ─── Phase 3: leads (enquiries) and follow-ups, offers and their use on job cards ───
+-- The server also adds these on start-up if they are missing.
+ALTER TABLE crm_leads MODIFY lead_status ENUM('new','contacted','quoted','scheduled','converted','lost') DEFAULT 'new';
+CREATE TABLE IF NOT EXISTS offers (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(120) NOT NULL,
+    code VARCHAR(30) NULL,
+    description VARCHAR(500) NULL,
+    discount_type VARCHAR(10) NOT NULL DEFAULT 'percent',
+    value DECIMAL(10,2) NOT NULL DEFAULT 0,
+    max_discount DECIMAL(10,2) NULL,
+    min_bill DECIMAL(10,2) NULL,
+    applies_to VARCHAR(20) NOT NULL DEFAULT 'all',
+    services LONGTEXT NULL,
+    valid_from DATE NULL,
+    valid_to DATE NULL,
+    usage_limit INT NULL,
+    per_customer_limit INT NULL,
+    is_active TINYINT(1) NOT NULL DEFAULT 1,
+    created_by INT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_offer_code (code)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE IF NOT EXISTS offer_redemptions (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    offer_id INT NOT NULL,
+    job_card_id INT NOT NULL,
+    customer_mobile VARCHAR(15) NULL,
+    base_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    discount_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+    line_detail LONGTEXT NULL,
+    status VARCHAR(10) NOT NULL DEFAULT 'applied',
+    applied_by INT NULL,
+    applied_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    removed_by INT NULL,
+    removed_at DATETIME NULL,
+    KEY idx_redeem_offer (offer_id),
+    KEY idx_redeem_job (job_card_id),
+    KEY idx_redeem_mobile (customer_mobile)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+ALTER TABLE `crm_leads` ADD COLUMN IF NOT EXISTS `service_interest` VARCHAR(150) NULL;
+ALTER TABLE `crm_leads` ADD COLUMN IF NOT EXISTS `quoted_amount` DECIMAL(10,2) NULL;
+ALTER TABLE `crm_leads` ADD COLUMN IF NOT EXISTS `next_followup_date` DATE NULL;
+ALTER TABLE `crm_leads` ADD COLUMN IF NOT EXISTS `assigned_staff_id` INT NULL;
+ALTER TABLE `crm_leads` ADD COLUMN IF NOT EXISTS `lost_reason` VARCHAR(255) NULL;
+ALTER TABLE `crm_leads` ADD COLUMN IF NOT EXISTS `booking_id` INT NULL;
+ALTER TABLE `crm_leads` ADD COLUMN IF NOT EXISTS `job_card_id` INT NULL;
+ALTER TABLE `crm_leads` ADD COLUMN IF NOT EXISTS `converted_at` DATETIME NULL;
+ALTER TABLE `crm_leads` ADD COLUMN IF NOT EXISTS `last_contact_at` DATETIME NULL;
+ALTER TABLE `crm_leads` ADD COLUMN IF NOT EXISTS `offer_id` INT NULL;
+ALTER TABLE `crm_leads` ADD COLUMN IF NOT EXISTS `created_by` INT NULL;
+ALTER TABLE `crm_leads` ADD KEY IF NOT EXISTS idx_leads_status (lead_status);
+ALTER TABLE `crm_leads` ADD KEY IF NOT EXISTS idx_leads_followup (next_followup_date);
+ALTER TABLE `crm_leads` ADD KEY IF NOT EXISTS idx_leads_mobile (mobile_no);
+ALTER TABLE `crm_followups` ADD COLUMN IF NOT EXISTS `created_by` INT NULL;
+ALTER TABLE `crm_followups` ADD KEY IF NOT EXISTS idx_followup_lead (lead_id);
+ALTER TABLE roles ADD COLUMN IF NOT EXISTS `perm_leads` TINYINT(1) NOT NULL DEFAULT 1;
+UPDATE roles SET perm_leads = perm_customer;
+
 SET FOREIGN_KEY_CHECKS = 1;

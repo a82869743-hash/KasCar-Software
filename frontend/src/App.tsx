@@ -40,6 +40,8 @@ import WhatsApp from './pages/WhatsApp';
 import Payroll from './pages/Payroll';
 import Expenses from './pages/Expenses';
 import Vendors from './pages/Vendors';
+import Leads from './pages/Leads';
+import Offers from './pages/Offers';
 import StaffAttend from './pages/StaffAttend';
 import { useScreenProtection } from './utils/useScreenProtection';
 
@@ -136,6 +138,8 @@ export default function App() {
             <Route path="/salary/old" element={<Salary />} />
             <Route path="/expenses" element={<Expenses />} />
             <Route path="/vendors" element={<Vendors />} />
+            <Route path="/leads" element={<Leads />} />
+            <Route path="/offers" element={<Offers />} />
             <Route path="/recycle-bin" element={<RecycleBin />} />
             <Route path="/product-sell" element={<ProductSell />} />
             <Route path="/cash-ledger" element={<CashLedger />} />

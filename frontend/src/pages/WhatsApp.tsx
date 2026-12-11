@@ -5,6 +5,7 @@ import Modal from '../components/shared/Modal';
 import { showToast } from '../components/shared/Toast';
 import { useAuth } from '../context/AuthContext';
 import { can } from '../utils/permissions';
+import { offerMessage, type Offer } from '../utils/offers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Tab = 'overview' | 'inbox' | 'campaigns' | 'jobs' | 'settings';
@@ -28,7 +29,8 @@ const STATUS_TEXT: Record<string, { label: string; cls: string }> = {
 export default function WhatsApp() {
   const { user } = useAuth();
   const manage = can(user, 'perm_settings');
-  const [tab, setTab] = useState<Tab>(manage ? 'overview' : 'inbox');
+  // ?tab=campaigns opens that tab (the Offers page links here to make a campaign)
+  const [tab, setTab] = useState<Tab>(() => (manage && new URLSearchParams(window.location.search).get('tab') === 'campaigns' ? 'campaigns' : manage ? 'overview' : 'inbox'));
   const [status, setStatus] = useState<any>(null);
 
   const loadStatus = useCallback(async () => {
@@ -392,12 +394,24 @@ const AUDIENCES = [
   { type: 'service', label: 'Had a service (keyword)', needsDays: false },
   { type: 'warranty_expiring', label: 'Warranty ending in the next … days', needsDays: true, defaultDays: 30 },
   { type: 'maintenance_due', label: 'Maintenance due in the next … days', needsDays: true, defaultDays: 14 },
+  { type: 'leads', label: 'Open enquiries (Leads page)', needsDays: false },
   { type: 'manual', label: 'Paste numbers', needsDays: false },
 ];
 
+/** A campaign started from the Offers page: name and message waiting in sessionStorage. */
+function takeDraft(): { name: string; message: string } | null {
+  try {
+    const raw = sessionStorage.getItem('campaign_draft');
+    if (!raw) return null;
+    sessionStorage.removeItem('campaign_draft');
+    return JSON.parse(raw);
+  } catch { return null; }
+}
+
 function Campaigns({ status }: { status: any }) {
   const [list, setList] = useState<any[]>([]);
-  const [creating, setCreating] = useState(false);
+  const [draft] = useState(takeDraft);
+  const [creating, setCreating] = useState(!!draft);
   const [progress, setProgress] = useState<any | null>(null);
 
   const load = useCallback(() => {
@@ -468,7 +482,7 @@ function Campaigns({ status }: { status: any }) {
         )}
       </div>
 
-      {creating && <NewCampaign onClose={() => setCreating(false)} onCreated={() => { setCreating(false); load(); }} />}
+      {creating && <NewCampaign draft={draft} onClose={() => setCreating(false)} onCreated={() => { setCreating(false); load(); }} />}
       {progress && (
         <Modal title={progress.campaign.name} onClose={() => setProgress(null)} maxWidth="max-w-3xl">
           <div className="max-h-[60vh] overflow-y-auto">
@@ -490,9 +504,11 @@ function Campaigns({ status }: { status: any }) {
   );
 }
 
-function NewCampaign({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
-  const [name, setName] = useState('');
-  const [message, setMessage] = useState('Hi {name}, ');
+function NewCampaign({ draft, onClose, onCreated }: { draft?: { name: string; message: string } | null; onClose: () => void; onCreated: () => void }) {
+  const [name, setName] = useState(draft?.name || '');
+  const [message, setMessage] = useState(draft ? `Hi {name},\n${draft.message}` : 'Hi {name}, ');
+  const [offers, setOffers] = useState<Offer[]>([]);
+  useEffect(() => { api.get('/offers?status=active').then(r => setOffers(r.data || [])).catch(() => {}); }, []);
   const [aType, setAType] = useState('all');
   const [aDays, setADays] = useState<number | ''>('');
   const [keyword, setKeyword] = useState('');
@@ -546,7 +562,18 @@ function NewCampaign({ onClose, onCreated }: { onClose: () => void; onCreated: (
             {'{name}'} becomes the customer's first name. Prices, dates and CAPITAL words (like SLOT) are kept exactly; the AI only changes the wording.
             No links in campaign messages to new people is safest.
           </p>
-          <button type="button" className="text-xs font-semibold text-primary mt-1" onClick={showLooks}>Example looks</button>
+          <div className="flex flex-wrap items-center gap-3 mt-1">
+            <button type="button" className="text-xs font-semibold text-primary" onClick={showLooks}>Example looks</button>
+            {offers.length > 0 && (
+              <select className="input-field text-xs py-1 max-w-[220px]" value="" onChange={e => {
+                const o = offers.find(x => String(x.id) === e.target.value);
+                if (o) setMessage(m => `${m.trimEnd()}\n\n${offerMessage(o)}`.slice(0, 1500));
+              }}>
+                <option value="">Add an offer to the message…</option>
+                {offers.map(o => <option key={o.id} value={o.id}>{o.title}</option>)}
+              </select>
+            )}
+          </div>
           {looks && (
             <div className="mt-2 grid sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto">
               {looks.map(l => (
