@@ -3355,7 +3355,7 @@ router.post('/:id/restore', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // PATCH /api/job-cards/:id/invoice-number — Update generated invoice number
 // ═══════════════════════════════════════════════════════════════
-router.patch('/:id/invoice-number', async (req, res) => {
+router.patch('/:id/invoice-number', requirePerm('perm_delete_invoice'), async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();

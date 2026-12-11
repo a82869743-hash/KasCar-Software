@@ -6,6 +6,7 @@ const auth = require('../middleware/auth');
 const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').denyTechnician);
+router.use(require('../middleware/permissions').requirePerm('perm_payroll'));
 
 // Ensure advance_deducted column exists on staff_payments table
 (async () => {

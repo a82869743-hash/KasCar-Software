@@ -9,6 +9,9 @@ const { todayLocal, monthEnd } = require('../utils/dates');
 
 const router = express.Router();
 router.use(auth);
+// Marking attendance needs Attendance permission; technicians only read
+router.use(require('../middleware/roles').readOnlyForTechnician);
+router.use(require('../middleware/permissions').requirePerm('perm_attendance', { writesOnly: true }));
 
 // ───── Column Helper and Cache ─────
 let attendanceColumnsCache = null;

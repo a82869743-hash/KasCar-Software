@@ -25,6 +25,14 @@ function stripLoginFields(req) {
 const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').readOnlyForTechnician);
+// Adding or changing staff is HR work: Attendance or Payroll access (admins always)
+router.use(async (req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  try {
+    if ((await hasPerm(req, 'perm_attendance')) || (await hasPerm(req, 'perm_payroll'))) return next();
+    return res.status(403).json({ error: 'Your role cannot add or change staff' });
+  } catch (err) { return next(err); }
+});
 
 // Helper to map staff roles to admin roles
 function mapStaffRoleToAdminRole(staffRole) {

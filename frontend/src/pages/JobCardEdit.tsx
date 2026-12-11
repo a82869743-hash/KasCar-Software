@@ -15,6 +15,8 @@ import { BRAND } from '../config/brand';
 import WarrantyPanel from '../components/WarrantyPanel';
 import VehicleChecksPanel from '../components/VehicleChecksPanel';
 import OfferBox, { type OfferLine } from '../components/OfferBox';
+import { useAuth } from '../context/AuthContext';
+import { can } from '../utils/permissions';
 interface Service {
   id?: number;
   _uid?: string;
@@ -52,6 +54,9 @@ const statusPipeline = ['estimation', 'wip', 'ready', 'delivered', 'invoiced'];
 
 
 export default function JobCardEdit() {
+  const { user } = useAuth();
+  // Renumbering an invoice or estimate is for roles that may delete invoices
+  const canRenumber = can(user, 'perm_delete_invoice');
   const { id } = useParams();
   const navigate = useNavigate();
   
@@ -2507,6 +2512,7 @@ export default function JobCardEdit() {
               <h3 className="text-sm font-bold text-on-surface uppercase tracking-widest flex items-center">
                 {job.invoice.gst_percent === undefined ? 'Estimate' : 'Invoice'} #{job.invoice.invoice_no}
                 <button
+                  hidden={!canRenumber}
                   onClick={async () => {
                     const newInv = prompt(`Enter new ${job.invoice.gst_percent === undefined ? 'Estimate' : 'Invoice'} number:`, job.invoice.invoice_no);
                     if (newInv && newInv.trim() && newInv.trim() !== job.invoice.invoice_no) {
@@ -2572,6 +2578,7 @@ export default function JobCardEdit() {
               <h3 className="text-sm font-bold text-on-surface uppercase tracking-widest flex items-center">
                 Estimate #{job.estimate.estimate_no}
                 <button
+                  hidden={!canRenumber}
                   onClick={async () => {
                     const newEst = prompt('Enter new Estimate number:', job.estimate.estimate_no);
                     if (newEst && newEst.trim() && newEst.trim() !== job.estimate.estimate_no) {

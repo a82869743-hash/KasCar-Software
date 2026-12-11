@@ -27,6 +27,8 @@ export default function Staff() {
   const { user } = useAuth();
   const seePay = can(user, 'perm_payroll');
   const isAdmin = user?.role === 'admin';
+  const canMark = can(user, 'perm_attendance');
+  const canManage = canMark || seePay;
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -79,6 +81,7 @@ export default function Staff() {
   };
 
   const handleStatusChange = (staffId: number, status: string) => {
+    if (!canMark) return;
     setAttChanges(prev => ({ ...prev, [staffId]: status }));
   };
   const getStatus = (r: AttendanceRecord) => attChanges[r.staff_id] ?? r.status;
@@ -125,13 +128,13 @@ export default function Staff() {
               Staff Ledger
             </Link>
           )}
-          <button
+          {canManage && (<button
             onClick={() => setModal({ mode: 'add', data: { ...emptyForm } })}
             className="bg-primary hover:bg-primary/90 text-white px-5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2 transition-all shadow-md shadow-primary/20 active:scale-[0.98] w-full sm:w-auto justify-center"
           >
             <span className="material-symbols-outlined text-lg">add</span>
             New Hire Form
-          </button>
+          </button>)}
         </div>
       </header>
 
@@ -219,7 +222,8 @@ export default function Staff() {
                         )}
                         <td className="px-5 py-3.5 text-center">
                           <button
-                            onClick={() => handleToggleActive(s.id)}
+                            onClick={() => canManage && handleToggleActive(s.id)}
+                            disabled={!canManage}
                             className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border transition-all ${
                               s.is_active
                                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
@@ -239,7 +243,7 @@ export default function Staff() {
                             >
                               <span className="material-symbols-outlined text-base">bar_chart</span>
                             </button>
-                            <button
+                            {canManage && (<button
                               onClick={() => setModal({
                                 mode: 'edit', id: s.id,
                                 data: {
@@ -259,7 +263,7 @@ export default function Staff() {
                               title="Edit Details"
                             >
                               <span className="material-symbols-outlined text-base">edit</span>
-                            </button>
+                            </button>)}
                           </div>
                         </td>
                       </tr>
@@ -343,7 +347,7 @@ export default function Staff() {
               </StaggerContainer>
 
               {/* Action Button */}
-              <div className="pt-2">
+              {canMark && <div className="pt-2">
                 <button
                   onClick={handleSaveAttendance}
                   disabled={savingAtt || attRecords.length === 0}
@@ -352,7 +356,7 @@ export default function Staff() {
                   <span className="material-symbols-outlined text-lg">rule</span>
                   {savingAtt ? 'Committing...' : 'Commit Register'}
                 </button>
-              </div>
+              </div>}
             </div>
           </div>
 
