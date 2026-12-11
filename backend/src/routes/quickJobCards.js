@@ -242,17 +242,27 @@ router.post('/', require('../middleware/permissions').requirePerm('perm_create_j
     } = req.body;
 
     const odoVal = odometer || km_reading || null;
-    const cleanReg = reg_no.toUpperCase().trim();
+    const cleanReg = String(reg_no || '').toUpperCase().trim();
     const cleanFuel = (fuel_type || 'petrol').toLowerCase();
     const cleanVariant = (variant || '').trim() || null;
     const cleanChargingPct = (cleanFuel === 'electric' && charging_pct !== undefined && charging_pct !== null) ? parseInt(charging_pct) : null;
     const cleanFuelLevel = cleanFuel === 'electric' ? null : (fuel_level || null);
 
     // Validate required fields
-    if (!reg_no || !owner_name || !mobile || !car_name) {
+    // Owner name, car number and mobile are enough for a quick wash; the model is optional
+    if (!reg_no || !owner_name || !mobile) {
       await conn.rollback();
       conn.release();
-      return res.status(400).json({ error: 'reg_no, owner_name, mobile, and car_name are required' });
+      return res.status(400).json({ error: 'Car number, owner name and mobile are required' });
+    }
+    // No model typed: use the one already known for this car number, else leave it blank
+    let carName = String(car_name || '').trim();
+    if (!carName) {
+      const [[known]] = await conn.query(
+        `SELECT COALESCE(NULLIF(TRIM(CONCAT_WS(' ', v.make, v.model)), ''),
+                (SELECT j.car_name FROM job_cards j WHERE j.reg_no = ? AND j.car_name <> '' ORDER BY j.id DESC LIMIT 1)) AS name
+         FROM (SELECT 1) x LEFT JOIN vehicles v ON v.reg_no = ?`, [cleanReg, cleanReg]);
+      carName = (known && known.name) || '';
     }
 
     // 1. Generate job_no using EXACT same pattern as jobCards.js
@@ -297,7 +307,7 @@ router.post('/', require('../middleware/permissions').requirePerm('perm_create_j
       } else {
         const [vIns] = await conn.execute(
           'INSERT INTO vehicles (reg_no, customer_id, model, variant, fuel_type) VALUES (?, ?, ?, ?, ?)',
-          [cleanReg, customerId, car_name, cleanVariant, cleanFuel]
+          [cleanReg, customerId, carName || null, cleanVariant, cleanFuel]
         );
         vehicleId = vIns.insertId;
       }
@@ -311,7 +321,7 @@ router.post('/', require('../middleware/permissions').requirePerm('perm_create_j
       [result] = await conn.execute(
         `INSERT INTO job_cards (job_no, reg_no, car_name, owner_name, mobile_no, status, is_quick_job, public_token, odometer, fuel_level, charging_pct, customer_id, vehicle_id)
          VALUES (?, ?, ?, ?, ?, 'estimation', 1, ?, ?, ?, ?, ?, ?)`,
-        [job_no, cleanReg, car_name, owner_name, mobile, public_token, odoVal, cleanFuelLevel, cleanChargingPct, customerId, vehicleId]
+        [job_no, cleanReg, carName, owner_name, mobile, public_token, odoVal, cleanFuelLevel, cleanChargingPct, customerId, vehicleId]
       );
     } catch (insertErr) {
       console.warn('Quick job INSERT fallback:', insertErr.message);
@@ -319,13 +329,13 @@ router.post('/', require('../middleware/permissions').requirePerm('perm_create_j
         [result] = await conn.execute(
           `INSERT INTO job_cards (job_no, reg_no, car_name, owner_name, mobile_no, status, is_quick_job, public_token, odometer, fuel_level)
            VALUES (?, ?, ?, ?, ?, 'estimation', 1, ?, ?, ?)`,
-          [job_no, cleanReg, car_name, owner_name, mobile, public_token, odoVal, cleanFuelLevel]
+          [job_no, cleanReg, carName, owner_name, mobile, public_token, odoVal, cleanFuelLevel]
         );
       } catch (fallbackErr) {
         [result] = await conn.execute(
           `INSERT INTO job_cards (job_no, reg_no, car_name, owner_name, mobile_no, status, odometer)
            VALUES (?, ?, ?, ?, ?, 'estimation', ?)`,
-          [job_no, cleanReg, car_name, owner_name, mobile, odoVal]
+          [job_no, cleanReg, carName, owner_name, mobile, odoVal]
         );
       }
     }

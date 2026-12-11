@@ -193,8 +193,8 @@ export default function QuickJobCardModal({ leadId = null, onClose, onCreated }:
   const total = subtotal + gstAmount;
 
   const handleSubmit = async () => {
-    if (!regNo.trim() || !ownerName.trim() || !mobile.trim() || !carName.trim()) {
-      showToast('Please fill all required fields', 'error');
+    if (!regNo.trim() || !ownerName.trim() || !mobile.trim()) {
+      showToast('Enter the car number, owner name and mobile', 'error');
       return;
     }
     if (selectedServices.length === 0 && !customService.trim()) {
@@ -299,7 +299,7 @@ export default function QuickJobCardModal({ leadId = null, onClose, onCreated }:
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
-              Car Name / Model <span className="text-red-400">*</span>
+              Car Name / Model <span className="text-on-surface-muted font-normal normal-case">(optional)</span>
             </label>
             <input
               type="text"

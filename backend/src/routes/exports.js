@@ -7,11 +7,13 @@ const path = require('path');
 const { requireAdmin } = require('../middleware/roles');
 const { createFullBackup, backupPath, BACKUP_DIR } = require('../utils/sqlBackup');
 const { todayLocal, monthEnd } = require('../utils/dates');
+const { requirePerm, hasPerm } = require('../middleware/permissions');
 
 const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').denyTechnician);
-router.use(require('../middleware/permissions').requirePerm('perm_reports'));
+// Each module's export also needs that module's own permission (e.g. payroll)
+router.use(requirePerm('perm_reports'));
 
 // ───── GET /api/exports/job-cards ─────
 router.get('/job-cards', async (req, res) => {
@@ -80,22 +82,28 @@ router.get('/job-cards', async (req, res) => {
 });
 
 // ───── GET /api/exports/staff-attendance ─────
-router.get('/staff-attendance', async (req, res) => {
+router.get('/staff-attendance', requirePerm('perm_attendance'), async (req, res) => {
   try {
     const month = req.query.month || (new Date().getMonth() + 1);
     const year = req.query.year || new Date().getFullYear();
     const startDate = `${year}-${String(month).padStart(2, '0')}-01`;
     const endDate = monthEnd(year, month);
 
+    const showSalary = await hasPerm(req, 'perm_payroll');
     const [staffRows] = await db.query(
       `SELECT staff_code as 'Staff Code', full_name as 'Name', role as 'Role',
               mobile_no as 'Mobile', date_of_joining as 'Joining Date',
-              monthly_salary as 'Salary', IF(is_active, 'Active', 'Inactive') as 'Status'
+              ${showSalary ? "monthly_salary as 'Salary'," : ''} IF(is_active, 'Active', 'Inactive') as 'Status'
        FROM staff ORDER BY staff_code`
     );
 
     const [attRows] = await db.query(
-      `SELECT s.full_name as 'Staff', a.attendance_date as 'Date', a.status as 'Status'
+      `SELECT s.full_name as 'Staff', a.attendance_date as 'Date', a.status as 'Status',
+              TIME_FORMAT(COALESCE(a.check_in_at, a.check_in_time), '%H:%i') as 'In',
+              TIME_FORMAT(COALESCE(a.check_out_at, a.check_out_time), '%H:%i') as 'Out',
+              a.late_minutes as 'Late (min)', a.early_minutes as 'Left early (min)',
+              a.overtime_minutes as 'Overtime (min)', a.in_distance as 'Check-in distance (m)',
+              COALESCE(a.method, '') as 'Marked by', COALESCE(a.note, '') as 'Note'
        FROM attendance a JOIN staff s ON a.staff_id = s.id
        WHERE a.attendance_date BETWEEN ? AND ?
        ORDER BY s.full_name, a.attendance_date`,
@@ -108,6 +116,164 @@ router.get('/staff-attendance', async (req, res) => {
     ]);
   } catch (err) {
     console.error('GET /exports/staff-attendance error:', err);
+    res.status(500).json({ error: 'Export failed' });
+  }
+});
+
+// Date range from the query string, defaulting to this month
+function range(q) {
+  const today = todayLocal();
+  const ok = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) ? d : null);
+  return { from: ok(q.from) || `${today.slice(0, 8)}01`, to: ok(q.to) || today };
+}
+const sheet = (name, rows, empty) => ({ sheetName: name, data: rows.length ? rows : [{ 'No Data': empty }] });
+const MODES = "CASE LOWER(COALESCE(payment_mode,'cash')) WHEN 'cash' THEN 'Cash' WHEN 'upi' THEN 'UPI' WHEN 'card' THEN 'Card' WHEN 'bank' THEN 'Bank' ELSE payment_mode END";
+
+// ───── GET /api/exports/expenses?from&to ─────
+router.get('/expenses', requirePerm('perm_expenses'), async (req, res) => {
+  try {
+    const { from, to } = range(req.query);
+    const live = "entry_type = 'out' AND (is_deleted IS NULL OR is_deleted = 0) AND entry_date BETWEEN ? AND ?";
+    const [rows] = await db.query(
+      `SELECT DATE(entry_date) as 'Date', COALESCE(category, 'Other') as 'Category', description as 'Details',
+              ${MODES} as 'Paid by', amount as 'Amount ₹', COALESCE(source, 'manual') as 'Entered from'
+       FROM cash_ledger WHERE ${live} ORDER BY entry_date, id`, [from, to]);
+    const [byCat] = await db.query(
+      `SELECT COALESCE(category, 'Other') as 'Category', COUNT(*) as 'Entries', SUM(amount) as 'Total ₹'
+       FROM cash_ledger WHERE ${live} GROUP BY COALESCE(category, 'Other') ORDER BY SUM(amount) DESC`, [from, to]);
+    const [byMonth] = await db.query(
+      `SELECT DATE_FORMAT(entry_date, '%Y-%m') as 'Month', SUM(amount) as 'Total ₹'
+       FROM cash_ledger WHERE ${live} GROUP BY DATE_FORMAT(entry_date, '%Y-%m') ORDER BY 1`, [from, to]);
+    createExcelResponse(res, `GMS_Expenses_${from}_${to}.xlsx`, [
+      sheet('Expenses', rows, 'No expenses in range'),
+      sheet('By category', byCat, 'No expenses in range'),
+      sheet('By month', byMonth, 'No expenses in range'),
+    ]);
+  } catch (err) {
+    console.error('GET /exports/expenses error:', err);
+    res.status(500).json({ error: 'Export failed' });
+  }
+});
+
+// ───── GET /api/exports/payroll?month=YYYY-MM ─────
+router.get('/payroll', requirePerm('perm_payroll'), async (req, res) => {
+  try {
+    const month = /^\d{4}-\d{2}$/.test(String(req.query.month || '')) ? req.query.month : todayLocal().slice(0, 7);
+    const [items] = await db.query(
+      `SELECT s.staff_code as 'Code', s.full_name as 'Staff', r.status as 'Run', i.pay_type as 'Pay type',
+              i.monthly_salary as 'Monthly salary ₹', i.present as 'Present', i.half_days as 'Half days',
+              i.absent as 'Absent', i.leave_days as 'Leave', i.paid_leave as 'Paid leave', i.late_count as 'Lates',
+              i.lop_days as 'Loss-of-pay days', i.payable_days as 'Payable days', i.ot_hours as 'OT hours',
+              i.earned as 'Earned ₹', i.allowance as 'Allowance ₹', i.ot_amount as 'Overtime ₹', i.bonus as 'Bonus ₹',
+              i.fixed_deduction as 'Fixed deduction ₹', i.other_deduction as 'Other deduction ₹',
+              i.advance_recovery as 'Advance recovered ₹', i.net_pay as 'Net pay ₹', i.paid_amount as 'Paid ₹',
+              DATE(i.paid_at) as 'Paid on', COALESCE(i.payment_mode, '') as 'Paid by', COALESCE(i.note, '') as 'Note'
+       FROM payroll_items i JOIN payroll_runs r ON r.id = i.run_id JOIN staff s ON s.id = i.staff_id
+       WHERE r.month = ? ORDER BY s.full_name`, [month]);
+    const [advances] = await db.query(
+      `SELECT s.full_name as 'Staff', a.given_date as 'Given on', a.amount as 'Amount ₹', a.recovered as 'Recovered ₹',
+              a.amount - a.recovered as 'Still owed ₹', a.recovery as 'Recovery', a.installment as 'Per month ₹',
+              a.status as 'Status', COALESCE(a.note, '') as 'Note'
+       FROM staff_advances a JOIN staff s ON s.id = a.staff_id
+       ORDER BY a.status = 'open' DESC, s.full_name, a.given_date`);
+    createExcelResponse(res, `GMS_Payroll_${month}.xlsx`, [
+      sheet(`Payroll ${month}`, items, 'Payroll not run for this month'),
+      sheet('Advances', advances, 'No advances'),
+    ]);
+  } catch (err) {
+    console.error('GET /exports/payroll error:', err);
+    res.status(500).json({ error: 'Export failed' });
+  }
+});
+
+// ───── GET /api/exports/vendors?from&to ─────
+router.get('/vendors', requirePerm('perm_vendors'), async (req, res) => {
+  try {
+    const { from, to } = range(req.query);
+    const [balances] = await db.query(
+      `SELECT v.name as 'Vendor', COALESCE(v.phone, '') as 'Phone', COALESCE(v.gstin, '') as 'GSTIN',
+              COALESCE(v.category, '') as 'Category', v.opening_balance as 'Opening ₹',
+              (SELECT COALESCE(SUM(amount),0) FROM vendor_bills b WHERE b.vendor_id = v.id AND b.is_deleted = 0) as 'Billed ₹',
+              (SELECT COALESCE(SUM(amount),0) FROM vendor_payments p WHERE p.vendor_id = v.id AND p.is_deleted = 0) as 'Paid ₹',
+              v.opening_balance
+                + (SELECT COALESCE(SUM(amount),0) FROM vendor_bills b WHERE b.vendor_id = v.id AND b.is_deleted = 0)
+                - (SELECT COALESCE(SUM(amount),0) FROM vendor_payments p WHERE p.vendor_id = v.id AND p.is_deleted = 0) as 'Owed now ₹',
+              IF(v.is_active, 'Active', 'Inactive') as 'Status'
+       FROM vendors v ORDER BY v.name`);
+    const [bills] = await db.query(
+      `SELECT b.bill_date as 'Bill date', v.name as 'Vendor', COALESCE(b.bill_no, '') as 'Bill no', b.due_date as 'Due',
+              b.amount as 'Amount ₹', b.gst_amount as 'GST in it ₹', COALESCE(b.description, '') as 'Details'
+       FROM vendor_bills b JOIN vendors v ON v.id = b.vendor_id
+       WHERE b.is_deleted = 0 AND b.bill_date BETWEEN ? AND ? ORDER BY b.bill_date, b.id`, [from, to]);
+    const [pays] = await db.query(
+      `SELECT p.payment_date as 'Date', v.name as 'Vendor', p.amount as 'Amount ₹', ${MODES.replace(/payment_mode/g, 'p.payment_mode')} as 'Paid by',
+              COALESCE(p.reference, '') as 'Reference', COALESCE(b.bill_no, '') as 'Against bill', COALESCE(p.note, '') as 'Note'
+       FROM vendor_payments p JOIN vendors v ON v.id = p.vendor_id LEFT JOIN vendor_bills b ON b.id = p.bill_id
+       WHERE p.is_deleted = 0 AND p.payment_date BETWEEN ? AND ? ORDER BY p.payment_date, p.id`, [from, to]);
+    createExcelResponse(res, `GMS_Vendors_${from}_${to}.xlsx`, [
+      sheet('Balances', balances, 'No vendors'),
+      sheet('Bills', bills, 'No bills in range'),
+      sheet('Payments', pays, 'No payments in range'),
+    ]);
+  } catch (err) {
+    console.error('GET /exports/vendors error:', err);
+    res.status(500).json({ error: 'Export failed' });
+  }
+});
+
+// ───── GET /api/exports/stock-movements?from&to ─────
+router.get('/stock-movements', requirePerm('perm_inventory'), async (req, res) => {
+  try {
+    const { from, to } = range(req.query);
+    const [rows] = await db.query(
+      `SELECT DATE(m.created_at) as 'Date', TIME_FORMAT(m.created_at, '%H:%i') as 'Time', p.part_code as 'Part code',
+              p.part_name as 'Part', m.move_type as 'Movement', m.qty as 'Qty', m.balance_after as 'Stock after',
+              m.unit_cost as 'Unit cost ₹', COALESCE(v.name, '') as 'Supplier', COALESCE(m.bill_no, '') as 'Bill no',
+              COALESCE(j.job_no, '') as 'Job card', COALESCE(m.note, '') as 'Note', COALESCE(u.username, '') as 'By'
+       FROM stock_movements m JOIN parts p ON p.id = m.part_id
+       LEFT JOIN vendors v ON v.id = m.vendor_id LEFT JOIN job_cards j ON j.id = m.job_card_id
+       LEFT JOIN admin_users u ON u.id = m.created_by
+       WHERE DATE(m.created_at) BETWEEN ? AND ? ORDER BY m.created_at, m.id`, [from, to]);
+    createExcelResponse(res, `GMS_StockMovements_${from}_${to}.xlsx`, [sheet('Stock movements', rows, 'No stock changes in range')]);
+  } catch (err) {
+    console.error('GET /exports/stock-movements error:', err);
+    res.status(500).json({ error: 'Export failed' });
+  }
+});
+
+// ───── GET /api/exports/leads?from&to ─────
+router.get('/leads', requirePerm('perm_leads'), async (req, res) => {
+  try {
+    const { from, to } = range(req.query);
+    const [leads] = await db.query(
+      `SELECT DATE(l.created_at) as 'Added on', l.customer_name as 'Name', l.mobile_no as 'Mobile',
+              COALESCE(l.car_model, '') as 'Car', COALESCE(l.reg_no, '') as 'Reg no', COALESCE(l.source, '') as 'Source',
+              COALESCE(l.service_interest, '') as 'Wants', l.quoted_amount as 'Quoted ₹', l.lead_status as 'Stage',
+              l.next_followup_date as 'Next follow-up', DATE(l.last_contact_at) as 'Last contact',
+              COALESCE(s.full_name, '') as 'Assigned to', COALESCE(l.lost_reason, '') as 'Lost reason',
+              COALESCE(j.job_no, '') as 'Job card', DATE(l.converted_at) as 'Converted on', COALESCE(o.code, o.title, '') as 'Offer',
+              COALESCE(l.notes, '') as 'Notes'
+       FROM crm_leads l LEFT JOIN staff s ON s.id = l.assigned_staff_id LEFT JOIN job_cards j ON j.id = l.job_card_id
+       LEFT JOIN offers o ON o.id = l.offer_id
+       WHERE DATE(l.created_at) BETWEEN ? AND ? ORDER BY l.created_at`, [from, to]);
+    const [activity] = await db.query(
+      `SELECT DATE(f.created_at) as 'Date', l.customer_name as 'Enquiry', l.mobile_no as 'Mobile',
+              COALESCE(f.followup_type, '') as 'Type', COALESCE(f.notes, '') as 'Notes', COALESCE(u.username, '') as 'By'
+       FROM crm_followups f JOIN crm_leads l ON l.id = f.lead_id LEFT JOIN admin_users u ON u.id = f.created_by
+       WHERE DATE(f.created_at) BETWEEN ? AND ? ORDER BY f.created_at`, [from, to]);
+    const [offers] = await db.query(
+      `SELECT DATE(r.applied_at) as 'Date', o.title as 'Offer', COALESCE(o.code, '') as 'Code', j.job_no as 'Job card',
+              COALESCE(r.customer_mobile, '') as 'Mobile', r.base_amount as 'Bill before discount ₹',
+              r.discount_amount as 'Discount ₹', r.status as 'Status'
+       FROM offer_redemptions r JOIN offers o ON o.id = r.offer_id LEFT JOIN job_cards j ON j.id = r.job_card_id
+       WHERE DATE(r.applied_at) BETWEEN ? AND ? ORDER BY r.applied_at`, [from, to]);
+    createExcelResponse(res, `GMS_Leads_${from}_${to}.xlsx`, [
+      sheet('Enquiries', leads, 'No enquiries in range'),
+      sheet('Calls & messages', activity, 'No follow-ups in range'),
+      sheet('Offers used', offers, 'No offers used in range'),
+    ]);
+  } catch (err) {
+    console.error('GET /exports/leads error:', err);
     res.status(500).json({ error: 'Export failed' });
   }
 });

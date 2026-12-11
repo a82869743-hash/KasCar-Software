@@ -20,6 +20,9 @@
  */
 
 const LEDGER_CATEGORIES = ['Customer Payment', 'Advance Payment'];
+// Rows kept but unlinked from a removed job card: stock really moved (deleting the log
+// would break the stock history), and an enquiry and its calls belong to the customer.
+const UNLINK_TABLES = ['stock_movements', 'crm_leads', 'crm_followups'];
 
 const tokens = (text) => String(text || '').split(/[\s(),:;]+/).filter(Boolean);
 const mentionsAny = (text, set) => tokens(text).some(t => set.has(t));
@@ -97,7 +100,8 @@ async function planEstimatePurge(conn) {
   }
 
   // Every other table that hangs off a job card / estimate
-  const jobChildTables = Object.keys(cols).filter(t => cols[t].has('job_card_id') && !['invoices', 'job_cards', 'customer_payments', 'staff_ledger'].includes(t));
+  const jobChildTables = Object.keys(cols).filter(t => cols[t].has('job_card_id') && !['invoices', 'job_cards', 'customer_payments', 'staff_ledger', ...UNLINK_TABLES].includes(t));
+  const unlinkTables = UNLINK_TABLES.filter(t => has(t, 'job_card_id'));
   const estimateChildTables = Object.keys(cols).filter(t => cols[t].has('estimate_id') && !['customer_payments', 'staff_ledger', 'estimates'].includes(t));
 
   return {
@@ -105,7 +109,7 @@ async function planEstimatePurge(conn) {
     ngstIds: ngst.map(n => n.id),
     estimateJobNos: estimateJobs.map(j => j.job_no),
     mixedJobNos: mixedJobs.map(j => j.job_no),
-    jobChildTables, estimateChildTables,
+    jobChildTables, estimateChildTables, unlinkTables,
     hasVault: has('estimate_history_vault'),
   };
 }
@@ -130,6 +134,10 @@ async function executeEstimatePurge(conn, plan) {
   }
   await del('estimates', 'DELETE FROM estimates');
 
+  for (const t of plan.unlinkTables || []) {
+    const [r] = await conn.query(`UPDATE \`${t}\` SET job_card_id = NULL WHERE job_card_id IN (?)`, [inList(plan.estimateJobIds)]);
+    if (r.affectedRows) deleted[`${t} (unlinked)`] = r.affectedRows;
+  }
   for (const t of plan.jobChildTables) {
     await del(t, `DELETE FROM \`${t}\` WHERE job_card_id IN (?)`, [inList(plan.estimateJobIds)]);
   }
@@ -164,7 +172,7 @@ async function estimateKillSwitchHandler(req, res) {
     await conn.beginTransaction();
     const plan = await planEstimatePurge(conn);
     const deleted = await executeEstimatePurge(conn, plan);
-    const total = Object.values(deleted).reduce((a, b) => a + b, 0);
+    const total = Object.entries(deleted).filter(([k]) => !k.endsWith('(unlinked)')).reduce((a, [, b]) => a + b, 0);
 
     try {
       await conn.execute(

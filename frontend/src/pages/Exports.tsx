@@ -3,9 +3,35 @@ import api from '../api/axios';
 import { downloadFile } from '../utils/download';
 import AnimatedPage from '../components/shared/AnimatedPage';
 import { showToast } from '../components/shared/Toast';
+import { useAuth } from '../context/AuthContext';
+import { can, type PermKey } from '../utils/permissions';
+import { getLocalDateString } from '../utils/format';
+
+const dateBox = 'w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer';
+const fieldLabel = 'text-[10px] font-bold uppercase tracking-widest text-on-surface-variant';
+
+function DateRange({ from, to, onFrom, onTo }: { from: string; to: string; onFrom: (v: string) => void; onTo: (v: string) => void }) {
+  return (
+    <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-4">
+      <div className="space-y-1.5">
+        <label className={fieldLabel}>From Date</label>
+        <input type="date" value={from} max={to} onChange={(e) => onFrom(e.target.value)} className={dateBox} />
+      </div>
+      <div className="space-y-1.5">
+        <label className={fieldLabel}>To Date</label>
+        <input type="date" value={to} min={from} onChange={(e) => onTo(e.target.value)} className={dateBox} />
+      </div>
+    </div>
+  );
+}
 
 export default function Exports() {
-  const today = new Date().toISOString().slice(0, 10);
+  const { user } = useAuth();
+  const today = getLocalDateString();
+  const monthStart = `${today.slice(0, 8)}01`;
+  const [modFrom, setModFrom] = useState(monthStart);
+  const [modTo, setModTo] = useState(today);
+  const [payMonth, setPayMonth] = useState(today.slice(0, 7));
   const [jcFrom, setJcFrom] = useState(today);
   const [jcTo, setJcTo] = useState(today);
   const [attMonth, setAttMonth] = useState(String(new Date().getMonth() + 1));
@@ -149,7 +175,93 @@ export default function Exports() {
       btnLabel: 'Export Transaction Ring',
       loadingLabel: 'Compiling...',
     },
+    {
+      key: 'exp',
+      perm: 'perm_expenses' as PermKey,
+      icon: 'payments',
+      iconBg: 'bg-rose-500/10',
+      iconColor: 'text-rose-600',
+      borderColor: 'border-l-rose-500',
+      title: 'Expenses',
+      desc: 'Every expense with category and how it was paid, plus totals by category and by month.',
+      fields: <DateRange from={modFrom} to={modTo} onFrom={setModFrom} onTo={setModTo} />,
+      btnClass: 'border-rose-200 text-rose-700 hover:bg-rose-50',
+      onClick: () => handleDl('exp', '/exports/expenses', `GMS_Expenses_${modFrom}_${modTo}.xlsx`, { from: modFrom, to: modTo }),
+      btnLabel: 'Export Expenses',
+      loadingLabel: 'Compiling...',
+    },
+    {
+      key: 'pay',
+      perm: 'perm_payroll' as PermKey,
+      icon: 'badge',
+      iconBg: 'bg-indigo-500/10',
+      iconColor: 'text-indigo-600',
+      borderColor: 'border-l-indigo-500',
+      title: 'Payroll & Advances',
+      desc: 'The month\'s payroll for each staff member (days, lates, overtime, deductions, net pay, paid) and every advance with what is still owed.',
+      fields: (
+        <div className="space-y-1.5">
+          <label className={fieldLabel}>Month</label>
+          <input type="month" value={payMonth} onChange={(e) => setPayMonth(e.target.value)} className={dateBox} />
+        </div>
+      ),
+      btnClass: 'border-indigo-200 text-indigo-700 hover:bg-indigo-50',
+      onClick: () => handleDl('pay', '/exports/payroll', `GMS_Payroll_${payMonth}.xlsx`, { month: payMonth }),
+      btnLabel: 'Export Payroll',
+      loadingLabel: 'Compiling...',
+    },
+    {
+      key: 'ven',
+      perm: 'perm_vendors' as PermKey,
+      icon: 'storefront',
+      iconBg: 'bg-sky-500/10',
+      iconColor: 'text-sky-600',
+      borderColor: 'border-l-sky-500',
+      title: 'Vendors',
+      desc: 'What you owe each vendor today, plus the bills and payments in the dates chosen.',
+      fields: <DateRange from={modFrom} to={modTo} onFrom={setModFrom} onTo={setModTo} />,
+      btnClass: 'border-sky-200 text-sky-700 hover:bg-sky-50',
+      onClick: () => handleDl('ven', '/exports/vendors', `GMS_Vendors_${modFrom}_${modTo}.xlsx`, { from: modFrom, to: modTo }),
+      btnLabel: 'Export Vendors',
+      loadingLabel: 'Compiling...',
+    },
+    {
+      key: 'stock',
+      perm: 'perm_inventory' as PermKey,
+      icon: 'swap_vert',
+      iconBg: 'bg-teal-500/10',
+      iconColor: 'text-teal-600',
+      borderColor: 'border-l-teal-500',
+      title: 'Stock Movements',
+      desc: 'Every stock in, part used on a job, sale and correction, with supplier, bill and job card.',
+      fields: <DateRange from={modFrom} to={modTo} onFrom={setModFrom} onTo={setModTo} />,
+      btnClass: 'border-teal-200 text-teal-700 hover:bg-teal-50',
+      onClick: () => handleDl('stock', '/exports/stock-movements', `GMS_StockMovements_${modFrom}_${modTo}.xlsx`, { from: modFrom, to: modTo }),
+      btnLabel: 'Export Stock Movements',
+      loadingLabel: 'Compiling...',
+    },
+    {
+      key: 'leads',
+      perm: 'perm_leads' as PermKey,
+      icon: 'person_search',
+      iconBg: 'bg-fuchsia-500/10',
+      iconColor: 'text-fuchsia-600',
+      borderColor: 'border-l-fuchsia-500',
+      title: 'Leads & Offers',
+      desc: 'Enquiries added in the dates chosen with their stage and result, the calls and messages logged, and offers used on job cards.',
+      fields: <DateRange from={modFrom} to={modTo} onFrom={setModFrom} onTo={setModTo} />,
+      btnClass: 'border-fuchsia-200 text-fuchsia-700 hover:bg-fuchsia-50',
+      onClick: () => handleDl('leads', '/exports/leads', `GMS_Leads_${modFrom}_${modTo}.xlsx`, { from: modFrom, to: modTo }),
+      btnLabel: 'Export Leads',
+      loadingLabel: 'Compiling...',
+    },
   ];
+  type Card = (typeof exportCards)[number] & { perm?: PermKey };
+  const visibleCards = (exportCards as Card[]).filter((c) => {
+    if (c.key === 'db_sql') return (user?.role || 'admin') === 'admin';
+    if (c.key === 'att') return can(user, 'perm_attendance');
+    return !c.perm || can(user, c.perm);
+  });
 
   return (
     <AnimatedPage className="pt-[88px] sm:pt-24 p-4 sm:p-8 space-y-8 max-w-[1200px] mx-auto">
@@ -162,7 +274,7 @@ export default function Exports() {
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-        {exportCards.map((card) => (
+        {visibleCards.map((card) => (
           <div
             key={card.key}
             className={`bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex flex-col gap-5 hover:shadow-md transition-all relative overflow-hidden group border-l-4 ${card.borderColor}`}

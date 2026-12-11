@@ -99,6 +99,19 @@ router.post('/', async (req, res) => {
 
 // ───── GET /api/parts/low-stock-alerts ─────
 // Feature 9: Dedicated low-stock alert endpoint for dashboard
+// Supplier names for the stock-in and part forms. Only names: what is owed to each
+// vendor stays on the Vendors page (perm_vendors).
+router.get('/vendor-options', async (req, res) => {
+  try {
+    const [rows] = await db.query('SELECT id, name, is_active FROM vendors ORDER BY name');
+    res.json({ vendors: rows });
+  } catch (err) {
+    if (err.code === 'ER_NO_SUCH_TABLE') return res.json({ vendors: [] });
+    console.error('GET /parts/vendor-options error:', err);
+    res.status(500).json({ error: 'Failed to load suppliers' });
+  }
+});
+
 router.get('/low-stock-alerts', async (req, res) => {
   try {
     // Try to read threshold from settings, fallback to 5

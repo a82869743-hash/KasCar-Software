@@ -36,7 +36,7 @@ export default function StockInModal({ parts, firstPart, onClose, onSaved }: {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    api.get('/vendors').then((r) => setVendors((r.data.vendors || []).filter((v: Vendor) => v.is_active))).catch(() => {});
+    api.get('/parts/vendor-options').then((r) => setVendors((r.data.vendors || []).filter((v: Vendor) => v.is_active))).catch(() => {});
   }, []);
 
   const byId = useMemo(() => new Map(parts.map((p) => [p.id, p])), [parts]);

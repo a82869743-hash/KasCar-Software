@@ -10,15 +10,22 @@ function createExcelResponse(res, filename, sheetsData) {
   const wb = XLSX.utils.book_new();
 
   for (const sheet of sheetsData) {
-    const ws = XLSX.utils.json_to_sheet(sheet.data);
+    // MySQL sends DECIMAL columns as text ("1500.00"); make them numbers so Excel can add them up.
+    // Only values with a decimal point are changed, so phone numbers and codes stay as text.
+    const data = sheet.data.map((row) => {
+      const out = {};
+      for (const [k, v] of Object.entries(row)) out[k] = typeof v === 'string' && /^-?\d+\.\d+$/.test(v) ? Number(v) : v;
+      return out;
+    });
+    const ws = XLSX.utils.json_to_sheet(data);
 
     // Auto-size columns
     const colWidths = [];
-    if (sheet.data.length > 0) {
-      const keys = Object.keys(sheet.data[0]);
+    if (data.length > 0) {
+      const keys = Object.keys(data[0]);
       for (const key of keys) {
         let maxLen = key.length;
-        for (const row of sheet.data) {
+        for (const row of data) {
           const val = row[key] != null ? String(row[key]) : '';
           if (val.length > maxLen) maxLen = val.length;
         }

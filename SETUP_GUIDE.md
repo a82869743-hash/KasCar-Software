@@ -98,6 +98,9 @@ The phone camera (photos, walk-around video, barcode scan) also needs HTTPS.
 5. **Campaigns:** the share button on an offer makes a WhatsApp campaign with the offer text. In a new campaign you can also add an offer to the message, and send it to **Open enquiries**.
 6. **Who can see it:** Super Admin → Roles has a new **Leads & Enquiries** permission. Making and changing offers needs **Access System Settings**.
 
+## Step 4d: Exports
+Exports (needs **Access Performance Reports**) now also has **Expenses**, **Payroll & Advances**, **Vendors**, **Stock Movements** and **Leads & Offers**, each as an Excel file. Each card also needs that module's own permission (for example Payroll), so a user only sees the exports for the pages they can open. Salaries appear in the staff attendance export only for users with Payroll access. Amounts are numbers in Excel, so they can be added up.
+
 ## Step 5: Your details, prices and printed terms (no rebuild needed)
 Everything here is typed into the app as admin. It shows on printed job cards, estimates and invoices, the sidebar, the login page and WhatsApp / SMS messages as soon as you save. Open pages pick it up after a refresh.
 

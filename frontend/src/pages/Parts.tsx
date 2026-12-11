@@ -61,7 +61,7 @@ export default function Parts() {
   useEffect(() => { 
     fetchParts(); 
     fetchJobs();
-    api.get('/vendors').then(r => setVendors((r.data.vendors || []).filter((v: VendorOption) => v.is_active))).catch(() => {});
+    api.get('/parts/vendor-options').then(r => setVendors((r.data.vendors || []).filter((v: VendorOption) => v.is_active))).catch(() => {});
   }, [fetchParts, fetchJobs]);
 
   const editForm = (p: Part) => setModal({
