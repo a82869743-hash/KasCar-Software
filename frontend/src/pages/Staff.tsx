@@ -25,6 +25,8 @@ const emptyForm = { full_name: '', role: '', mobile_no: '', date_of_joining: '',
 
 export default function Staff() {
   const { user } = useAuth();
+  const seePay = can(user, 'perm_payroll');
+  const isAdmin = user?.role === 'admin';
   const [staff, setStaff] = useState<StaffMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -167,7 +169,7 @@ export default function Staff() {
                   <tr className="border-b border-gray-100">
                     <th className="py-3 px-5">Profile</th>
                     <th className="py-3 px-5">Role & Contact</th>
-                    <th className="py-3 px-5">Payroll</th>
+                    {seePay && <th className="py-3 px-5">Payroll</th>}
                     <th className="py-3 px-5 text-center">Status</th>
                     <th className="py-3 px-5 text-right">Mgt</th>
                   </tr>
@@ -207,12 +209,14 @@ export default function Staff() {
                             <span className="text-[10px] font-medium text-on-surface-variant">{s.mobile_no || 'No Contact'}</span>
                           </div>
                         </td>
+                        {seePay && (
                         <td className="px-5 py-3.5">
                           <div className="flex flex-col">
                             <span className="text-sm font-bold text-primary">{fmtCurrency(s.monthly_salary)}</span>
                             <span className="text-[9px] uppercase tracking-widest text-on-surface-variant mt-0.5">Monthly</span>
                           </div>
                         </td>
+                        )}
                         <td className="px-5 py-3.5 text-center">
                           <button
                             onClick={() => handleToggleActive(s.id)}
@@ -397,15 +401,15 @@ export default function Staff() {
                 <input type="date" value={modal.data.date_of_joining} onChange={e => setModal({ ...modal, data: { ...modal.data, date_of_joining: e.target.value } })}
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all cursor-pointer" />
               </div>
-              <div>
+              {seePay && <div>
                 <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider block mb-1.5">Base Salary (₹) <span className="text-red-500">*</span></label>
                 <input type="number" value={modal.data.monthly_salary} onChange={e => setModal({ ...modal, data: { ...modal.data, monthly_salary: e.target.value } })}
                   className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" placeholder="0" />
-              </div>
+              </div>}
             </div>
 
-            {/* Dashboard Access Configuration */}
-            <div className="border-t border-gray-100 pt-4 mt-4 space-y-4">
+            {/* Dashboard Access Configuration: admins only */}
+            {isAdmin && <div className="border-t border-gray-100 pt-4 mt-4 space-y-4">
               <div className="flex items-center gap-3">
                 <input 
                   type="checkbox" 
@@ -453,7 +457,7 @@ export default function Staff() {
                   </div>
                 </div>
               )}
-            </div>
+            </div>}
           </div>
           <div className="mt-8 flex justify-end">
             <button onClick={handleSaveStaff} disabled={savingStaff}

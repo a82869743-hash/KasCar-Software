@@ -29,12 +29,12 @@ const PAGE_PERMS: [string, PermKey][] = [
   ['/settings/sms', 'perm_settings'],
 ];
 
-/** Admins, and users whose role has no saved permissions, may do everything. */
+/** Admins may do everything; other roles only what Super Admin → Roles allows. */
 export function can(user: { role?: string; permissions?: Permissions } | null | undefined, key: PermKey): boolean {
   if (!user) return false;
   if ((user.role || 'admin') === 'admin') return true;
   const v = user.permissions?.[key];
-  return v === undefined ? true : !!v;
+  return !!v;
 }
 
 /** Permission needed to open a page (path may include a query string), or null if none. */

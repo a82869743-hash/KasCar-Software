@@ -3,7 +3,7 @@ import type { AxiosInstance } from 'axios';
 export async function downloadFile(api: AxiosInstance, url: string, filename: string, params?: object, mimeType?: string) {
   try {
     const response = await api.get(url, { params, responseType: 'blob' });
-    const type = mimeType || response.headers['content-type'] || 'application/octet-stream';
+    const type = mimeType || String(response.headers['content-type'] || '') || 'application/octet-stream';
     const blob = new Blob([response.data], { type });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);

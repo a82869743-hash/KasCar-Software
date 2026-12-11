@@ -128,6 +128,27 @@ async function ensurePhase3Schema() {
     await db.query('ALTER TABLE roles ADD COLUMN `perm_leads` TINYINT(1) NOT NULL DEFAULT 1');
     if (roleCols.perm_customer) await db.query('UPDATE roles SET perm_leads = perm_customer');
   }
+
+  // Every login role needs a row in roles. A role without one used to get every permission;
+  // now it gets none, so give each such role a basic row (job cards, customers, leads) that
+  // the admin can widen in Super Admin → Roles.
+  if (Object.keys(roleCols).length) {
+    const cols = await columns('roles');
+    const [missing] = await db.query(
+      `SELECT DISTINCT u.role FROM admin_users u LEFT JOIN roles r ON r.role_name = u.role
+       WHERE r.id IS NULL AND u.role IS NOT NULL AND u.role <> 'admin'`
+    );
+    const wanted = new Set(['staff', ...missing.map((m) => m.role)]);
+    const perms = Object.keys(cols).filter((c) => c.startsWith('perm_'));
+    const basic = new Set(['perm_create_job_card', 'perm_customer', 'perm_leads']);
+    for (const role of wanted) {
+      const [r] = await db.query(
+        `INSERT IGNORE INTO roles (role_name, ${perms.map((c) => '`' + c + '`').join(', ')}) VALUES (?, ${perms.map(() => '?').join(', ')})`,
+        [role, ...perms.map((c) => (basic.has(c) ? 1 : 0))]
+      );
+      if (r.affectedRows) console.log(`Added a basic permission row for role '${role}' (edit it in Super Admin → Roles)`);
+    }
+  }
 }
 
 module.exports = { ensurePhase3Schema, LEAD_STATUSES };

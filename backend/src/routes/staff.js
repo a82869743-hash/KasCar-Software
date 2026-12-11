@@ -2,7 +2,25 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../config/db');
 const auth = require('../middleware/auth');
+const { forgetUser } = auth;
 const { requireAdmin, denyTechnician } = require('../middleware/roles');
+const { hasPerm } = require('../middleware/permissions');
+
+// Pay details are only for roles with Payroll access
+const PAY_FIELDS = ['monthly_salary', 'pay_type', 'daily_wage', 'allowance', 'fixed_deduction', 'paid_leaves_per_month', 'ot_rate_per_hour'];
+// Never sent to the browser
+const SECRET_FIELDS = ['pin_hash'];
+
+/**
+ * Login accounts are managed by admins only. Anyone else editing a staff member
+ * could otherwise set the password of an admin's login and take it over.
+ */
+function stripLoginFields(req) {
+  if (req.user.role === 'admin') return;
+  delete req.body.username;
+  delete req.body.password;
+  delete req.body.disable_login;
+}
 
 const router = express.Router();
 router.use(auth);
@@ -43,7 +61,14 @@ router.get('/', async (req, res) => {
     }
     query += ' ORDER BY s.staff_code ASC';
     const [rows] = await db.query(query, params);
-    res.json({ data: rows });
+    const seePay = await hasPerm(req, 'perm_payroll');
+    const isAdmin = req.user.role === 'admin';
+    for (const r of rows) {
+      for (const f of SECRET_FIELDS) delete r[f];
+      if (!seePay) for (const f of PAY_FIELDS) r[f] = null;
+      if (!isAdmin) delete r.login_username;
+    }
+    res.json({ data: rows, can_see_pay: seePay });
   } catch (err) {
     console.error('GET /staff error:', err);
     res.status(500).json({ error: 'Failed to fetch staff' });
@@ -55,14 +80,21 @@ router.post('/', denyTechnician, async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
+    stripLoginFields(req);
+    const seePay = await hasPerm(req, 'perm_payroll');
+    if (!seePay) delete req.body.monthly_salary;
     const { full_name, role, mobile_no, date_of_joining, monthly_salary, username, password } = req.body;
     if (mapStaffRoleToAdminRole(role) === 'admin' && req.user.role !== 'admin') {
       await conn.rollback();
       return res.status(403).json({ error: 'Only admins can assign the admin role' });
     }
-    if (!full_name || !role || !monthly_salary) {
+    if (!full_name || !role || (seePay && !monthly_salary)) {
       await conn.rollback();
-      return res.status(400).json({ error: 'Full name, role, and monthly salary are required' });
+      return res.status(400).json({ error: seePay ? 'Full name, role, and monthly salary are required' : 'Full name and role are required' });
+    }
+    if (password && String(password).length < 6) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Password must be at least 6 characters' });
     }
 
     let admin_user_id = null;
@@ -91,7 +123,7 @@ router.post('/', denyTechnician, async (req, res) => {
     const [result] = await conn.execute(
       `INSERT INTO staff (staff_code, full_name, role, mobile_no, date_of_joining, monthly_salary, admin_user_id)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [staff_code, full_name, role, mobile_no || null, date_of_joining || null, parseFloat(monthly_salary), admin_user_id]
+      [staff_code, full_name, role, mobile_no || null, date_of_joining || null, parseFloat(monthly_salary) || 0, admin_user_id]
     );
 
     await conn.commit();
@@ -99,7 +131,7 @@ router.post('/', denyTechnician, async (req, res) => {
   } catch (err) {
     await conn.rollback();
     console.error('POST /staff error:', err);
-    res.status(500).json({ error: 'Failed to add staff: ' + err.message });
+    res.status(500).json({ error: 'Failed to add staff' });
   } finally {
     conn.release();
   }
@@ -118,6 +150,12 @@ router.put('/:id', denyTechnician, async (req, res) => {
       return res.status(404).json({ error: 'Staff member not found' });
     }
     const currentStaff = staffRows[0];
+    stripLoginFields(req);
+    if (!(await hasPerm(req, 'perm_payroll'))) for (const f of PAY_FIELDS) delete req.body[f];
+    if (req.body.password && String(req.body.password).length < 6) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Password must be at least 6 characters' });
+    }
 
     const { full_name, role, mobile_no, date_of_joining, monthly_salary, is_active, username, password, disable_login } = req.body;
 
@@ -126,6 +164,22 @@ router.put('/:id', denyTechnician, async (req, res) => {
     if (mapStaffRoleToAdminRole(role) === 'admin' && req.user.role !== 'admin') {
       await conn.rollback();
       return res.status(403).json({ error: 'Only admins can assign the admin role' });
+    }
+    if (disable_login && admin_user_id && Number(admin_user_id) === Number(req.user.id)) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'You cannot remove your own login' });
+    }
+    if (admin_user_id && (disable_login || username)) {
+      // Never remove or demote the last admin login through the staff screen
+      const [[login]] = await conn.query('SELECT role FROM admin_users WHERE id = ?', [admin_user_id]);
+      const newRole = mapStaffRoleToAdminRole(role || currentStaff.role);
+      if (login && login.role === 'admin' && (disable_login || newRole !== 'admin')) {
+        const [[other]] = await conn.query("SELECT COUNT(*) AS n FROM admin_users WHERE role = 'admin' AND id != ?", [admin_user_id]);
+        if (Number(other.n) === 0) {
+          await conn.rollback();
+          return res.status(400).json({ error: 'This is the last admin login. Make another admin first.' });
+        }
+      }
     }
     if (disable_login) {
       // Disabling/deleting login
@@ -197,18 +251,19 @@ router.put('/:id', denyTechnician, async (req, res) => {
     await conn.execute(`UPDATE staff SET ${updates.join(', ')} WHERE id = ?`, values);
 
     await conn.commit();
+    if (currentStaff.admin_user_id) forgetUser(currentStaff.admin_user_id);
     res.json({ message: 'Staff updated successfully' });
   } catch (err) {
     await conn.rollback();
     console.error('PUT /staff/:id error:', err);
-    res.status(500).json({ error: 'Failed to update staff: ' + err.message });
+    res.status(500).json({ error: 'Failed to update staff' });
   } finally {
     conn.release();
   }
 });
 
 // ───── PATCH /api/staff/:id/toggle ─────
-router.patch('/:id/toggle', async (req, res) => {
+router.patch('/:id/toggle', denyTechnician, async (req, res) => {
   try {
     const [rows] = await db.query('SELECT is_active FROM staff WHERE id = ?', [req.params.id]);
     if (rows.length === 0) return res.status(404).json({ error: 'Staff not found' });

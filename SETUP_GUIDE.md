@@ -15,7 +15,9 @@ Colour theme: **copper, charcoal and white**.
 - Username: **admin**
 - Password: **56jBHu7I**
 
-Change it right after the first login.
+Change it right after the first login. Passwords must be at least 6 characters. After 10 wrong passwords, that login is blocked for 15 minutes from that device.
+
+Every login role needs its permissions set in Super Admin → Roles. A role with no permissions row gets no access. Logins made from the Staff screen use the **staff** role, which starts with job cards, customers and leads only.
 
 ## Step 1: Database (cPanel → MySQL Databases)
 1. Create a new database and a user, then give the user ALL PRIVILEGES on it.
@@ -25,8 +27,10 @@ Change it right after the first login.
 1. Extract `GarageGMS_backend.zip` into the app folder.
 2. Rename `.env.example` to `.env` and fill in:
    - DB_USER, DB_PASS, DB_NAME (from Step 1)
-   - JWT_SECRET: any long random text, different for every client
+   - JWT_SECRET: long random text (at least 16 characters, 32+ is better), different for every client. The backend will not start with a short one.
    - BASE_URL
+   - Keep `NODE_ENV=production`.
+   - CORS_ORIGINS: leave empty when the app and `/api` are on the same domain. Only if the app is opened from another domain, list it here (comma-separated, e.g. `https://app.example.com`).
 3. Click **Run NPM Install**, then **Restart**.
 4. Put the client's logo at `uploads/logo.png`. It is used on invoices and job cards.
 

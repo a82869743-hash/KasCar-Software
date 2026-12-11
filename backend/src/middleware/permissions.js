@@ -1,5 +1,5 @@
 // Enforces the per-role permissions set in Super Admin → Roles (roles.perm_* columns).
-// Admins always pass. A role with no row in `roles` gets every permission (old behaviour).
+// Admins always pass. A role with no row in `roles` gets no permissions.
 // Must be used after the auth middleware (relies on req.user).
 const db = require('../config/db');
 
@@ -20,13 +20,11 @@ async function getPermissions(role) {
   if (!role || role === 'admin') return allPerms(1);
   const hit = cache.get(role);
   if (hit && Date.now() - hit.at < CACHE_MS) return hit.perms;
-  let perms = allPerms(1);
-  try {
-    const [rows] = await db.execute('SELECT * FROM roles WHERE role_name = ?', [role]);
-    if (rows.length) perms = Object.fromEntries(PERM_KEYS.map((k) => [k, rows[0][k] === undefined || rows[0][k] ? 1 : 0]));
-  } catch (err) {
-    console.warn('Failed to load permissions for role', role, err.message);
-  }
+  // A database error is thrown (request fails) rather than granting anything
+  const [rows] = await db.execute('SELECT * FROM roles WHERE role_name = ?', [role]);
+  const perms = rows.length
+    ? Object.fromEntries(PERM_KEYS.map((k) => [k, rows[0][k] === undefined || rows[0][k] ? 1 : 0]))
+    : allPerms(0);
   cache.set(role, { at: Date.now(), perms });
   return perms;
 }

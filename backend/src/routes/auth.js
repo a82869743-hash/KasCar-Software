@@ -8,6 +8,36 @@ const router = express.Router();
 
 const { getPermissions, clearPermissionCache, PERM_KEYS } = require('../middleware/permissions');
 const getRolePermissions = getPermissions;
+const { forgetUser } = auth;
+
+// ── Login throttle: 10 wrong passwords per IP+username in 15 minutes locks that pair for 15 minutes
+const FAIL_LIMIT = 10;
+const FAIL_WINDOW_MS = 15 * 60 * 1000;
+const failures = new Map(); // key -> { count, first }
+const failKey = (req, username) => `${req.ip}|${String(username).toLowerCase()}`;
+function isLocked(key) {
+  const f = failures.get(key);
+  if (!f) return false;
+  if (Date.now() - f.first > FAIL_WINDOW_MS) { failures.delete(key); return false; }
+  return f.count >= FAIL_LIMIT;
+}
+function noteFailure(key) {
+  const f = failures.get(key);
+  if (!f || Date.now() - f.first > FAIL_WINDOW_MS) failures.set(key, { count: 1, first: Date.now() });
+  else f.count += 1;
+  if (failures.size > 5000) failures.delete(failures.keys().next().value);
+}
+
+const MIN_PASSWORD = 6;
+async function roleExists(role) {
+  if (role === 'admin') return true;
+  const [rows] = await db.query('SELECT id FROM roles WHERE role_name = ?', [role]);
+  return rows.length > 0;
+}
+async function otherAdminCount(excludeId) {
+  const [[row]] = await db.query("SELECT COUNT(*) AS n FROM admin_users WHERE role = 'admin' AND id != ?", [excludeId]);
+  return Number(row.n);
+}
 
 
 // POST /api/auth/login
@@ -18,22 +48,27 @@ router.post('/login', async (req, res) => {
     if (!username || !password) {
       return res.status(400).json({ error: 'Username and password are required' });
     }
+    if (typeof username !== 'string' || typeof password !== 'string') {
+      return res.status(400).json({ error: 'Username and password are required' });
+    }
+    const key = failKey(req, username);
+    if (isLocked(key)) {
+      return res.status(429).json({ error: 'Too many wrong attempts. Try again in 15 minutes.' });
+    }
 
     const [rows] = await db.execute(
       'SELECT id, username, full_name, role, password_hash FROM admin_users WHERE username = ?',
       [username]
     );
 
-    if (rows.length === 0) {
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
-
     const user = rows[0];
-    const isMatch = await bcrypt.compare(password, user.password_hash);
+    const isMatch = user ? await bcrypt.compare(password, user.password_hash || '') : false;
 
     if (!isMatch) {
+      noteFailure(key);
       return res.status(401).json({ error: 'Invalid credentials' });
     }
+    failures.delete(key);
 
     const token = jwt.sign(
       { id: user.id, username: user.username, role: user.role || 'staff' },
@@ -55,7 +90,7 @@ router.post('/login', async (req, res) => {
     });
   } catch (err) {
     console.error('Login error:', err);
-    res.status(500).json({ error: 'Internal server error: ' + err.message });
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -114,6 +149,12 @@ router.post('/users', auth, requireAdmin, async (req, res) => {
     if (!username || !password || !full_name || !role) {
       return res.status(400).json({ error: 'All fields are required' });
     }
+    if (String(password).length < MIN_PASSWORD) {
+      return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD} characters` });
+    }
+    if (!(await roleExists(role))) {
+      return res.status(400).json({ error: `Role '${role}' does not exist` });
+    }
 
     // Check if username already exists
     const [existing] = await db.execute('SELECT id FROM admin_users WHERE username = ?', [username]);
@@ -141,6 +182,18 @@ router.put('/users/:id', auth, requireAdmin, async (req, res) => {
     if (!username || !full_name || !role) {
       return res.status(400).json({ error: 'Username, full name, and role are required' });
     }
+    const id = Number(req.params.id);
+    const [[target]] = await db.query('SELECT id, role FROM admin_users WHERE id = ?', [id]);
+    if (!target) return res.status(404).json({ error: 'User not found' });
+    if (password && password.trim() && String(password).length < MIN_PASSWORD) {
+      return res.status(400).json({ error: `Password must be at least ${MIN_PASSWORD} characters` });
+    }
+    if (!(await roleExists(role))) {
+      return res.status(400).json({ error: `Role '${role}' does not exist` });
+    }
+    if (target.role === 'admin' && role !== 'admin' && (await otherAdminCount(id)) === 0) {
+      return res.status(400).json({ error: 'This is the last admin login. Make another admin first.' });
+    }
 
     // Check if username is taken by another user
     const [existing] = await db.execute('SELECT id FROM admin_users WHERE username = ? AND id != ?', [username, req.params.id]);
@@ -161,6 +214,7 @@ router.put('/users/:id', auth, requireAdmin, async (req, res) => {
       );
     }
 
+    forgetUser(id);
     res.json({ message: 'User account updated successfully' });
   } catch (err) {
     console.error('PUT /auth/users/:id error:', err);
@@ -175,8 +229,14 @@ router.delete('/users/:id', auth, requireAdmin, async (req, res) => {
     if (parseInt(req.params.id) === parseInt(req.user.id)) {
       return res.status(400).json({ error: 'You cannot delete your own account' });
     }
+    const [[target]] = await db.query('SELECT id, role FROM admin_users WHERE id = ?', [req.params.id]);
+    if (!target) return res.status(404).json({ error: 'User not found' });
+    if (target.role === 'admin' && (await otherAdminCount(target.id)) === 0) {
+      return res.status(400).json({ error: 'This is the last admin login and cannot be deleted' });
+    }
 
     await db.execute('DELETE FROM admin_users WHERE id = ?', [req.params.id]);
+    forgetUser(target.id);
     res.json({ message: 'User account deleted successfully' });
   } catch (err) {
     console.error('DELETE /auth/users/:id error:', err);
@@ -244,12 +304,20 @@ router.put('/roles/:id', auth, requireAdmin, async (req, res) => {
     // A permission left out of the request keeps its current value
     const [[current]] = await db.query('SELECT * FROM roles WHERE id = ?', [req.params.id]);
     if (!current) return res.status(404).json({ error: 'Role not found' });
+    if (['admin', 'service_advisor', 'technician', 'staff'].includes(current.role_name) && current.role_name !== normalizedRole) {
+      return res.status(400).json({ error: 'System roles cannot be renamed' });
+    }
     const val = (k) => (req.body[k] === undefined ? (current[k] ? 1 : 0) : (req.body[k] ? 1 : 0));
 
     await db.execute(
       `UPDATE roles SET role_name = ?, ${PERM_KEYS.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`,
       [normalizedRole, ...PERM_KEYS.map(val), req.params.id]
     );
+    if (current.role_name !== normalizedRole) {
+      // Renaming a role carries its logins along with it
+      await db.execute('UPDATE admin_users SET role = ? WHERE role = ?', [normalizedRole, current.role_name]);
+      forgetUser();
+    }
 
     res.json({ message: 'Role updated successfully' });
   } catch (err) {
@@ -265,8 +333,12 @@ router.delete('/roles/:id', auth, requireAdmin, async (req, res) => {
     const [roleRows] = await db.query('SELECT role_name FROM roles WHERE id = ?', [req.params.id]);
     if (roleRows.length > 0) {
       const name = roleRows[0].role_name;
-      if (['admin', 'service_advisor', 'technician'].includes(name)) {
+      if (['admin', 'service_advisor', 'technician', 'staff'].includes(name)) {
         return res.status(400).json({ error: 'System roles cannot be deleted' });
+      }
+      const [[used]] = await db.query('SELECT COUNT(*) AS n FROM admin_users WHERE role = ?', [name]);
+      if (Number(used.n) > 0) {
+        return res.status(400).json({ error: `${used.n} login(s) still use this role. Move them to another role first.` });
       }
     }
     await db.execute('DELETE FROM roles WHERE id = ?', [req.params.id]);

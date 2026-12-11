@@ -6,7 +6,24 @@ require('dotenv').config({ path: path.join(__dirname, '../.env') });
 // "today" match the workshop, whatever zone the hosting server is set to.
 process.env.TZ = process.env.APP_TZ || 'Asia/Kolkata';
 
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16) {
+  console.error('JWT_SECRET is missing or too short in backend/.env. Set a long random value (32+ characters) and restart.');
+  process.exit(1);
+}
+
 const app = express();
+app.disable('x-powered-by');
+// Behind cPanel / a proxy: use the real client IP for login throttling
+app.set('trust proxy', 1);
+// Hashes never leave the server, whatever a route selects
+app.set('json replacer', (key, value) => (key === 'password_hash' || key === 'pin_hash' ? undefined : value));
+
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
 
 // Middleware
 const allowedOrigins = [
@@ -18,11 +35,20 @@ const allowedOrigins = [
   'http://127.0.0.1:5175',
 ];
 // Also allow any localhost port in development
-const isDevOrigin = (origin) => /^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
+const isDevOrigin = (origin) => process.env.NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
 
-app.use(cors({
-  origin: true,
-  credentials: true
+// The app is served from the same domain as the API. Other sites may not call it from a
+// browser, except local development and any extra origins listed in CORS_ORIGINS.
+const extraOrigins = String(process.env.CORS_ORIGINS || '').split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean);
+const baseOrigin = (() => { try { return new URL(process.env.BASE_URL).origin; } catch { return null; } })();
+app.use(cors((req, cb) => {
+  const origin = req.headers.origin;
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  let sameHost = false;
+  try { sameHost = !!origin && new URL(origin).host === host; } catch { /* bad origin */ }
+  const ok = !origin || sameHost || isDevOrigin(origin) || origin === baseOrigin || extraOrigins.includes(origin)
+    || allowedOrigins.includes(origin);
+  cb(null, { origin: ok, credentials: true });
 }));
 app.use(express.json({ limit: '10mb' }));
 
@@ -123,6 +149,19 @@ app.get('/api/health', (req, res) => {
 // Version check — no auth, used to verify deployment
 app.get('/api/version', (req, res) => {
   res.json({ version: 'v2.1-safe-fix', deployed: new Date().toISOString(), fixes: ['try-catch-status', 'try-catch-delete', 'safe-inspection', 'safe-closed_at'] });
+});
+
+// Unknown API paths answer in JSON, never with the app page
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+
+// Last-resort error handler: log the detail, never send a stack trace to the browser
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.parse.failed') return res.status(400).json({ error: 'The request was not valid JSON' });
+  if (err && err.type === 'entity.too.large') return res.status(413).json({ error: 'The request is too large' });
+  console.error(`${req.method} ${req.originalUrl} error:`, err);
+  if (res.headersSent) return;
+  res.status(err && err.status && err.status < 500 ? err.status : 500).json({ error: 'Something went wrong. Please try again.' });
 });
 
 // Serve frontend static files in production

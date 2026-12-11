@@ -6,6 +6,8 @@ import AnimatedPage from '../components/shared/AnimatedPage';
 import StatusBadge from '../components/shared/StatusBadge';
 import QuickJobCardModal from '../components/QuickJobCardModal';
 import { showToast } from '../components/shared/Toast';
+import { useAuth } from '../context/AuthContext';
+import { can } from '../utils/permissions';
 
 interface PipelineMetric {
   count: number;
@@ -99,6 +101,8 @@ export default function Dashboard() {
   const [lowStockAlerts, setLowStockAlerts] = useState<any[]>([]);
   const [leadsDue, setLeadsDue] = useState<{ data: { id: number; customer_name: string; mobile_no: string; car_model: string | null; service_interest: string | null; next_followup_date: string }[]; count: number; overdue: number } | null>(null);
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const seeLeads = can(user, 'perm_leads');
 
   // FAB / Modal States
   const [showFabMenu, setShowFabMenu] = useState(false);
@@ -123,7 +127,7 @@ export default function Dashboard() {
       api.get('/staff').catch(() => ({ data: { data: [] } })),
       api.get('/advance-bookings/today').catch(() => ({ data: { total: 0, pending: 0, confirmed: 0, arrived: 0, upcoming: [] } })),
       api.get('/parts/low-stock-alerts').catch(() => ({ data: { alerts: [], count: 0 } })),
-      api.get('/leads/due').catch(() => ({ data: null })),
+      seeLeads ? api.get('/leads/due').catch(() => ({ data: null })) : Promise.resolve({ data: null }),
     ]).then(([dashRes, jobsRes, staffRes, bookingsRes, lowStockRes, leadsRes]) => {
       setData(dashRes.data);
       setJobs(jobsRes.data.data);
@@ -133,6 +137,7 @@ export default function Dashboard() {
       setLeadsDue(leadsRes.data);
     }).catch(console.error)
       .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on open
   }, []);
 
   useEffect(() => {

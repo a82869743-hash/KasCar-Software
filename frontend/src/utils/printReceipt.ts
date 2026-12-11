@@ -2,6 +2,8 @@ import { SERVER_URL } from './serverUrl';
 import { numberToWordsRupees } from './numberToWords';
 
 import { BRAND } from '../config/brand';
+const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
 export function fmtReceiptDate(d: string | null | undefined): string {
   if (!d) return '—';
   return new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -55,23 +57,23 @@ export function printPaymentReceipt(payment: any, bizGstin?: string): void {
               <div style="display:none; flex-direction:column; align-items:flex-start;">
                 <svg width="100" height="36" viewBox="0 0 200 60" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <path d="M10 30L40 10L30 30L60 10L45 50L10 30Z" fill="#BF6E43"/>
-                  <text x="70" y="40" font-family="Arial" font-size="32" font-weight="900" fill="#0A0A0A">${BRAND.name.split(' ')[0].toLowerCase()}</text>
+                  <text x="70" y="40" font-family="Arial" font-size="32" font-weight="900" fill="#0A0A0A">${esc(BRAND.name.split(' ')[0].toLowerCase())}</text>
                 </svg>
               </div>
             </div>
             <div class="company-sec">
-              <h2>${BRAND.name.toUpperCase()}</h2>
-              <p>${BRAND.address}</p>
-              <div class="gstin">GSTIN: ${bizGstin || BRAND.gstin}</div>
+              <h2>${esc(BRAND.name.toUpperCase())}</h2>
+              <p>${esc(BRAND.address)}</p>
+              <div class="gstin">GSTIN: ${esc(bizGstin || BRAND.gstin)}</div>
               <div class="receipt-title-badge">PAYMENT RECEIPT</div>
             </div>
             <div class="meta-sec">
               <div class="meta-row"><span class="meta-label">Receipt No.:</span><span class="meta-val">${receiptNo}</span></div>
-              <div class="meta-row"><span class="meta-label">Invoice No.:</span><span class="meta-val">${payment.invoice_no || payment.estimate_no || '—'}</span></div>
+              <div class="meta-row"><span class="meta-label">Invoice No.:</span><span class="meta-val">${esc(payment.invoice_no || payment.estimate_no || '—')}</span></div>
               <div class="meta-row"><span class="meta-label">Date:</span><span class="meta-val">${fmtReceiptDate(payment.payment_date)}</span></div>
-              <div class="meta-row"><span class="meta-label">Job Card No:</span><span class="meta-val">${payment.job_no || '—'}</span></div>
-              <div class="meta-row"><span class="meta-label">Vehicle No:</span><span class="meta-val">${payment.reg_no || '—'}</span></div>
-              <div class="meta-row"><span class="meta-label">Vehicle:</span><span class="meta-val">${payment.car_name || '—'}</span></div>
+              <div class="meta-row"><span class="meta-label">Job Card No:</span><span class="meta-val">${esc(payment.job_no || '—')}</span></div>
+              <div class="meta-row"><span class="meta-label">Vehicle No:</span><span class="meta-val">${esc(payment.reg_no || '—')}</span></div>
+              <div class="meta-row"><span class="meta-label">Vehicle:</span><span class="meta-val">${esc(payment.car_name || '—')}</span></div>
             </div>
           </div>
           
@@ -83,10 +85,10 @@ export function printPaymentReceipt(payment: any, bizGstin?: string): void {
             <div class="body-row-flex">
               <div class="line-field" style="flex: 1; margin-right: 24px;">
                 <span class="line-label">By:</span>
-                <span class="line-val">${payment.owner_name || 'Customer'}</span>
+                <span class="line-val">${esc(payment.owner_name || 'Customer')}</span>
               </div>
               <div style="font-size: 11px; font-weight: bold; color: #334155;">
-                Ref No. <span style="border-bottom: 1px solid #64748b; padding: 0 12px; font-weight: 800; color: #0f172a;">${payment.transaction_id || payment.id}</span>
+                Ref No. <span style="border-bottom: 1px solid #64748b; padding: 0 12px; font-weight: 800; color: #0f172a;">${esc(payment.transaction_id || payment.id)}</span>
                 &nbsp;&nbsp;&nbsp;&nbsp;Date: <span style="border-bottom: 1px solid #64748b; padding: 0 12px; font-weight: 800; color: #0f172a;">${fmtReceiptDate(payment.payment_date)}</span>
               </div>
             </div>

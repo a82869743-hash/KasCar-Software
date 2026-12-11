@@ -26,6 +26,9 @@ function failed(mobile) {
   if (fails.size > 5000) fails.delete(fails.keys().next().value);
 }
 
+// A new PIN logs the phone out: tokens carry the time the PIN was set
+const pinVersion = (st) => (st.pin_set_at ? new Date(st.pin_set_at).getTime() : 0);
+
 const last10 = (m) => String(m || '').replace(/\D/g, '').slice(-10);
 
 router.post('/login', async (req, res) => {
@@ -36,7 +39,7 @@ router.post('/login', async (req, res) => {
     const wait = locked(mobile);
     if (wait) return res.status(429).json({ error: `Too many wrong PINs. Try again in ${wait} minute(s).` });
     const [rows] = await db.query(
-      "SELECT id, full_name, pin_hash, is_active, app_enabled FROM staff WHERE RIGHT(REPLACE(REPLACE(mobile_no, ' ', ''), '-', ''), 10) = ? AND is_active = 1",
+      "SELECT id, full_name, pin_hash, pin_set_at, is_active, app_enabled FROM staff WHERE RIGHT(REPLACE(REPLACE(mobile_no, ' ', ''), '-', ''), 10) = ? AND is_active = 1",
       [mobile]
     );
     const staff = rows.find((r) => r.pin_hash);
@@ -46,7 +49,7 @@ router.post('/login', async (req, res) => {
     }
     if (!staff.app_enabled) return res.status(403).json({ error: 'Attendance app is turned off for you. Ask the admin.' });
     fails.delete(mobile);
-    const token = jwt.sign({ kind: 'staff', staff_id: staff.id }, process.env.JWT_SECRET, { expiresIn: `${TOKEN_DAYS}d` });
+    const token = jwt.sign({ kind: 'staff', staff_id: staff.id, pv: pinVersion(staff) }, process.env.JWT_SECRET, { expiresIn: `${TOKEN_DAYS}d` });
     res.json({ token, name: staff.full_name });
   } catch (err) {
     console.error('POST /staff-app/login error:', err);
@@ -60,10 +63,10 @@ async function staffAuth(req, res, next) {
   const token = h.startsWith('Bearer ') ? h.slice(7) : null;
   if (!token) return res.status(401).json({ error: 'Please log in' });
   try {
-    const d = jwt.verify(token, process.env.JWT_SECRET);
+    const d = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
     if (d.kind !== 'staff' || !d.staff_id) throw new Error('not a staff token');
     const [[staff]] = await db.query('SELECT * FROM staff WHERE id = ?', [d.staff_id]);
-    if (!staff || !staff.is_active || !staff.app_enabled || !staff.pin_hash) return res.status(401).json({ error: 'Please log in again' });
+    if (!staff || !staff.is_active || !staff.app_enabled || !staff.pin_hash || d.pv !== pinVersion(staff)) return res.status(401).json({ error: 'Please log in again' });
     req.staff = staff;
     next();
   } catch {
