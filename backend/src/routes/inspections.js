@@ -11,6 +11,8 @@ const auth = require('../middleware/auth');
 const router = express.Router();
 router.use(auth);
 router.use(require('../middleware/roles').readOnlyForTechnician);
+// Concerns and inspection belong to the job card's content
+router.use(require('../middleware/permissions').requirePerm('perm_edit_job_card', { writesOnly: true }));
 
 // ═══════ FEATURE 8: After Service Concerns ═══════
 

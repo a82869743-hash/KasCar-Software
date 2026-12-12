@@ -1096,7 +1096,7 @@ router.post('/', requirePerm('perm_create_job_card'), async (req, res) => {
 });
 
 // ───── PUT /api/job-cards/:id — Update ─────
-router.put('/:id', async (req, res) => {
+router.put('/:id', requirePerm('perm_edit_job_card'), async (req, res) => {
   try {
     const [existing] = await db.query('SELECT status, vehicle_id FROM job_cards WHERE id = ?', [req.params.id]);
     if (existing.length === 0) return res.status(404).json({ error: 'Job card not found' });
@@ -1457,7 +1457,7 @@ router.put('/:id', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // PATCH /api/job-cards/services/:serviceId — Auto-save single field
 // ═══════════════════════════════════════════════════════════════
-router.patch('/services/:serviceId', async (req, res) => {
+router.patch('/services/:serviceId', requirePerm('perm_edit_job_card'), async (req, res) => {
   try {
     // Verify service exists and job is not completed
     const [svc] = await db.query(
@@ -1519,7 +1519,7 @@ router.patch('/services/:serviceId', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // DELETE /api/job-cards/services/:serviceId — Remove a service
 // ═══════════════════════════════════════════════════════════════
-router.delete('/services/:serviceId', async (req, res) => {
+router.delete('/services/:serviceId', requirePerm('perm_edit_job_card'), async (req, res) => {
   try {
     const [svc] = await db.query(
       `SELECT jcs.id, jc.status 
@@ -2172,7 +2172,7 @@ router.post('/:id/save-estimate', requirePerm('perm_edit_estimate'), checksGate(
 // ═══════════════════════════════════════════════════════════════
 // POST /api/job-cards/:id/services — Add a service line item
 // ═══════════════════════════════════════════════════════════════
-router.post('/:id/services', async (req, res) => {
+router.post('/:id/services', requirePerm('perm_edit_job_card'), async (req, res) => {
   try {
     const [job] = await db.query('SELECT id, status FROM job_cards WHERE id = ?', [req.params.id]);
     if (job.length === 0) return res.status(404).json({ error: 'Job card not found' });
@@ -2220,7 +2220,7 @@ router.post('/:id/services', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // PATCH /api/job-cards/concerns/:concernId/toggle — Toggle concern status
 // ═══════════════════════════════════════════════════════════════
-router.patch('/concerns/:concernId/toggle', async (req, res) => {
+router.patch('/concerns/:concernId/toggle', requirePerm('perm_edit_job_card'), async (req, res) => {
   try {
     const { is_completed } = req.body;
     const [existing] = await db.query('SELECT is_completed FROM customer_concerns WHERE id = ?', [req.params.concernId]);
@@ -2510,7 +2510,7 @@ router.post('/:id/media', (req, res, next) => {
 });
 
 // DELETE /api/job-cards/:id/media/:mediaId — Delete a media file
-router.delete('/:id/media/:mediaId', async (req, res) => {
+router.delete('/:id/media/:mediaId', requirePerm('perm_edit_job_card'), async (req, res) => {
   try {
     const [rows] = await db.query(
       'SELECT file_path FROM job_card_media WHERE id = ? AND job_card_id = ?',
@@ -3238,7 +3238,7 @@ router.get('/:id/invoice-html', renderInvoiceHtml);
 // ═══════════════════════════════════════════════════════════════
 // Feature 1: PATCH /api/job-cards/:id/fuel — Update fuel level
 // ═══════════════════════════════════════════════════════════════
-router.patch('/:id/fuel', async (req, res) => {
+router.patch('/:id/fuel', requirePerm('perm_edit_job_card'), async (req, res) => {
   try {
     const { fuel_level_percent, fuel_photo } = req.body;
     const updates = [];
@@ -3306,7 +3306,7 @@ router.get('/:id/notifications', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // DELETE /api/job-cards/:id — Soft delete job card
 // ═══════════════════════════════════════════════════════════════
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requirePerm('perm_edit_job_card'), async (req, res) => {
   try {
     const [existing] = await db.query('SELECT status FROM job_cards WHERE id = ?', [req.params.id]);
     if (existing.length === 0) return res.status(404).json({ error: 'Job card not found' });
@@ -3338,7 +3338,7 @@ router.delete('/:id', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // POST /api/job-cards/:id/restore — Restore soft-deleted job card
 // ═══════════════════════════════════════════════════════════════
-router.post('/:id/restore', async (req, res) => {
+router.post('/:id/restore', requirePerm('perm_edit_job_card'), async (req, res) => {
   try {
     const [existing] = await db.query('SELECT id FROM job_cards WHERE id = ?', [req.params.id]);
     if (existing.length === 0) return res.status(404).json({ error: 'Job card not found' });

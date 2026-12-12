@@ -17,7 +17,7 @@ Colour theme: **copper, charcoal and white**.
 
 Change it right after the first login. Passwords must be at least 6 characters. After 10 wrong passwords, that login is blocked for 15 minutes from that device.
 
-Every login role needs its permissions set in Super Admin → Roles. A role with no permissions row gets no access. Logins made from the Staff screen use the **staff** role, which starts with job cards, customers and leads only.
+Every login role needs its permissions set in Super Admin → Roles. A role with no permissions row gets no access. Logins made from the Staff screen use the **staff** role, which starts with job cards, customers and leads only. "Edit Job Cards" controls changing a job's details and services and deleting it; without it (cashier by default) the job card is view-only, but payments, invoices and delivery still work.
 
 ## Step 1: Database (cPanel → MySQL Databases)
 1. Create a new database and a user, then give the user ALL PRIVILEGES on it.

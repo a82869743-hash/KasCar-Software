@@ -621,5 +621,7 @@ ALTER TABLE `crm_followups` ADD COLUMN IF NOT EXISTS `created_by` INT NULL;
 ALTER TABLE `crm_followups` ADD KEY IF NOT EXISTS idx_followup_lead (lead_id);
 ALTER TABLE roles ADD COLUMN IF NOT EXISTS `perm_leads` TINYINT(1) NOT NULL DEFAULT 1;
 UPDATE roles SET perm_leads = perm_customer;
+ALTER TABLE roles ADD COLUMN IF NOT EXISTS `perm_edit_job_card` TINYINT(1) NOT NULL DEFAULT 1;
+UPDATE roles SET perm_edit_job_card = IF(perm_create_job_card OR perm_edit_estimate, 1, 0);
 
 SET FOREIGN_KEY_CHECKS = 1;

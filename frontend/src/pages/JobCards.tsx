@@ -11,6 +11,8 @@ import JobCardViewModal from '../components/JobCardViewModal';
 import { formatNumber } from '../utils/format';
 import { showToast } from '../components/shared/Toast';
 import { downloadFile } from '../utils/download';
+import { useAuth } from '../context/AuthContext';
+import { can } from '../utils/permissions';
 
 
 
@@ -81,7 +83,7 @@ function maskMobile(m: string | null | undefined) {
 
 // ─── Accordion Row ──────────────────────────────────────────────────────────
 
-function JobCardAccordionRow({ job, navigate, onDelete }: { job: JobCard; navigate: ReturnType<typeof useNavigate>; onDelete: (id: number, jobNo: string) => void }) {
+function JobCardAccordionRow({ job, navigate, onDelete }: { job: JobCard; navigate: ReturnType<typeof useNavigate>; onDelete?: (id: number, jobNo: string) => void }) {
   const [expanded, setExpanded] = useState(false);
 
   const arrivalTime = job.job_date
@@ -156,13 +158,13 @@ function JobCardAccordionRow({ job, navigate, onDelete }: { job: JobCard; naviga
             >
               <span className="material-symbols-outlined text-lg">edit</span>
             </Link>
-            <button
+            {onDelete && <button
               onClick={() => onDelete(job.id, job.job_no)}
               className="p-1 hover:bg-red-50 rounded-lg text-red-600 transition-colors flex items-center justify-center"
               title="Delete Job Card"
             >
               <span className="material-symbols-outlined text-lg">delete</span>
-            </button>
+            </button>}
           </div>
         </td>
       </motion.tr>
@@ -260,6 +262,8 @@ function DetailField({ label, value }: { label: string; value: string | null | u
 // ─── Main Component ─────────────────────────────────────────────────────────
 
 export default function JobCards() {
+  const { user } = useAuth();
+  const canEditJob = can(user, 'perm_edit_job_card');
   const [jobs, setJobs] = useState<JobCard[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -596,7 +600,7 @@ export default function JobCards() {
                       </tr>
                     ) : (
                       jobs.map((j) => (
-                        <JobCardAccordionRow key={j.id} job={j} navigate={navigate} onDelete={handleDeleteClick} />
+                        <JobCardAccordionRow key={j.id} job={j} navigate={navigate} onDelete={canEditJob ? handleDeleteClick : undefined} />
                       ))
                     )}
                   </AnimatePresence>

@@ -500,3 +500,12 @@
   background: rgba(168, 86, 49, 0.3);
 }
 
+
+/* Controls inside a disabled section (e.g. view-only job card) look and feel locked */
+fieldset:disabled button,
+fieldset:disabled input,
+fieldset:disabled select,
+fieldset:disabled textarea {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

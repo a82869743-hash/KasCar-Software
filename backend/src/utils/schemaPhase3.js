@@ -128,6 +128,13 @@ async function ensurePhase3Schema() {
     await db.query('ALTER TABLE roles ADD COLUMN `perm_leads` TINYINT(1) NOT NULL DEFAULT 1');
     if (roleCols.perm_customer) await db.query('UPDATE roles SET perm_leads = perm_customer');
   }
+  // Editing job cards (details, services, concerns, deleting) is its own permission.
+  // Roles that could create job cards or edit estimates keep it; others (e.g. cashier) start without.
+  if (Object.keys(roleCols).length && !roleCols.perm_edit_job_card) {
+    await db.query('ALTER TABLE roles ADD COLUMN `perm_edit_job_card` TINYINT(1) NOT NULL DEFAULT 1');
+    const from = ['perm_create_job_card', 'perm_edit_estimate'].filter((c) => roleCols[c]);
+    if (from.length) await db.query(`UPDATE roles SET perm_edit_job_card = IF(${from.join(' OR ')}, 1, 0)`);
+  }
 
   // Every login role needs a row in roles. A role without one used to get every permission;
   // now it gets none, so give each such role a basic row (job cards, customers, leads) that
@@ -140,7 +147,7 @@ async function ensurePhase3Schema() {
     );
     const wanted = new Set(['staff', ...missing.map((m) => m.role)]);
     const perms = Object.keys(cols).filter((c) => c.startsWith('perm_'));
-    const basic = new Set(['perm_create_job_card', 'perm_customer', 'perm_leads']);
+    const basic = new Set(['perm_create_job_card', 'perm_edit_job_card', 'perm_customer', 'perm_leads']);
     for (const role of wanted) {
       const [r] = await db.query(
         `INSERT IGNORE INTO roles (role_name, ${perms.map((c) => '`' + c + '`').join(', ')}) VALUES (?, ${perms.map(() => '?').join(', ')})`,

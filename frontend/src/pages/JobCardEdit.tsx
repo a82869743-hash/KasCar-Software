@@ -57,6 +57,8 @@ export default function JobCardEdit() {
   const { user } = useAuth();
   // Renumbering an invoice or estimate is for roles that may delete invoices
   const canRenumber = can(user, 'perm_delete_invoice');
+  // Without "Edit job cards" the job is view-only here; billing and payments still work
+  const canEditJob = can(user, 'perm_edit_job_card');
   const { id } = useParams();
   const navigate = useNavigate();
   
@@ -83,6 +85,7 @@ export default function JobCardEdit() {
 
   // ─── Service / Concern Auto-Save ───
   const autoSave = (updatedServices: Service[], updatedConcerns: any[]) => {
+    if (!canEditJob) return;
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       try {
@@ -1224,8 +1227,8 @@ export default function JobCardEdit() {
   // ─── Generate Invoice / Estimate ───
   const handleInvoice = async () => {
     try {
-      // First save current services
-      await api.put(`/job-cards/${id}`, { services });
+      // First save current services (roles that can't edit the job bill it as it stands)
+      if (canEditJob) await api.put(`/job-cards/${id}`, { services });
       
       // Note: No intermediate 'delivered' transition needed.
       // The backend generate-invoice endpoints set status directly to 'invoiced'.
@@ -1483,7 +1486,7 @@ export default function JobCardEdit() {
           </div>
           <h3 className="text-xs font-bold text-on-surface-muted uppercase tracking-widest mb-3 flex items-center gap-2">
             <span className="material-symbols-outlined text-sm text-primary">directions_car</span> Vehicle
-            {!isCompleted && (
+            {!isCompleted && canEditJob && (
               <button 
                 onClick={openVehicleEdit} 
                 className="ml-auto text-primary text-xs hover:underline flex items-center gap-1"
@@ -1507,7 +1510,7 @@ export default function JobCardEdit() {
           </div>
           <h3 className="text-xs font-bold text-on-surface-muted uppercase tracking-widest mb-3 flex items-center gap-2">
             <span className="material-symbols-outlined text-sm text-slate-600">person</span> Customer
-            {!isCompleted && (
+            {!isCompleted && canEditJob && (
               <button 
                 onClick={openCustomerEdit} 
                 className="ml-auto text-secondary text-xs hover:underline flex items-center gap-1"
@@ -1531,7 +1534,7 @@ export default function JobCardEdit() {
           </div>
           <h3 className="text-xs font-bold text-on-surface-muted uppercase tracking-widest mb-3 flex items-center gap-2">
             <span className="material-symbols-outlined text-sm text-success">info</span> Job Info
-            {!isCompleted && (
+            {!isCompleted && canEditJob && (
               <button 
                 onClick={openInsuranceEdit} 
                 className="ml-auto text-success text-xs hover:underline flex items-center gap-1"
@@ -1583,6 +1586,13 @@ export default function JobCardEdit() {
         </div>
       </div>
 
+      {!canEditJob && (
+        <div className="mb-6 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-semibold flex items-center gap-2">
+          <span className="material-symbols-outlined text-lg">lock</span>
+          View only: your role cannot change job details or services. You can still take payments and make the bill.
+        </div>
+      )}
+      <fieldset disabled={!canEditJob} className="contents">
       {/* ═══ Concerns & Job Work Section ═══ */}
       <div className="glass-card-solid p-6 mb-6">
         <div className="flex justify-between items-center mb-4">
@@ -2394,6 +2404,7 @@ export default function JobCardEdit() {
           </div>
         )}
       </div>
+      </fieldset>
 
       {/* ═══ Service Totals ═══ */}
       <div className="glass-card-solid overflow-hidden mb-6">

@@ -51,7 +51,7 @@ router.get('/quick-services', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // POST /api/quick-job-cards/quick-services — Add a new quick service preset
 // ═══════════════════════════════════════════════════════════════
-router.post('/quick-services', async (req, res) => {
+router.post('/quick-services', require('../middleware/permissions').requirePerm('perm_create_job_card'), async (req, res) => {
   try {
     const { service_name, default_rate } = req.body;
     if (!service_name || !service_name.trim()) {

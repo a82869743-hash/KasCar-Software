@@ -111,7 +111,8 @@ const emptyRoleForm = {
   perm_payroll: 1,
   perm_expenses: 1,
   perm_vendors: 1,
-  perm_leads: 1
+  perm_leads: 1,
+  perm_edit_job_card: 1
 };
 
 const PROFILE_KEYS = [
@@ -1473,6 +1474,7 @@ export default function SuperAdmin() {
                       <tr>
                         <th className="py-4 px-5">Role Name</th>
                         <th className="py-4 px-3 text-center">Create Job Card</th>
+                        <th className="py-4 px-3 text-center">Edit Job Cards</th>
                         <th className="py-4 px-3 text-center">Delete Invoice</th>
                         <th className="py-4 px-3 text-center">View Accounts</th>
                         <th className="py-4 px-3 text-center">View Payments</th>
@@ -1492,7 +1494,7 @@ export default function SuperAdmin() {
                     <tbody className="text-sm">
                       {roles.length === 0 ? (
                         <tr>
-                          <td colSpan={15} className="py-8 text-center text-on-surface-variant font-medium">
+                          <td colSpan={16} className="py-8 text-center text-on-surface-variant font-medium">
                             No roles defined. System default permissions will be applied.
                           </td>
                         </tr>
@@ -1508,6 +1510,11 @@ export default function SuperAdmin() {
                               <td className="px-3 py-4 text-center">
                                 <span className={`material-symbols-outlined text-lg ${r.perm_create_job_card ? 'text-emerald-500' : 'text-slate-300'}`}>
                                   {r.perm_create_job_card ? 'check_circle' : 'cancel'}
+                                </span>
+                              </td>
+                              <td className="px-3 py-4 text-center">
+                                <span className={`material-symbols-outlined text-lg ${r.perm_edit_job_card === 0 ? 'text-slate-300' : 'text-emerald-500'}`}>
+                                  {r.perm_edit_job_card === 0 ? 'cancel' : 'check_circle'}
                                 </span>
                               </td>
                               <td className="px-3 py-4 text-center">
@@ -2047,7 +2054,8 @@ export default function SuperAdmin() {
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {[
-                  { key: 'perm_create_job_card', label: 'Create/Edit Job Cards' },
+                  { key: 'perm_create_job_card', label: 'Create New Job Cards' },
+                  { key: 'perm_edit_job_card', label: 'Edit Job Cards (details, services, delete)' },
                   { key: 'perm_delete_invoice', label: 'Delete Invoices / Bills' },
                   { key: 'perm_view_accounts', label: 'Access Accounts Module' },
                   { key: 'perm_view_payments', label: 'View Customer Payments' },
