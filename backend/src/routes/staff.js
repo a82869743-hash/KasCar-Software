@@ -20,6 +20,21 @@ function stripLoginFields(req) {
   delete req.body.username;
   delete req.body.password;
   delete req.body.disable_login;
+  delete req.body.login_role;
+}
+
+// The login role is picked from the real roles list (Super Admin → Roles). When none is
+// picked for a new login, it is guessed from the job title.
+async function pickLoginRole(conn, req, wanted, jobTitle) {
+  if (wanted) {
+    const [[r]] = await conn.query('SELECT role_name FROM roles WHERE role_name = ?', [String(wanted)]);
+    if (!r && wanted !== 'admin') return { error: 'Unknown login role' };
+    if (wanted === 'admin' && req.user.role !== 'admin') return { error: 'Only admins can assign the admin role', status: 403 };
+    return { role: String(wanted) };
+  }
+  const guess = mapStaffRoleToAdminRole(jobTitle);
+  if (guess === 'admin' && req.user.role !== 'admin') return { error: 'Only admins can assign the admin role', status: 403 };
+  return { role: guess };
 }
 
 const router = express.Router();
@@ -40,17 +55,24 @@ function mapStaffRoleToAdminRole(staffRole) {
   const sr = staffRole.toLowerCase();
   if (sr === 'admin') return 'admin';
   if (sr.includes('advisor')) return 'service_advisor';
+  if (sr.includes('cashier') || sr.includes('accountant')) return 'cashier';
   if (sr.includes('tech') || sr.includes('mechanic') || sr.includes('electrician') || sr.includes('painter')) return 'technician';
   return 'staff';
 }
 
 // ───── Staff Code Generator ─────
 async function generateStaffCode() {
-  const [rows] = await db.query('SELECT staff_code FROM staff ORDER BY id DESC LIMIT 1');
-  if (rows.length === 0) return 'GMS-STF-001';
-  const last = rows[0].staff_code; // e.g. GMS-STF-004
-  const num = parseInt(last.split('-')[2]) + 1;
-  return `GMS-STF-${String(num).padStart(3, '0')}`;
+  // Next number after the highest GMS-STF-### code; other code styles are ignored
+  const [rows] = await db.query("SELECT staff_code FROM staff WHERE staff_code LIKE 'GMS-STF-%'");
+  const max = rows.reduce((m, r) => Math.max(m, parseInt(String(r.staff_code).split('-').pop(), 10) || 0), 0);
+  let next = max + 1;
+  // Never clash with a code that already exists
+  for (;;) {
+    const code = `GMS-STF-${String(next).padStart(3, '0')}`;
+    const [[hit]] = await db.query('SELECT COUNT(*) AS n FROM staff WHERE staff_code = ?', [code]);
+    if (!Number(hit.n)) return code;
+    next++;
+  }
 }
 
 // ───── GET /api/staff ─────
@@ -58,7 +80,7 @@ router.get('/', async (req, res) => {
   try {
     const { is_active } = req.query;
     let query = `
-      SELECT s.*, au.username as login_username
+      SELECT s.*, au.username as login_username, au.role as login_role
       FROM staff s
       LEFT JOIN admin_users au ON s.admin_user_id = au.id
     `;
@@ -74,7 +96,7 @@ router.get('/', async (req, res) => {
     for (const r of rows) {
       for (const f of SECRET_FIELDS) delete r[f];
       if (!seePay) for (const f of PAY_FIELDS) r[f] = null;
-      if (!isAdmin) delete r.login_username;
+      if (!isAdmin) { delete r.login_username; delete r.login_role; }
     }
     res.json({ data: rows, can_see_pay: seePay });
   } catch (err) {
@@ -91,11 +113,7 @@ router.post('/', denyTechnician, async (req, res) => {
     stripLoginFields(req);
     const seePay = await hasPerm(req, 'perm_payroll');
     if (!seePay) delete req.body.monthly_salary;
-    const { full_name, role, mobile_no, date_of_joining, monthly_salary, username, password } = req.body;
-    if (mapStaffRoleToAdminRole(role) === 'admin' && req.user.role !== 'admin') {
-      await conn.rollback();
-      return res.status(403).json({ error: 'Only admins can assign the admin role' });
-    }
+    const { full_name, role, mobile_no, date_of_joining, monthly_salary, username, password, login_role } = req.body;
     if (!full_name || !role || (seePay && !monthly_salary)) {
       await conn.rollback();
       return res.status(400).json({ error: seePay ? 'Full name, role, and monthly salary are required' : 'Full name and role are required' });
@@ -118,8 +136,13 @@ router.post('/', denyTechnician, async (req, res) => {
         return res.status(400).json({ error: 'Username already taken' });
       }
       
+      const picked = await pickLoginRole(conn, req, login_role, role);
+      if (picked.error) {
+        await conn.rollback();
+        return res.status(picked.status || 400).json({ error: picked.error });
+      }
       const password_hash = await bcrypt.hash(password, 10);
-      const mappedRole = mapStaffRoleToAdminRole(role);
+      const mappedRole = picked.role;
       const [userResult] = await conn.execute(
         'INSERT INTO admin_users (username, password_hash, full_name, role) VALUES (?, ?, ?, ?)',
         [username, password_hash, full_name, mappedRole]
@@ -165,13 +188,25 @@ router.put('/:id', denyTechnician, async (req, res) => {
       return res.status(400).json({ error: 'Password must be at least 6 characters' });
     }
 
-    const { full_name, role, mobile_no, date_of_joining, monthly_salary, is_active, username, password, disable_login } = req.body;
+    const { full_name, role, mobile_no, date_of_joining, monthly_salary, is_active, username, password, disable_login, login_role } = req.body;
 
     let admin_user_id = currentStaff.admin_user_id;
+    const [[currentLogin]] = admin_user_id
+      ? await conn.query('SELECT role FROM admin_users WHERE id = ?', [admin_user_id])
+      : [[null]];
 
-    if (mapStaffRoleToAdminRole(role) === 'admin' && req.user.role !== 'admin') {
-      await conn.rollback();
-      return res.status(403).json({ error: 'Only admins can assign the admin role' });
+    // An existing login keeps its role unless a new one is picked
+    let loginRole = currentLogin ? currentLogin.role : null;
+    if (login_role || !currentLogin) {
+      const picked = await pickLoginRole(conn, req, login_role, role || currentStaff.role);
+      if (picked.error) {
+        if (login_role || username) {
+          await conn.rollback();
+          return res.status(picked.status || 400).json({ error: picked.error });
+        }
+      } else {
+        loginRole = picked.role;
+      }
     }
     if (disable_login && admin_user_id && Number(admin_user_id) === Number(req.user.id)) {
       await conn.rollback();
@@ -179,8 +214,8 @@ router.put('/:id', denyTechnician, async (req, res) => {
     }
     if (admin_user_id && (disable_login || username)) {
       // Never remove or demote the last admin login through the staff screen
-      const [[login]] = await conn.query('SELECT role FROM admin_users WHERE id = ?', [admin_user_id]);
-      const newRole = mapStaffRoleToAdminRole(role || currentStaff.role);
+      const login = currentLogin;
+      const newRole = loginRole;
       if (login && login.role === 'admin' && (disable_login || newRole !== 'admin')) {
         const [[other]] = await conn.query("SELECT COUNT(*) AS n FROM admin_users WHERE role = 'admin' AND id != ?", [admin_user_id]);
         if (Number(other.n) === 0) {
@@ -205,7 +240,7 @@ router.put('/:id', denyTechnician, async (req, res) => {
           return res.status(400).json({ error: 'Username already taken' });
         }
 
-        const mappedRole = mapStaffRoleToAdminRole(role || currentStaff.role);
+        const mappedRole = loginRole;
         if (password) {
           const password_hash = await bcrypt.hash(password, 10);
           await conn.execute(
@@ -231,7 +266,7 @@ router.put('/:id', denyTechnician, async (req, res) => {
         }
 
         const password_hash = await bcrypt.hash(password, 10);
-        const mappedRole = mapStaffRoleToAdminRole(role || currentStaff.role);
+        const mappedRole = loginRole;
         const [userResult] = await conn.execute(
           'INSERT INTO admin_users (username, password_hash, full_name, role) VALUES (?, ?, ?, ?)',
           [username, password_hash, full_name || currentStaff.full_name, mappedRole]

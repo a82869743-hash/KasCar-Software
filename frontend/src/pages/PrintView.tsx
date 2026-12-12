@@ -6,8 +6,10 @@ import { formatCurrency, formatNumber } from '../utils/format';
 import { BRAND } from '../config/brand';
 import { termLines, footerLine } from '../utils/brand';
 import { uploadUrl } from '../utils/serverUrl';
+import IgstTaxTable from '../components/IgstTaxTable';
 interface PrintJob {
   id: number;
+  is_igst?: boolean;
   job_no: string;
   reg_no: string;
   car_name: string;
@@ -1348,7 +1350,8 @@ export default function PrintView() {
         </div>
 
         {/* ── CGST / SGST Tax Breakdown Table ── */}
-        {!isNonGst && (partsGst + laboursGst) > 0 && Object.keys(taxGroups).length > 0 && (
+        {!isNonGst && (partsGst + laboursGst) > 0 && Object.keys(taxGroups).length > 0  && job?.is_igst && <IgstTaxTable groups={taxGroups} border="#000" />}
+        {!isNonGst && (partsGst + laboursGst) > 0 && Object.keys(taxGroups).length > 0  && !job?.is_igst && (
           <div style={{ marginTop: 16, pageBreakInside: 'avoid', display: 'flex', justifyContent: 'flex-end' }}>
             <table className="tax-table" style={{ width: '50%', borderCollapse: 'collapse', border: '1.5px solid #000', fontSize: 10, marginBottom: 12 }}>
               <thead>
@@ -1834,7 +1837,8 @@ export default function PrintView() {
       </table>
 
       {/* ── CGST / SGST Tax Breakdown Table ── */}
-      {!isNonGst && totals.tax_total > 0 && Object.keys(taxGroups).length > 0 && (
+      {!isNonGst && totals.tax_total > 0 && Object.keys(taxGroups).length > 0  && job?.is_igst && <IgstTaxTable groups={taxGroups} border="#cbd5e1" />}
+        {!isNonGst && totals.tax_total > 0 && Object.keys(taxGroups).length > 0  && !job?.is_igst && (
         <div style={{ marginTop: 16, pageBreakInside: 'avoid' }}>
           <table className="tax-table" style={{ width: '42%', marginLeft: 'auto', borderCollapse: 'collapse', border: '1px solid #cbd5e1', fontSize: 10, marginBottom: 12 }}>
             <thead>

@@ -8,7 +8,7 @@ Colour theme: **copper, charcoal and white**.
 |---|---|
 | `GarageGMS_frontend.zip` | The website (upload to `public_html`) |
 | `GarageGMS_backend.zip` | The server (Node.js app) |
-| `GarageGMS_database.sql` | Empty database: all 73 tables, the 3 user roles, a list of car makes/models, and one admin login |
+| `GarageGMS_database.sql` | Empty database: all 75 tables, the 3 user roles, a list of car makes/models, and one admin login |
 | `GarageGMS_source.zip` | Full source code, used to rebrand and rebuild |
 
 ## First login
@@ -110,6 +110,11 @@ Exports (needs **Access Performance Reports**) now also has **Expenses**, **Payr
 2. **Stock:** parts are taken from stock once per job, however many times the bill is made again.
 3. **No overpayment:** a payment larger than what is still due is refused with the amount due.
 4. **Wrong payment:** Payments → **Cancel** on the payment (needs **Delete Invoices**), with a reason. It is taken off the bill, the cash book and the staff ledger, and kept in a cancelled list.
+5. **Billed jobs are locked:** once a job has a bill, only roles with **Delete Invoices** can change its lines or details. The bill updates by itself and each change is saved in the job's edit log. Parts removed from a billed job, or a deleted job, go back into stock (restoring the job takes them again).
+6. **Line limits:** GST % can only be 0, 5, 12, 18 or 28; discount 0 to 100%; prices can't be negative.
+7. **IGST:** set your **State code** in Super Admin. A customer whose state code (or GSTIN) is from another state gets IGST on the printed bill instead of CGST + SGST.
+8. **Staff logins:** on the Staff page, **Login role** chooses what the login can do. Leaving it as is keeps the current role; changing the job title no longer changes the login.
+9. **Reminders on cPanel:** cPanel sleeps the app when no one uses it. Service reminders due in the last 7 days, and the daily stock and enquiry messages, are sent as soon as anyone opens the software.
 
 ## Step 5: Your details, prices and printed terms (no rebuild needed)
 Everything here is typed into the app as admin. It shows on printed job cards, estimates and invoices, the sidebar, the login page and WhatsApp / SMS messages as soon as you save. Open pages pick it up after a refresh.

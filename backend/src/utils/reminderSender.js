@@ -3,8 +3,8 @@
  *
  * Runs when the WhatsApp agent (Baileys) is set up and "Auto-send maintenance reminders" is on
  * (WhatsApp page), or when the WhatsApp Cloud API is configured AND WHATSAPP_ENABLED=true.
- * Picks reminders due today or yesterday (so a server restart doesn't skip a day, and an
- * old backlog is never blasted out), not done, not yet sent, with WhatsApp chosen.
+ * Picks reminders due in the last 7 days (so a sleeping or restarted server doesn't skip them,
+ * and an old backlog is never blasted out), not done, not yet sent, with WhatsApp chosen.
  * Each reminder is marked sent (wp_sent_at) so it goes out once.
  */
 const db = require('../config/db');
@@ -32,7 +32,7 @@ async function sendDueReminders() {
     const [due] = await db.query(
       `SELECT * FROM service_reminders
        WHERE is_done = 0 AND wp_sent_at IS NULL AND customer_mobile IS NOT NULL AND customer_mobile <> ''
-         AND reminder_date BETWEEN DATE_SUB(CURDATE(), INTERVAL 1 DAY) AND CURDATE()
+         AND reminder_date BETWEEN DATE_SUB(CURDATE(), INTERVAL 7 DAY) AND CURDATE()
          AND FIND_IN_SET('whatsapp', REPLACE(COALESCE(notify_via, 'whatsapp'), ' ', '')) > 0
        ORDER BY reminder_date, id LIMIT 200`
     );

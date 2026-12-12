@@ -156,6 +156,18 @@ async function ensurePhase3Schema() {
     KEY idx_cpc_est (estimate_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 
+  // Changes made to a job after it was billed
+  await db.query(`CREATE TABLE IF NOT EXISTS job_edit_log (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    job_card_id INT NOT NULL,
+    user_id INT NULL,
+    user_name VARCHAR(100) NULL,
+    action VARCHAR(50) NOT NULL,
+    details TEXT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_jel_job (job_card_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+
   // Leads page permission: roles that can manage customers start with it
   const roleCols = await columns('roles');
   if (Object.keys(roleCols).length && !roleCols.perm_leads) {

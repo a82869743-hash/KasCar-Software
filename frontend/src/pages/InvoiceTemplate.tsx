@@ -5,6 +5,7 @@ import api from '../api/axios';
 
 import { BRAND } from '../config/brand';
 import { termLines } from '../utils/brand';
+import IgstTaxTable from '../components/IgstTaxTable';
 const TITLES: Record<string, string> = {
   estimate: 'ESTIMATE',
   proforma: 'PROFORMA INVOICE',
@@ -637,7 +638,8 @@ export default function InvoiceTemplate() {
 
 
       {/* ── CGST / SGST Tax Breakdown Table ── */}
-      {!isNonGst && taxTotal > 0 && Object.keys(taxGroups).length > 0 && (
+      {!isNonGst && taxTotal > 0 && Object.keys(taxGroups).length > 0  && job?.is_igst && <IgstTaxTable groups={taxGroups} border="#cbd5e1" />}
+        {!isNonGst && taxTotal > 0 && Object.keys(taxGroups).length > 0  && !job?.is_igst && (
         <div style={{ marginTop: 16, pageBreakInside: 'avoid', marginBottom: 16 }}>
           <table className="tax-table" style={{ width: '46%', marginLeft: 'auto', borderCollapse: 'collapse', border: '1px solid #cbd5e1', fontSize: 10 }}>
             <thead>

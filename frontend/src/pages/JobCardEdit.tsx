@@ -17,6 +17,7 @@ import VehicleChecksPanel from '../components/VehicleChecksPanel';
 import OfferBox, { type OfferLine } from '../components/OfferBox';
 import { useAuth } from '../context/AuthContext';
 import { can } from '../utils/permissions';
+import { apiError } from '../utils/apiError';
 interface Service {
   id?: number;
   _uid?: string;
@@ -53,17 +54,22 @@ const statusPipeline = ['estimation', 'wip', 'ready', 'delivered', 'invoiced'];
 
 
 
+const GST_RATES = [0, 5, 12, 18, 28];
+
 export default function JobCardEdit() {
   const { user } = useAuth();
   // Renumbering an invoice or estimate is for roles that may delete invoices
   const canRenumber = can(user, 'perm_delete_invoice');
-  // Without "Edit job cards" the job is view-only here; billing and payments still work
-  const canEditJob = can(user, 'perm_edit_job_card');
   const { id } = useParams();
   const navigate = useNavigate();
   
   // Data states
   const [job, setJob] = useState<any>(null);
+  // Without "Edit job cards" the job is view-only here; billing and payments still work.
+  // Once billed, only roles that may delete invoices can change it (changes are logged).
+  const isBilled = !!(job?.invoice || job?.estimate);
+  const billedLock = isBilled && !canRenumber;
+  const canEditJob = can(user, 'perm_edit_job_card') && !billedLock;
   const [services, setServices] = useState<Service[]>([]);
   const [concerns, setConcerns] = useState<any[]>([]);
 
@@ -109,7 +115,8 @@ export default function JobCardEdit() {
           services: servicesPayload,
           concerns: updatedConcerns
         });
-        showToast('Auto-saved', 'info');
+        if (res.data?.stock_warning) showToast(res.data.stock_warning, 'error');
+        else showToast('Auto-saved', 'info');
         if (res.data && res.data.services && res.data.concerns) {
           setJob((prev: any) => {
             if (!prev) return prev;
@@ -173,6 +180,7 @@ export default function JobCardEdit() {
         }
       } catch (err) {
         console.error('Auto-save failed:', err);
+        showToast(apiError(err, 'Auto-save failed'), 'error');
       }
     }, 1000);
   };
@@ -1596,7 +1604,9 @@ export default function JobCardEdit() {
       {!canEditJob && (
         <div className="mb-6 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm font-semibold flex items-center gap-2">
           <span className="material-symbols-outlined text-lg">lock</span>
-          View only: your role cannot change job details or services. You can still take payments and make the bill.
+          {billedLock
+            ? 'View only: this job is already billed. Only a role that may delete invoices can change it.'
+            : 'View only: your role cannot change job details or services. You can still take payments and make the bill.'}
         </div>
       )}
       <fieldset disabled={!canEditJob} className="contents">
@@ -2163,8 +2173,10 @@ export default function JobCardEdit() {
                         <td className="py-2.5 px-1">
                           <input
                             type="number"
+                            min={0}
+                            max={100}
                             value={item.discount_pct}
-                            onChange={(e) => updateService(idx, 'discount_pct', e.target.value === '' ? '' : parseFloat(e.target.value))}
+                            onChange={(e) => updateService(idx, 'discount_pct', e.target.value === '' ? '' : Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
                             disabled={isCompleted}
                             className="w-full min-w-[50px] lg:min-w-[70px] bg-white border border-slate-200 rounded-lg py-2 px-2 text-xs lg:text-sm font-bold text-center text-slate-700 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-500"
                             placeholder="0"
@@ -2182,14 +2194,17 @@ export default function JobCardEdit() {
                         </td>
 
                         <td className="py-2.5 px-1">
-                          <input
-                            type="number"
-                            value={item.tax_pct}
-                            onChange={(e) => updateService(idx, 'tax_pct', e.target.value === '' ? '' : parseFloat(e.target.value))}
+                          <select
+                            value={item.tax_pct === '' || item.tax_pct === null || item.tax_pct === undefined ? 18 : Number(item.tax_pct)}
+                            onChange={(e) => updateService(idx, 'tax_pct', parseFloat(e.target.value))}
                             disabled={isCompleted}
-                            className="w-full min-w-[50px] lg:min-w-[70px] bg-white border border-slate-200 rounded-lg py-2 px-2 text-xs lg:text-sm font-bold text-center text-slate-700 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-500"
-                            placeholder="18"
-                          />
+                            className="w-full min-w-[50px] lg:min-w-[70px] bg-white border border-slate-200 rounded-lg py-2 px-1 text-xs lg:text-sm font-bold text-center text-slate-700 focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-500"
+                          >
+                            {GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}
+                            {item.tax_pct !== '' && item.tax_pct !== null && item.tax_pct !== undefined && !GST_RATES.includes(Number(item.tax_pct)) && (
+                              <option value={Number(item.tax_pct)} disabled>{Number(item.tax_pct)}% (not allowed)</option>
+                            )}
+                          </select>
                         </td>
 
                         <td className="py-2.5 px-2 text-right">
@@ -2368,8 +2383,10 @@ export default function JobCardEdit() {
                           <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Disc %</label>
                           <input
                             type="number"
+                            min={0}
+                            max={100}
                             value={item.discount_pct}
-                            onChange={(e) => updateService(idx, 'discount_pct', e.target.value === '' ? '' : parseFloat(e.target.value))}
+                            onChange={(e) => updateService(idx, 'discount_pct', e.target.value === '' ? '' : Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
                             disabled={isCompleted}
                             className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-center text-slate-700 disabled:bg-slate-50"
                             placeholder="0"
@@ -2387,14 +2404,17 @@ export default function JobCardEdit() {
                         </div>
                         <div>
                           <label className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Tax %</label>
-                          <input
-                            type="number"
-                            value={item.tax_pct}
-                            onChange={(e) => updateService(idx, 'tax_pct', e.target.value === '' ? '' : parseFloat(e.target.value))}
+                          <select
+                            value={item.tax_pct === '' || item.tax_pct === null || item.tax_pct === undefined ? 18 : Number(item.tax_pct)}
+                            onChange={(e) => updateService(idx, 'tax_pct', parseFloat(e.target.value))}
                             disabled={isCompleted}
-                            className="w-full bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-bold text-center text-slate-700 disabled:bg-slate-50"
-                            placeholder="18"
-                          />
+                            className="w-full bg-white border border-slate-200 rounded-lg px-1 py-1 text-xs font-bold text-center text-slate-700 disabled:bg-slate-50"
+                          >
+                            {GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}
+                            {item.tax_pct !== '' && item.tax_pct !== null && item.tax_pct !== undefined && !GST_RATES.includes(Number(item.tax_pct)) && (
+                              <option value={Number(item.tax_pct)} disabled>{Number(item.tax_pct)}% (not allowed)</option>
+                            )}
+                          </select>
                         </div>
                         <div className="col-span-2 flex justify-between items-center bg-white p-2 rounded-lg mt-1 border border-slate-100">
                           <span className="text-[9px] font-extrabold text-slate-400 uppercase tracking-wider">Total (incl. GST)</span>

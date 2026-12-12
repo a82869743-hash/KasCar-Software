@@ -12,6 +12,7 @@ interface StaffMember {
   id: number; staff_code: string; full_name: string; role: string;
   mobile_no: string; date_of_joining: string; monthly_salary: number; is_active: number;
   login_username?: string;
+  login_role?: string;
 }
 interface AttendanceRecord {
   staff_id: number; staff_name: string; staff_code: string;
@@ -21,7 +22,7 @@ interface SummaryData {
   month: string; present: number; absent: number; half: number; effective_days: number;
 }
 
-const emptyForm = { full_name: '', role: '', mobile_no: '', date_of_joining: '', monthly_salary: '', is_active: 1, create_login: false, username: '', password: '', disable_login: false };
+const emptyForm = { full_name: '', role: '', mobile_no: '', date_of_joining: '', monthly_salary: '', is_active: 1, create_login: false, username: '', password: '', login_role: '', disable_login: false };
 
 export default function Staff() {
   const { user } = useAuth();
@@ -34,6 +35,11 @@ export default function Staff() {
   const [search, setSearch] = useState('');
   const [modal, setModal] = useState<{ mode: 'add' | 'edit'; data: typeof emptyForm; id?: number } | null>(null);
   const [savingStaff, setSavingStaff] = useState(false);
+  const [loginRoles, setLoginRoles] = useState<string[]>([]);
+  useEffect(() => {
+    if (!isAdmin) return;
+    api.get('/auth/roles').then(r => setLoginRoles((r.data.data || []).map((x: { role_name: string }) => x.role_name))).catch(() => {});
+  }, [isAdmin]);
 
   const [date, setDate] = useState(getLocalDateString());
   const [attRecords, setAttRecords] = useState<AttendanceRecord[]>([]);
@@ -256,6 +262,7 @@ export default function Staff() {
                                   create_login: !!s.login_username,
                                   username: s.login_username || '',
                                   password: '',
+                                  login_role: s.login_role || '',
                                   disable_login: false
                                 }
                               })}
@@ -458,6 +465,19 @@ export default function Staff() {
                       className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" 
                       placeholder={modal.mode === 'add' ? "Min 6 chars" : "Keep unchanged"} 
                     />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="text-xs font-bold text-on-surface-variant uppercase tracking-wider block mb-1.5">
+                      Login role <span className="text-slate-400 font-medium">(what they can open and do)</span>
+                    </label>
+                    <select
+                      value={modal.data.login_role}
+                      onChange={e => setModal({ ...modal, data: { ...modal.data, login_role: e.target.value } })}
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                    >
+                      <option value="">{modal.mode === 'add' || !modal.data.login_role ? 'Pick from job title' : 'Keep current'}</option>
+                      {loginRoles.map(r => <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>)}
+                    </select>
                   </div>
                 </div>
               )}

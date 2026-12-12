@@ -57,6 +57,9 @@ CREATE TABLE `customer_payments` ( `id` int(10) unsigned NOT NULL AUTO_INCREMENT
 -- TABLE customer_payments_cancelled
 DROP TABLE IF EXISTS `customer_payments_cancelled`;
 CREATE TABLE `customer_payments_cancelled` ( `id` int(11) NOT NULL AUTO_INCREMENT, `payment_id` int(11) NOT NULL, `job_card_id` int(11) DEFAULT NULL, `estimate_id` int(11) DEFAULT NULL, `staff_id` int(11) DEFAULT NULL, `amount` decimal(10,2) NOT NULL, `payment_mode` varchar(50) DEFAULT NULL, `payment_date` date DEFAULT NULL, `transaction_id` varchar(100) DEFAULT NULL, `remarks` text DEFAULT NULL, `created_by` int(11) DEFAULT NULL, `created_at` datetime DEFAULT NULL, `reason` varchar(500) NOT NULL, `cancelled_by` int(11) DEFAULT NULL, `cancelled_at` datetime DEFAULT current_timestamp(), PRIMARY KEY (`id`), KEY `idx_cpc_job` (`job_card_id`), KEY `idx_cpc_est` (`estimate_id`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- TABLE job_edit_log
+DROP TABLE IF EXISTS `job_edit_log`;
+CREATE TABLE `job_edit_log` ( `id` int(11) NOT NULL AUTO_INCREMENT, `job_card_id` int(11) NOT NULL, `user_id` int(11) DEFAULT NULL, `user_name` varchar(100) DEFAULT NULL, `action` varchar(50) NOT NULL, `details` text DEFAULT NULL, `created_at` datetime DEFAULT current_timestamp(), PRIMARY KEY (`id`), KEY `idx_jel_job` (`job_card_id`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 -- TABLE custom_categories
 DROP TABLE IF EXISTS `custom_categories`;
 CREATE TABLE `custom_categories` ( `id` int(11) NOT NULL AUTO_INCREMENT, `category_name` varchar(100) NOT NULL, `created_at` datetime DEFAULT current_timestamp(), PRIMARY KEY (`id`), UNIQUE KEY `category_name` (`category_name`) ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

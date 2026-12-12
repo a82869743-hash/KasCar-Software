@@ -96,6 +96,7 @@ app.use('/uploads', express.static(path.join(__dirname, '../uploads'), {
 app.use('/uploads', (req, res) => res.status(404).end());
 
 // Routes
+app.use('/api', require('./utils/wakeJobs').wakeJobs);
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/notifications', require('./routes/notifications'));

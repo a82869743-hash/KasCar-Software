@@ -16,6 +16,7 @@ const { todayLocal } = require('../utils/dates');
 const { linkLeadToJob } = require('../utils/leads');
 const { refreshOfferDiscount } = require('../utils/offers');
 const { syncJobStock } = require('../utils/stock');
+const { isInterState } = require('../utils/taxPlace');
 const { gate: checksGate, gateError: checksGateError } = require('../utils/vehicleChecks');
 
 const router = express.Router();
@@ -170,6 +171,79 @@ async function refreshLineTax(conn, services) {
   }
 }
 
+// ── Billed jobs ──
+// A job is "billed" once it has a GST invoice, a live non-GST invoice or an estimate.
+// Only roles that may delete invoices can change a billed job, and every change is logged.
+async function billOf(conn, jobId) {
+  const [[r]] = await conn.query(
+    `SELECT (SELECT invoice_no FROM invoices WHERE job_card_id = ? ORDER BY id LIMIT 1) AS gst_no,
+            (SELECT invoice_no FROM invoices_non_gst WHERE job_card_id = ? AND deleted_at IS NULL ORDER BY id LIMIT 1) AS ngst_no,
+            (SELECT estimate_no FROM estimates WHERE job_card_id = ? ORDER BY id LIMIT 1) AS est_no`,
+    [jobId, jobId, jobId]);
+  if (r.gst_no) return `GST invoice ${r.gst_no}`;
+  if (r.ngst_no) return `invoice ${r.ngst_no}`;
+  if (r.est_no) return `estimate ${r.est_no}`;
+  return null;
+}
+
+// Returns { status, body } to refuse the change, or { bill } (bill is null when not billed).
+async function billedEditGuard(req, jobId) {
+  const bill = await billOf(db, jobId);
+  if (bill && !(await hasPerm(req, 'perm_delete_invoice'))) {
+    return { status: 423, body: { code: 'job_billed', error: `This job already has ${bill}. Only a role that may delete invoices can change it.` } };
+  }
+  return { bill };
+}
+
+async function logJobEdit(req, jobId, action, details) {
+  try {
+    await db.execute(
+      'INSERT INTO job_edit_log (job_card_id, user_id, user_name, action, details) VALUES (?, ?, ?, ?, ?)',
+      [jobId, req.user?.id || null, req.user?.username || null, action, String(details || '').slice(0, 4000)]);
+  } catch (e) { console.error('job_edit_log:', e.message); }
+}
+
+// Money on the job's lines, for the edit log
+async function jobLinesSummary(jobId) {
+  const [[r]] = await db.query(
+    `SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS amt, COALESCE(SUM(tax_amount), 0) AS tax
+     FROM job_card_services WHERE job_card_id = ? AND (is_selected = 1 OR is_selected IS NULL)`, [jobId]);
+  const [[j]] = await db.query('SELECT final_amount FROM job_cards WHERE id = ?', [jobId]);
+  return `${r.n} lines, ₹${Number(r.amt).toFixed(2)} + GST ₹${Number(r.tax).toFixed(2)}, bill ₹${Number(j?.final_amount || 0).toFixed(2)}`;
+}
+
+// After a billed job's parts change, take or give back stock to match. Returns a warning
+// (not an error) when stock is short, since the change itself is already saved.
+async function resyncBilledStock(req, jobId) {
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    await syncJobStock(conn, jobId, req.user?.id);
+    await conn.commit();
+    return null;
+  } catch (e) {
+    await conn.rollback().catch(() => {});
+    if (e.code === 'STOCK_SHORT') return `Saved, but stock was not taken: ${e.message}`;
+    throw e;
+  } finally {
+    conn.release();
+  }
+}
+
+// ── Line limits ──
+const GST_RATES = [0, 5, 12, 18, 28];
+function lineError(svc) {
+  const name = String(svc.service_name || 'a line').trim();
+  const num = (v) => (v === undefined || v === null || v === '' ? null : Number(v));
+  const tax = num(svc.tax_pct), disc = num(svc.discount_pct), rate = num(svc.rate), amt = num(svc.amount), qty = num(svc.qty);
+  if (tax !== null && !GST_RATES.includes(tax)) return `GST on "${name}" must be 0, 5, 12, 18 or 28%.`;
+  if (disc !== null && (!Number.isFinite(disc) || disc < 0 || disc > 100)) return `Discount on "${name}" must be between 0 and 100%.`;
+  if (rate !== null && (!Number.isFinite(rate) || rate < 0)) return `Price of "${name}" can't be negative.`;
+  if (amt !== null && (!Number.isFinite(amt) || amt < 0)) return `Amount of "${name}" can't be negative.`;
+  if (qty !== null && (!Number.isFinite(qty) || qty <= 0)) return `Quantity of "${name}" must be more than 0.`;
+  return null;
+}
+
 function deduplicateServiceRows(servicesList) {
   if (!servicesList || !Array.isArray(servicesList)) return [];
   const seen = new Set();
@@ -260,6 +334,7 @@ async function recalculateJobCardTotals(jobCardId, conn = db) {
   if (invRows.length > 0) {
     const inv = invRows[0];
     const gst_pct = parseFloat(inv.gst_percent || 18);
+    await refreshLineTax(conn, services);
     const services_gst = services.reduce((sum, s) => sum + parseFloat(s.tax_amount || 0), 0);
     const cat_gst_pct = jobCard.job_category_gst_pct !== null && jobCard.job_category_gst_pct !== undefined ? parseFloat(jobCard.job_category_gst_pct) : 18.00;
     const cat_gst = parseFloat((cat_amount * cat_gst_pct / 100).toFixed(2));
@@ -819,6 +894,7 @@ router.get('/:id(\\d+)', async (req, res) => {
     job.email = job.cust_email || job.email || '';
     job.mobile_no = job.cust_mobile || job.mobile_no || '';
     job.address = [job.address_line, job.colony_street, job.city, job.state, job.pincode].filter(Boolean).join(', ');
+    job.is_igst = await isInterState(job);
 
     res.json(job);
   } catch (err) {
@@ -862,6 +938,13 @@ router.get('/suggestions', async (req, res) => {
 // POST /api/job-cards — Create (multi-step CRM flow)
 // ═══════════════════════════════════════════════════════════════
 router.post('/', requirePerm('perm_create_job_card'), async (req, res) => {
+  if (Array.isArray(req.body?.services)) {
+    for (const svc of req.body.services) {
+      if (!svc || !svc.service_name || !String(svc.service_name).trim()) continue;
+      const bad = lineError(svc);
+      if (bad) return res.status(400).json({ error: bad });
+    }
+  }
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -1157,6 +1240,16 @@ router.put('/:id', requirePerm('perm_edit_job_card'), async (req, res) => {
     if (['done'].includes(existing[0].status)) {
       return res.status(400).json({ error: 'Cannot edit a completed job card' });
     }
+    const billGuard = await billedEditGuard(req, req.params.id);
+    if (billGuard.status) return res.status(billGuard.status).json(billGuard.body);
+    if (Array.isArray(req.body.services)) {
+      for (const svc of req.body.services) {
+        if (!svc || !svc.service_name || !String(svc.service_name).trim()) continue;
+        const bad = lineError(svc);
+        if (bad) return res.status(400).json({ error: bad });
+      }
+    }
+    const linesBefore = billGuard.bill ? await jobLinesSummary(req.params.id) : null;
 
     const { reg_no, car_name, owner_name, mobile_no, assigned_staff_id, notes, services,
             odometer, avg_km_day, service_type, service_advisor, estimated_delivery, concerns,
@@ -1467,6 +1560,14 @@ router.put('/:id', requirePerm('perm_edit_job_card'), async (req, res) => {
 
     // Recalculate invoice / estimate totals if already invoiced or saved as estimate
     await recalculateJobCardTotals(req.params.id);
+    let stockWarning = null;
+    if (billGuard.bill) {
+      stockWarning = await resyncBilledStock(req, req.params.id);
+      const linesAfter = await jobLinesSummary(req.params.id);
+      if (linesAfter !== linesBefore) {
+        await logJobEdit(req, req.params.id, 'edit_billed', `${billGuard.bill}: ${linesBefore} → ${linesAfter}`);
+      }
+    }
 
     const [newServices] = await db.query(
       'SELECT * FROM job_card_services WHERE job_card_id = ? ORDER BY id', [req.params.id]
@@ -1497,6 +1598,7 @@ router.put('/:id', requirePerm('perm_edit_job_card'), async (req, res) => {
 
     res.json({ 
       message: 'Job card updated', 
+      stock_warning: stockWarning || undefined,
       services: newServices, 
       concerns: newConcerns,
       invoice,
@@ -1525,6 +1627,11 @@ router.patch('/services/:serviceId', requirePerm('perm_edit_job_card'), async (r
     if (['done'].includes(svc[0].status)) {
       return res.status(400).json({ error: 'Cannot edit services on a completed job' });
     }
+    const billGuard = await billedEditGuard(req, svc[0].job_card_id);
+    if (billGuard.status) return res.status(billGuard.status).json(billGuard.body);
+    const bad = lineError({ ...req.body, service_name: req.body.service_name || `line ${req.params.serviceId}` });
+    if (bad) return res.status(400).json({ error: bad });
+    const linesBefore = billGuard.bill ? await jobLinesSummary(svc[0].job_card_id) : null;
 
     const allowedFields = ['service_name', 'item_type', 'part_code', 'part_no', 'labour_code',
       'qty', 'rate', 'amount', 'discount_pct', 'hsn_sac', 'tax_pct', 'tax_amount',
@@ -1562,8 +1669,13 @@ router.patch('/services/:serviceId', requirePerm('perm_edit_job_card'), async (r
     // Return updated service
     const [updated] = await db.query('SELECT * FROM job_card_services WHERE id = ?', [req.params.serviceId]);
     await recalculateJobCardTotals(svc[0].job_card_id);
+    let stockWarning = null;
+    if (billGuard.bill) {
+      stockWarning = await resyncBilledStock(req, svc[0].job_card_id);
+      await logJobEdit(req, svc[0].job_card_id, 'edit_billed_line', `${billGuard.bill}: "${updated[0]?.service_name}" changed. ${linesBefore} → ${await jobLinesSummary(svc[0].job_card_id)}`);
+    }
 
-    res.json({ data: updated[0], message: 'Service updated' });
+    res.json({ data: updated[0], message: 'Service updated', stock_warning: stockWarning || undefined });
   } catch (err) {
     console.error('PATCH /job-cards/services/:serviceId error:', err);
     res.status(500).json({ error: 'Failed to update service' });
@@ -1576,7 +1688,7 @@ router.patch('/services/:serviceId', requirePerm('perm_edit_job_card'), async (r
 router.delete('/services/:serviceId', requirePerm('perm_edit_job_card'), async (req, res) => {
   try {
     const [svc] = await db.query(
-      `SELECT jcs.id, jc.status 
+      `SELECT jcs.id, jcs.job_card_id, jcs.service_name, jc.status 
        FROM job_card_services jcs
        JOIN job_cards jc ON jcs.job_card_id = jc.id
        WHERE jcs.id = ?`,
@@ -1587,9 +1699,17 @@ router.delete('/services/:serviceId', requirePerm('perm_edit_job_card'), async (
       return res.status(400).json({ error: 'Cannot delete services on a completed job' });
     }
 
+    const billGuard = await billedEditGuard(req, svc[0].job_card_id);
+    if (billGuard.status) return res.status(billGuard.status).json(billGuard.body);
+    const linesBefore = billGuard.bill ? await jobLinesSummary(svc[0].job_card_id) : null;
     await db.execute('DELETE FROM job_card_services WHERE id = ?', [req.params.serviceId]);
     await recalculateJobCardTotals(svc[0].job_card_id);
-    res.json({ message: 'Service deleted' });
+    let stockWarning = null;
+    if (billGuard.bill) {
+      stockWarning = await resyncBilledStock(req, svc[0].job_card_id);
+      await logJobEdit(req, svc[0].job_card_id, 'delete_billed_line', `${billGuard.bill}: "${svc[0].service_name}" removed. ${linesBefore} → ${await jobLinesSummary(svc[0].job_card_id)}`);
+    }
+    res.json({ message: 'Service deleted', stock_warning: stockWarning || undefined });
   } catch (err) {
     console.error('DELETE /job-cards/services/:serviceId error:', err);
     res.status(500).json({ error: 'Failed to delete service' });
@@ -2240,6 +2360,11 @@ router.post('/:id/services', requirePerm('perm_edit_job_card'), async (req, res)
             discount_pct, hsn_sac, tax_pct, tax_amount, price_type, is_selected, sort_order, unit } = req.body;
 
     if (!service_name) return res.status(400).json({ error: 'Service name is required' });
+    const billGuard = await billedEditGuard(req, req.params.id);
+    if (billGuard.status) return res.status(billGuard.status).json(billGuard.body);
+    const bad = lineError(req.body);
+    if (bad) return res.status(400).json({ error: bad });
+    const linesBefore = billGuard.bill ? await jobLinesSummary(req.params.id) : null;
 
     const finalRate = parseFloat(rate) || parseFloat(amount) || 0;
     const finalQty = parseFloat(qty) || 1;
@@ -2264,8 +2389,13 @@ router.post('/:id/services', requirePerm('perm_edit_job_card'), async (req, res)
     // Fetch the created service
     const [created] = await db.query('SELECT * FROM job_card_services WHERE id = ?', [result.insertId]);
     await recalculateJobCardTotals(req.params.id);
+    let stockWarning = null;
+    if (billGuard.bill) {
+      stockWarning = await resyncBilledStock(req, req.params.id);
+      await logJobEdit(req, req.params.id, 'add_billed_line', `${billGuard.bill}: "${service_name}" added. ${linesBefore} → ${await jobLinesSummary(req.params.id)}`);
+    }
 
-    res.status(201).json({ data: created[0], message: 'Service added' });
+    res.status(201).json({ data: created[0], message: 'Service added', stock_warning: stockWarning || undefined });
   } catch (err) {
     console.error('POST /job-cards/:id/services error:', err);
     res.status(500).json({ error: 'Failed to add service' });
@@ -2968,6 +3098,8 @@ async function renderInvoiceHtml(req, res) {
       taxGroups[rate].taxAmt += taxAmt;
     }
 
+    const isIgst = await isInterState(jobs[0]);
+    let igstRowsHtml = '';
     let taxTableRowsHtml = '';
     let totalTaxableCalculated = 0;
     let totalCgstCalculated = 0;
@@ -2983,6 +3115,11 @@ async function renderInvoiceHtml(req, res) {
       totalCgstCalculated += cgstAmtGroup;
       totalSgstCalculated += sgstAmtGroup;
 
+      igstRowsHtml += `<tr>
+        <td>${group.taxableVal.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
+        <td>${rate}%</td>
+        <td>${group.taxAmt.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
+      </tr>`;
       taxTableRowsHtml += `<tr>
         <td>${group.taxableVal.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}</td>
         <td>${cgstRateGroup}%</td>
@@ -3224,8 +3361,26 @@ async function renderInvoiceHtml(req, res) {
       </table>
     </div>
 
+    <!-- ═══ IGST (customer in another state) ═══ -->
+    ${(!isNonGst && totalGst > 0 && isIgst) ? `
+    <table class="tax-table">
+      <thead>
+        <tr><th rowspan="2">Taxable Value (₹)</th><th colspan="2">IGST</th></tr>
+        <tr><th>%</th><th>Amt (₹)</th></tr>
+      </thead>
+      <tbody>
+        ${igstRowsHtml}
+        <tr>
+          <td><strong>${totalTaxableCalculated.toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong></td>
+          <td></td>
+          <td><strong>${(totalCgstCalculated + totalSgstCalculated).toLocaleString('en-IN', {minimumFractionDigits:2, maximumFractionDigits:2})}</strong></td>
+        </tr>
+      </tbody>
+    </table>
+    ` : ''}
+
     <!-- ═══ CGST / SGST TAX BREAKDOWN ═══ -->
-    ${(!isNonGst && totalGst > 0) ? `
+    ${(!isNonGst && totalGst > 0 && !isIgst) ? `
     <table class="tax-table">
       <thead>
         <tr>
@@ -3362,28 +3517,42 @@ router.get('/:id/notifications', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // DELETE /api/job-cards/:id — Soft delete job card
 // ═══════════════════════════════════════════════════════════════
+// GET /api/job-cards/:id/edit-log — changes made after the job was billed
+router.get('/:id/edit-log', async (req, res) => {
+  try {
+    const [rows] = await db.query('SELECT id, user_name, action, details, created_at FROM job_edit_log WHERE job_card_id = ? ORDER BY id DESC', [req.params.id]);
+    res.json({ data: rows });
+  } catch (err) {
+    console.error('GET /job-cards/:id/edit-log error:', err);
+    res.status(500).json({ error: 'Failed to load edit log' });
+  }
+});
+
 router.delete('/:id', requirePerm('perm_edit_job_card'), async (req, res) => {
   try {
     const [existing] = await db.query('SELECT status FROM job_cards WHERE id = ?', [req.params.id]);
     if (existing.length === 0) return res.status(404).json({ error: 'Job card not found' });
 
     // Deleting an invoiced job card also removes its invoice from the books.
-    const [[inv]] = await db.query(
-      `SELECT (SELECT COUNT(*) FROM invoices WHERE job_card_id = ?) +
-              (SELECT COUNT(*) FROM invoices_non_gst WHERE job_card_id = ? AND deleted_at IS NULL) AS n`,
-      [req.params.id, req.params.id]
-    );
-    if (inv.n > 0 && !(await hasPerm(req, 'perm_delete_invoice'))) {
-      return res.status(403).json({ error: 'This job card has an invoice; your role cannot delete invoices' });
+    const bill = await billOf(db, req.params.id);
+    if (bill && !(await hasPerm(req, 'perm_delete_invoice'))) {
+      return res.status(403).json({ error: `This job card has ${bill}; your role cannot delete bills` });
     }
 
-    // Try soft-delete with is_deleted column; fallback to hard delete if column missing
+    // Soft delete, and put back any parts it took from stock (restoring takes them again)
+    const conn = await db.getConnection();
     try {
-      await db.execute('UPDATE job_cards SET is_deleted = 1 WHERE id = ?', [req.params.id]);
-    } catch (colErr) {
-      // is_deleted column doesn't exist — use real DELETE as fallback
-      await db.execute('DELETE FROM job_cards WHERE id = ?', [req.params.id]);
+      await conn.beginTransaction();
+      await conn.execute('UPDATE job_cards SET is_deleted = 1 WHERE id = ?', [req.params.id]);
+      await syncJobStock(conn, req.params.id, req.user?.id, { release: true });
+      await conn.commit();
+    } catch (e) {
+      await conn.rollback().catch(() => {});
+      throw e;
+    } finally {
+      conn.release();
     }
+    if (bill) await logJobEdit(req, req.params.id, 'delete_billed_job', `Job with ${bill} deleted; parts returned to stock`);
     res.json({ message: 'Job card deleted' });
   } catch (err) {
     console.error('DELETE /job-cards/:id error:', err);
@@ -3400,7 +3569,13 @@ router.post('/:id/restore', requirePerm('perm_edit_job_card'), async (req, res) 
     if (existing.length === 0) return res.status(404).json({ error: 'Job card not found' });
     
     await db.execute('UPDATE job_cards SET is_deleted = 0 WHERE id = ?', [req.params.id]);
-    res.json({ message: 'Job card restored successfully' });
+    const bill = await billOf(db, req.params.id);
+    let stockWarning = null;
+    if (bill) {
+      stockWarning = await resyncBilledStock(req, req.params.id);
+      await logJobEdit(req, req.params.id, 'restore_billed_job', `Job with ${bill} restored${stockWarning ? ' (stock short)' : '; parts taken from stock again'}`);
+    }
+    res.json({ message: 'Job card restored successfully', stock_warning: stockWarning || undefined });
   } catch (err) {
     console.error('POST /job-cards/:id/restore error:', err);
     res.status(500).json({ error: 'Failed to restore job card' });

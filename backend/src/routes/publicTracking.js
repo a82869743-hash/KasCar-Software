@@ -12,6 +12,7 @@ const router = express.Router();
 router.get('/brand', (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.json({ data: require('../utils/brand').publicBrand() });
+const { isInterState } = require('../utils/taxPlace');
 });
 
 // ═══════════════════════════════════════════════════════════════
@@ -234,6 +235,7 @@ router.get('/document/:token', async (req, res) => {
     job.email = job.cust_email || job.email || '';
     job.mobile_no = job.cust_mobile || job.mobile_no || '';
     job.address = [job.address_line, job.colony_street, job.city, job.state, job.pincode].filter(Boolean).join(', ');
+    job.is_igst = await isInterState(job);
 
     // Business settings
     let settings = {};

@@ -5,6 +5,7 @@ import { formatCurrency, formatNumber } from '../utils/format';
 
 import { BRAND } from '../config/brand';
 import { termLines, footerLine } from '../utils/brand';
+import IgstTaxTable from '../components/IgstTaxTable';
 /**
  * PublicDocView — Public-facing document viewer (no auth required)
  * URL: /view/:token?type=estimate|invoice|job_card
@@ -848,7 +849,8 @@ export default function PublicDocView() {
         </div>
 
         {/* ── CGST / SGST Tax Breakdown Table ── */}
-        {!isNonGst && (partsGst + laboursGst) > 0 && Object.keys(taxGroups).length > 0 && (
+        {!isNonGst && (partsGst + laboursGst) > 0 && Object.keys(taxGroups).length > 0  && job?.is_igst && <IgstTaxTable groups={taxGroups} border="#000" />}
+        {!isNonGst && (partsGst + laboursGst) > 0 && Object.keys(taxGroups).length > 0  && !job?.is_igst && (
           <div style={{ marginTop: 16, pageBreakInside: 'avoid', display: 'flex', justifyContent: 'flex-end' }}>
             <table className="tax-table" style={{ width: '50%', borderCollapse: 'collapse', border: '1.5px solid #000', fontSize: 10, marginBottom: 12 }}>
               <thead>
