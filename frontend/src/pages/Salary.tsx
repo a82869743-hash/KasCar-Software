@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import api from '../api/axios';
 import AnimatedPage from '../components/shared/AnimatedPage';
 import { showToast } from '../components/shared/Toast';
-import { formatCurrency } from '../utils/format';
+import { formatCurrency, getLocalDateString } from '../utils/format';
 
 interface StaffOption { id: number; full_name: string; monthly_salary: number; }
 interface PaymentRecord {
@@ -113,7 +113,7 @@ export default function Salary() {
     try {
       await api.post('/salary', {
         staff_id: parseInt(form.staff_id),
-        payment_date: new Date().toISOString().slice(0, 10),
+        payment_date: getLocalDateString(),
         payment_month: form.payment_month,
         days_present: calc?.days_present || 0,
         calculated_salary: calc?.calculated_salary || 0,

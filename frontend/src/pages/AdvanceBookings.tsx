@@ -5,6 +5,7 @@ import AnimatedPage from '../components/shared/AnimatedPage';
 import { showToast } from '../components/shared/Toast';
 
 import { BRAND } from '../config/brand';
+import { getLocalDateString } from '../utils/format';
 // ─── Types ────────────────────────────────────────────────────
 interface Booking {
   id: number;
@@ -59,7 +60,7 @@ function BookingFormModal({ initial, onClose, onSaved }: BookingFormProps) {
     reg_no:        initial?.reg_no ?? '',
     car_name:      initial?.car_name ?? '',
     service_type:  initial?.service_type ?? '',
-    booking_date:  initial?.booking_date?.slice(0, 10) ?? new Date().toISOString().slice(0, 10),
+    booking_date:  initial?.booking_date?.slice(0, 10) ?? getLocalDateString(),
     booking_time:  initial?.booking_time?.slice(0, 5) ?? '',
     notes:         initial?.notes ?? '',
   });

@@ -196,6 +196,31 @@ router.get('/summary/:jobCardId', async (req, res) => {
   }
 })();
 
+// What is still due on a bill. Returns null when there is no bill to check against yet.
+async function billOutstanding(job_card_id, estimate_id) {
+  if (job_card_id) {
+    const [rows] = await db.query(
+      `SELECT jc.final_amount,
+              (SELECT total_amount FROM invoices WHERE job_card_id = jc.id ORDER BY id DESC LIMIT 1) AS invoice_total,
+              (SELECT total_amount FROM invoices_non_gst WHERE job_card_id = jc.id AND deleted_at IS NULL ORDER BY id DESC LIMIT 1) AS non_gst_total,
+              (SELECT COALESCE(total_amount, subtotal) FROM estimates WHERE job_card_id = jc.id ORDER BY id DESC LIMIT 1) AS estimate_total
+       FROM job_cards jc WHERE jc.id = ?`, [job_card_id]);
+    if (!rows.length) return null;
+    const j = rows[0];
+    const bill = Number(j.invoice_total || j.non_gst_total || j.estimate_total || j.final_amount || 0);
+    if (!(bill > 0)) return null;
+    const [[adv]] = await db.query('SELECT COALESCE(SUM(amount),0) t FROM advance_payments WHERE job_card_id = ?', [job_card_id]);
+    const [[pay]] = await db.query('SELECT COALESCE(SUM(amount),0) t FROM customer_payments WHERE job_card_id = ?', [job_card_id]);
+    return Math.round((bill - Number(adv.t) - Number(pay.t)) * 100) / 100;
+  }
+  const [rows] = await db.query('SELECT total_amount FROM estimates WHERE id = ?', [estimate_id]);
+  if (!rows.length) return null;
+  const bill = Number(rows[0].total_amount || 0);
+  if (!(bill > 0)) return null;
+  const [[pay]] = await db.query('SELECT COALESCE(SUM(amount),0) t FROM customer_payments WHERE estimate_id = ?', [estimate_id]);
+  return Math.round((bill - Number(pay.t)) * 100) / 100;
+}
+
 // ───── POST /api/customer-payments ─────
 router.post('/', async (req, res) => {
   try {
@@ -228,6 +253,19 @@ router.post('/', async (req, res) => {
     );
     if (recentDup.length > 0) {
       return res.status(200).json({ id: recentDup[0].id, message: 'Payment already recorded recently' });
+    }
+
+    // Never take more than is due on the bill
+    const due = await billOutstanding(job_card_id, estimate_id);
+    if (due !== null && Number(amount) > due + 0.009) {
+      const fmt = (n) => '\u20b9' + Math.max(0, n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+      return res.status(400).json({
+        code: 'overpayment',
+        outstanding: Math.max(0, due),
+        error: due <= 0
+          ? 'This bill is already fully paid.'
+          : `Only ${fmt(due)} is due on this bill. You entered ${fmt(Number(amount))}.`
+      });
     }
 
     const [result] = await db.execute(
@@ -272,15 +310,16 @@ router.post('/', async (req, res) => {
         }
 
         await db.execute(
-          `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date, payment_mode)
-           VALUES (?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date, payment_mode, source)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
           [
             'in',
             parseFloat(amount),
             'Customer Payment',
             desc,
             (payment_date || todayLocal()) + ' 00:00:00',
-            normMode(payment_mode)
+            normMode(payment_mode),
+            `cp:${result.insertId}`
           ]
         );
       } catch (e) {
@@ -298,15 +337,16 @@ router.post('/', async (req, res) => {
           const ledgerDesc = `Payment collected for ${docNo ? docNo : 'Job Card / Estimate'} (Mode: ${payment_mode})`;
 
           await db.execute(
-            `INSERT INTO staff_ledger (staff_id, staff_name, entry_date, veh_no, description, credit_amount, debit_amount, is_cash_ledger_synced)
-             VALUES (?, ?, ?, ?, ?, ?, 0, 1)`,
+            `INSERT INTO staff_ledger (staff_id, staff_name, entry_date, veh_no, description, credit_amount, debit_amount, is_cash_ledger_synced, payment_id)
+             VALUES (?, ?, ?, ?, ?, ?, 0, 1, ?)`,
             [
               parseInt(staff_id),
               staffName,
               pDate,
               regNo || null,
               ledgerDesc,
-              parseFloat(amount)
+              parseFloat(amount),
+              result.insertId
             ]
           );
         }
@@ -420,7 +460,7 @@ router.get('/outstanding', async (req, res) => {
              'Standalone Estimate' as type
       FROM estimates e
       LEFT JOIN estimate_job_mapping ejm ON ejm.estimate_id = e.id
-      WHERE e.job_card_id IS NULL
+      WHERE e.job_card_id IS NULL AND ejm.id IS NULL
     `;
 
     if (invoice_only === 'true') {
@@ -552,16 +592,16 @@ router.patch('/approve-invoice', async (req, res) => {
       );
       const balance = parseFloat((amount - parseFloat(paidRow.paid || 0)).toFixed(2));
       if (balance > 0.5) {
-        await db.execute(
+        const [cpIns] = await db.execute(
           `INSERT INTO customer_payments (job_card_id, amount, payment_mode, payment_date, remarks, created_by)
            VALUES (?, ?, ?, CURRENT_DATE(), ?, ?)`,
           [job_card_id, balance, payMode, `Admin approved payment for Invoice: ${invNo}`, req.user?.id || null]
         );
 
         await db.execute(
-          `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date, payment_mode)
-           VALUES ('in', ?, 'Customer Payment', ?, NOW(), ?)`,
-          [balance, `Payment received for Job Card ${jobNo} (Invoice: ${invNo}) via ${payMode}`, normMode(payMode)]
+          `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date, payment_mode, source)
+           VALUES ('in', ?, 'Customer Payment', ?, NOW(), ?, ?)`,
+          [balance, `Payment received for Job Card ${jobNo} (Invoice: ${invNo}) via ${payMode}`, normMode(payMode), `cp:${cpIns.insertId}`]
         );
       }
     }
@@ -570,6 +610,116 @@ router.patch('/approve-invoice', async (req, res) => {
   } catch (err) {
     console.error('PATCH /customer-payments/approve-invoice error:', err);
     res.status(500).json({ error: 'Failed to approve payment status' });
+  }
+});
+
+// ───── POST /api/customer-payments/:id/cancel ─────
+// Takes a wrong payment back out. The row is kept in customer_payments_cancelled
+// and removed from customer_payments, so every total stops counting it.
+router.post('/:id/cancel', async (req, res) => {
+  const { hasPerm } = require('../middleware/permissions');
+  if (!(await hasPerm(req, 'perm_delete_invoice'))) {
+    return res.status(403).json({ error: 'You do not have permission to cancel payments.' });
+  }
+  const reason = String(req.body?.reason || '').trim().slice(0, 500);
+  if (reason.length < 3) return res.status(400).json({ error: 'Please give a reason for cancelling this payment.' });
+
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [rows] = await conn.query('SELECT * FROM customer_payments WHERE id = ? FOR UPDATE', [req.params.id]);
+    if (!rows.length) { await conn.rollback(); return res.status(404).json({ error: 'Payment not found' }); }
+    const p = rows[0];
+
+    await conn.query(
+      `INSERT INTO customer_payments_cancelled
+         (payment_id, job_card_id, estimate_id, staff_id, amount, payment_mode, payment_date, transaction_id, remarks, created_by, created_at, reason, cancelled_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [p.id, p.job_card_id, p.estimate_id, p.staff_id, p.amount, p.payment_mode, p.payment_date, p.transaction_id, p.remarks, p.created_by, p.created_at, reason, req.user.id]
+    );
+    await conn.query('DELETE FROM customer_payments WHERE id = ?', [p.id]);
+
+    // Cash book: the linked row, or for older payments the closest matching unlinked row
+    if (p.payment_mode !== 'discount') {
+      let [cl] = await conn.query("SELECT id FROM cash_ledger WHERE source = ? AND is_deleted = 0 LIMIT 1", [`cp:${p.id}`]);
+      if (!cl.length) {
+        const [[ref]] = await conn.query(
+          `SELECT (SELECT job_no FROM job_cards WHERE id = ?) AS job_no, (SELECT estimate_no FROM estimates WHERE id = ?) AS est_no`,
+          [p.job_card_id, p.estimate_id]);
+        const doc = p.job_card_id ? `Job Card ${ref.job_no || '#' + p.job_card_id}` : `Estimate ${ref.est_no || '#' + p.estimate_id}`;
+        [cl] = await conn.query(
+          `SELECT id FROM cash_ledger
+           WHERE category = 'Customer Payment' AND entry_type = 'in' AND is_deleted = 0
+             AND (source IS NULL OR source = 'system') AND amount = ? AND DATE(entry_date) = ?
+             AND description LIKE ?
+           ORDER BY id DESC LIMIT 1`,
+          [p.amount, p.payment_date, `Payment received for ${doc} %`]);
+      }
+      if (cl.length) {
+        await conn.query('UPDATE cash_ledger SET is_deleted = 1, deleted_at = NOW(), deleted_by = ? WHERE id = ?', [req.user.id, cl[0].id]);
+      }
+    }
+
+    // Staff ledger entry made when a staff member collected it
+    if (p.staff_id) {
+      const [sl] = await conn.query('SELECT id FROM staff_ledger WHERE payment_id = ? LIMIT 1', [p.id]);
+      if (sl.length) {
+        await conn.query('DELETE FROM staff_ledger WHERE id = ?', [sl[0].id]);
+      } else {
+        await conn.query(
+          `DELETE FROM staff_ledger WHERE staff_id = ? AND payment_id IS NULL AND entry_date = ? AND credit_amount = ?
+             AND description LIKE 'Payment collected for %' ORDER BY id DESC LIMIT 1`,
+          [p.staff_id, p.payment_date, p.amount]);
+      }
+    }
+
+    // If the bill is no longer fully paid, take it off "approved"
+    let jcId = p.job_card_id;
+    if (!jcId && p.estimate_id) {
+      const [m] = await conn.query(
+        `SELECT job_card_id FROM estimates WHERE id = ? AND job_card_id IS NOT NULL
+         UNION SELECT job_card_id FROM estimate_job_mapping WHERE estimate_id = ? LIMIT 1`, [p.estimate_id, p.estimate_id]);
+      jcId = m[0]?.job_card_id || null;
+    }
+    if (jcId) {
+      const [[b]] = await conn.query(
+        `SELECT COALESCE((SELECT total_amount FROM invoices WHERE job_card_id = ? ORDER BY id DESC LIMIT 1),
+                         (SELECT total_amount FROM invoices_non_gst WHERE job_card_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1),
+                         (SELECT final_amount FROM job_cards WHERE id = ?), 0) AS bill,
+                (SELECT COALESCE(SUM(amount),0) FROM advance_payments WHERE job_card_id = ?)
+              + (SELECT COALESCE(SUM(amount),0) FROM customer_payments WHERE job_card_id = ?) AS paid`,
+        [jcId, jcId, jcId, jcId, jcId]);
+      if (Number(b.paid) < Number(b.bill) - 0.5) {
+        await conn.query("UPDATE invoices SET payment_status = 'outstanding' WHERE job_card_id = ? AND payment_status = 'approved'", [jcId]);
+        await conn.query("UPDATE invoices_non_gst SET payment_status = 'outstanding' WHERE job_card_id = ? AND deleted_at IS NULL AND payment_status = 'approved'", [jcId]);
+      }
+    }
+
+    await conn.commit();
+    res.json({ message: 'Payment cancelled' });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    console.error('POST /customer-payments/:id/cancel error:', err);
+    res.status(500).json({ error: 'Failed to cancel payment' });
+  } finally {
+    conn.release();
+  }
+});
+
+// ───── GET /api/customer-payments/cancelled ─────
+router.get('/cancelled', async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT c.*, jc.job_no, jc.reg_no, e.estimate_no, au.full_name AS cancelled_by_name
+       FROM customer_payments_cancelled c
+       LEFT JOIN job_cards jc ON jc.id = c.job_card_id
+       LEFT JOIN estimates e ON e.id = c.estimate_id
+       LEFT JOIN admin_users au ON au.id = c.cancelled_by
+       ORDER BY c.cancelled_at DESC LIMIT 500`);
+    res.json({ data: rows });
+  } catch (err) {
+    console.error('GET /customer-payments/cancelled error:', err);
+    res.status(500).json({ error: 'Failed to fetch cancelled payments' });
   }
 });
 

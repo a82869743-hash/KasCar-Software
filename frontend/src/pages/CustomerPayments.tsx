@@ -8,6 +8,10 @@ import { useKillSwitchLock } from '../hooks/useKillSwitchLock';
 import JobCardViewModal from '../components/JobCardViewModal';
 import { printPaymentReceipt } from '../utils/printReceipt';
 import { BRAND } from '../config/brand';
+import { useAuth } from '../context/AuthContext';
+import { can } from '../utils/permissions';
+import { apiError } from '../utils/apiError';
+import { getLocalDateString } from '../utils/format';
 interface Payment {
   id: number;
   job_card_id?: number | null;
@@ -49,7 +53,7 @@ function PaymentFormModal({ prefill, onClose, onSaved }: { prefill?: any; onClos
     amount: prefill?.amount || '',
     payment_mode: 'cash',
     transaction_id: '',
-    payment_date: new Date().toISOString().slice(0, 10),
+    payment_date: getLocalDateString(),
     remarks: '',
   });
   const [targetType, setTargetType] = useState<'job_card' | 'estimate'>(prefill?.targetType || 'job_card');
@@ -206,7 +210,9 @@ function PaymentFormModal({ prefill, onClose, onSaved }: { prefill?: any; onClos
       }
 
       showToast('Payment recorded', 'success'); onSaved(); onClose();
-    } catch { showToast('Failed to record payment', 'error'); }
+    } catch (err) {
+      showToast(apiError(err, 'Failed to record payment'), 'error');
+    }
     finally { setSaving(false); }
   };
 
@@ -483,6 +489,21 @@ function PaymentFormModal({ prefill, onClose, onSaved }: { prefill?: any; onClos
 
 
 export default function CustomerPayments() {
+  const { user } = useAuth();
+  const canCancelPayment = can(user, 'perm_delete_invoice');
+  const cancelPayment = async (p: Payment) => {
+    const amt = parseFloat(String(p.amount)).toLocaleString('en-IN');
+    const reason = window.prompt(`Cancel this payment of ₹${amt}?\n\nIt will be removed from the bill, the cash book and all totals. Type the reason:`);
+    if (reason === null) return;
+    if (reason.trim().length < 3) { showToast('Please type a reason', 'error'); return; }
+    try {
+      await api.post(`/customer-payments/${p.id}/cancel`, { reason: reason.trim() });
+      showToast('Payment cancelled', 'success');
+      fetchPayments();
+    } catch (err) {
+      showToast(apiError(err, 'Failed to cancel payment'), 'error');
+    }
+  };
   const { isLocked } = useKillSwitchLock('customer_payments');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -883,6 +904,17 @@ export default function CustomerPayments() {
                                   <span className="material-symbols-outlined text-sm">print</span>
                                   Receipt
                                 </button>
+                                {canCancelPayment && (
+                                  <button
+                                    type="button"
+                                    onClick={() => cancelPayment(p)}
+                                    className="px-2.5 py-1 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200/70 rounded-lg text-xs font-bold flex items-center gap-1 transition-all shadow-2xs hover:shadow-xs cursor-pointer"
+                                    title="Cancel a wrong payment"
+                                  >
+                                    <span className="material-symbols-outlined text-sm">undo</span>
+                                    Cancel
+                                  </button>
+                                )}
                               </div>
                             </td>
                           </motion.tr>

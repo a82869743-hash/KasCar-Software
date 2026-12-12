@@ -5,7 +5,7 @@ import api from '../api/axios';
 import AnimatedPage from '../components/shared/AnimatedPage';
 import { showToast } from '../components/shared/Toast';
 import VehicleSpecFields from '../components/shared/VehicleSpecFields';
-import { formatCurrency } from '../utils/format';
+import { formatCurrency, getLocalDateString } from '../utils/format';
 
 
 interface StaffMember { id: number; full_name: string; }
@@ -852,7 +852,7 @@ export default function JobCardNew() {
     amount: string;
     payment_date: string;
   }>(() => getDraftValue('advancePayment', {
-    enabled: false, payment_type: 'cash', bank_name: '', cheque_no: '', amount: '', payment_date: new Date().toISOString().slice(0, 10),
+    enabled: false, payment_type: 'cash', bank_name: '', cheque_no: '', amount: '', payment_date: getLocalDateString(),
   }));
 
   // Staff

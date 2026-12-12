@@ -15,7 +15,7 @@ const { upsertCompanyRecord } = require('./companies');
 const { todayLocal } = require('../utils/dates');
 const { linkLeadToJob } = require('../utils/leads');
 const { refreshOfferDiscount } = require('../utils/offers');
-const { useOnJob } = require('../utils/stock');
+const { syncJobStock } = require('../utils/stock');
 const { gate: checksGate, gateError: checksGateError } = require('../utils/vehicleChecks');
 
 const router = express.Router();
@@ -114,6 +114,60 @@ async function generateEstimateNo(conn = db) {
   );
   const next = rows.length === 0 ? 1 : parseInt(rows[0].estimate_no.split('-').pop()) + 1;
   return `${prefix}${String(next).padStart(3, '0')}`;
+}
+
+// One bill per job card. Making the same kind of bill again updates it; making a different
+// kind replaces the old one, but only when the request says so (replace_existing) and the
+// role may delete invoices. A GST invoice, once issued, is never replaced by another kind.
+// Returns null when the bill may be made, or { status, body } to send back.
+async function checkOtherBills(conn, req, jobId, want) {
+  const [[gst]] = await conn.query('SELECT id, invoice_no FROM invoices WHERE job_card_id = ? ORDER BY id LIMIT 1', [jobId]);
+  const [ngst] = await conn.query('SELECT id, invoice_no FROM invoices_non_gst WHERE job_card_id = ? AND deleted_at IS NULL', [jobId]);
+  const [ests] = await conn.query('SELECT id, estimate_no FROM estimates WHERE job_card_id = ?', [jobId]);
+  if (gst && want !== 'gst') {
+    return { status: 409, body: { code: 'gst_invoice_issued', error: `This job already has GST invoice ${gst.invoice_no}. An issued GST invoice can't be replaced by another kind of bill.` } };
+  }
+  const others = [
+    ...(want !== 'ngst' ? ngst.map((r) => ({ kind: 'ngst', id: r.id, no: r.invoice_no, label: `non-GST invoice ${r.invoice_no}` })) : []),
+    ...(want !== 'estimate' ? ests.map((r) => ({ kind: 'estimate', id: r.id, no: r.estimate_no, label: `estimate ${r.estimate_no}` })) : []),
+  ];
+  if (!others.length) return null;
+  const list = others.map((o) => o.label).join(', ');
+  if (!req.body || !req.body.replace_existing) {
+    return { status: 409, body: { code: 'has_other_bill', error: `This job already has ${list}. Making this bill will replace it.`, replaces: others.map((o) => o.no) } };
+  }
+  if (!(await hasPerm(req, 'perm_delete_invoice'))) {
+    return { status: 403, body: { error: `This job already has ${list}. Only a role that may delete invoices can replace it.` } };
+  }
+  for (const o of others) {
+    if (o.kind === 'ngst') {
+      await conn.execute('UPDATE invoices_non_gst SET deleted_at = NOW() WHERE id = ?', [o.id]);
+    } else {
+      await conn.execute('DELETE FROM estimate_services WHERE estimate_id = ?', [o.id]);
+      await conn.execute('DELETE FROM estimates WHERE id = ?', [o.id]);
+      try {
+        await conn.execute(
+          'INSERT INTO estimate_audit_log (estimate_id, action, user_id, user_name, details) VALUES (?, ?, ?, ?, ?)',
+          [o.id, 'replaced', req.user?.id || null, req.user?.username || 'System', `Replaced by a new bill on job card ${jobId}`]
+        );
+      } catch { /* audit table may not exist */ }
+    }
+  }
+  return null;
+}
+
+// GST on each line is always worked out from its taxable amount and GST % when a GST bill
+// is made, never taken from a saved figure that may be stale or missing (e.g. lines copied
+// from an estimate, or saved without the edit page). Updates the saved lines to match.
+async function refreshLineTax(conn, services) {
+  for (const s of services) {
+    const pct = s.tax_pct === null || s.tax_pct === undefined ? 18 : (Number(s.tax_pct) || 0);
+    const tax = pct > 0 ? parseFloat(((Number(s.amount) || 0) * pct / 100).toFixed(2)) : 0;
+    if (Math.abs(tax - (Number(s.tax_amount) || 0)) > 0.004) {
+      await conn.execute('UPDATE job_card_services SET tax_amount = ? WHERE id = ?', [tax, s.id]);
+    }
+    s.tax_amount = tax;
+  }
 }
 
 function deduplicateServiceRows(servicesList) {
@@ -1715,28 +1769,23 @@ router.post('/:id/generate-invoice', checksGate('invoiced'), async (req, res) =>
     }
 
     // Retrieve active services
+    const billBlock = await checkOtherBills(conn, req, req.params.id, 'gst');
+    if (billBlock) { await conn.rollback(); conn.release(); return res.status(billBlock.status).json(billBlock.body); }
+
     const [services] = await conn.query(
       'SELECT * FROM job_card_services WHERE job_card_id = ? AND (is_selected = 1 OR is_selected IS NULL)', [req.params.id]
     );
 
-    // Check & deduct stock for parts (only if not already invoiced to avoid double deduction)
-    if (existing[0].status !== 'invoiced') {
-      for (const service of services) {
-        if (service.item_type === 'part' && service.part_code) {
-          const [partRows] = await conn.query('SELECT id, part_name, stock_qty FROM parts WHERE part_code = ? FOR UPDATE', [service.part_code]);
-          if (partRows.length > 0) {
-            const partInfo = partRows[0];
-            if (partInfo.stock_qty < service.qty) {
-              await conn.rollback();
-              conn.release();
-              return res.status(400).json({ error: `Insufficient stock for part: ${partInfo.part_name} (Available: ${partInfo.stock_qty})` });
-            }
-            await useOnJob(conn, service.part_code, service.qty, req.params.id, req.user?.id);
-          }
-        }
-      }
+    // Take parts from stock: only what this job has not taken already (never twice)
+    try {
+      await syncJobStock(conn, req.params.id, req.user?.id);
+    } catch (e) {
+      if (e.code !== 'STOCK_SHORT') throw e;
+      await conn.rollback(); conn.release();
+      return res.status(400).json({ error: e.message });
     }
 
+    await refreshLineTax(conn, services);
     const services_subtotal = services.reduce((sum, s) => sum + parseFloat(s.amount), 0);
     const services_gst = services.reduce((sum, s) => sum + parseFloat(s.tax_amount || 0), 0);
     
@@ -1850,26 +1899,23 @@ router.post('/:id/generate-invoice-with-gst', checksGate('invoiced'), async (req
     }
 
     // Retrieve active services
+    const billBlock = await checkOtherBills(conn, req, req.params.id, 'gst');
+    if (billBlock) { await conn.rollback(); conn.release(); return res.status(billBlock.status).json(billBlock.body); }
+
     const [services] = await conn.query(
       'SELECT * FROM job_card_services WHERE job_card_id = ? AND (is_selected = 1 OR is_selected IS NULL)', [req.params.id]
     );
 
-    // Check & deduct stock for parts
-    for (const service of services) {
-      if (service.item_type === 'part' && service.part_code) {
-        const [partRows] = await conn.query('SELECT id, part_name, stock_qty FROM parts WHERE part_code = ? FOR UPDATE', [service.part_code]);
-        if (partRows.length > 0) {
-          const partInfo = partRows[0];
-          if (partInfo.stock_qty < service.qty) {
-            await conn.rollback();
-            conn.release();
-            return res.status(400).json({ error: `Insufficient stock for part: ${partInfo.part_name} (Available: ${partInfo.stock_qty})` });
-          }
-          await useOnJob(conn, service.part_code, service.qty, req.params.id, req.user?.id);
-        }
-      }
+    // Take parts from stock: only what this job has not taken already (never twice)
+    try {
+      await syncJobStock(conn, req.params.id, req.user?.id);
+    } catch (e) {
+      if (e.code !== 'STOCK_SHORT') throw e;
+      await conn.rollback(); conn.release();
+      return res.status(400).json({ error: e.message });
     }
 
+    await refreshLineTax(conn, services);
     const services_subtotal = services.reduce((sum, s) => sum + parseFloat(s.amount), 0);
     const services_gst = services.reduce((sum, s) => sum + parseFloat(s.tax_amount || 0), 0);
     
@@ -1887,14 +1933,16 @@ router.post('/:id/generate-invoice-with-gst', checksGate('invoiced'), async (req
     const gst_amount = parseFloat((services_gst + cat_gst).toFixed(2));
     const total_amount = parseFloat((subtotal + gst_amount).toFixed(2));
 
-    let invoice_no = manual_invoice_no ? manual_invoice_no.trim() : null;
-    if (invoice_no) {
+    // Making the GST invoice again updates the same invoice (same number unless a new one is given)
+    const [[ownInv]] = await conn.query('SELECT id, invoice_no FROM invoices WHERE job_card_id = ? ORDER BY id LIMIT 1', [req.params.id]);
+    let invoice_no = manual_invoice_no ? manual_invoice_no.trim() : (ownInv ? ownInv.invoice_no : null);
+    if (invoice_no && !(ownInv && invoice_no === ownInv.invoice_no)) {
       const [existingInv] = await conn.query('SELECT id FROM invoices WHERE invoice_no = ?', [invoice_no]);
       if (existingInv.length > 0) {
         await conn.rollback(); conn.release();
         return res.status(400).json({ error: `Invoice number ${invoice_no} already exists.` });
       }
-    } else {
+    } else if (!invoice_no) {
       invoice_no = await generateInvoiceNo(conn);
     }
 
@@ -1903,10 +1951,17 @@ router.post('/:id/generate-invoice-with-gst', checksGate('invoiced'), async (req
       [total_amount, payment_mode, req.params.id]
     );
 
-    await conn.execute(
-      `INSERT INTO invoices (job_card_id, invoice_no, subtotal, gst_percent, gst_amount, total_amount, payment_mode, gst_type, payment_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'outstanding')`,
-      [req.params.id, invoice_no, subtotal, gst, gst_amount, total_amount, payment_mode, 'with_gst']
-    );
+    if (ownInv) {
+      await conn.execute(
+        'UPDATE invoices SET invoice_no = ?, subtotal = ?, gst_percent = ?, gst_amount = ?, total_amount = ?, payment_mode = ? WHERE id = ?',
+        [invoice_no, subtotal, gst, gst_amount, total_amount, payment_mode, ownInv.id]
+      );
+    } else {
+      await conn.execute(
+        `INSERT INTO invoices (job_card_id, invoice_no, subtotal, gst_percent, gst_amount, total_amount, payment_mode, gst_type, payment_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'outstanding')`,
+        [req.params.id, invoice_no, subtotal, gst, gst_amount, total_amount, payment_mode, 'with_gst']
+      );
+    }
 
 
     // NOTE: No automatic customer_payment / cash_ledger entry.
@@ -1956,22 +2011,18 @@ router.post('/:id/generate-invoice-without-gst', checksGate('invoiced'), async (
       await conn.execute("UPDATE job_card_services SET tax_pct = ?, tax_amount = ? WHERE id = ?", [taxPct, taxAmt, ps.id]);
     }
 
+    const billBlock = await checkOtherBills(conn, req, req.params.id, 'ngst');
+    if (billBlock) { await conn.rollback(); conn.release(); return res.status(billBlock.status).json(billBlock.body); }
+
     const [services] = await conn.query('SELECT * FROM job_card_services WHERE job_card_id = ? AND (is_selected = 1 OR is_selected IS NULL)', [req.params.id]);
 
-    // Stock deduction for parts (only if not already invoiced to avoid double deduction)
-    if (existing[0].status !== 'invoiced') {
-      for (const service of services) {
-        if (service.item_type === 'part' && service.part_code) {
-          const [partRows] = await conn.query('SELECT id, part_name, stock_qty FROM parts WHERE part_code = ? FOR UPDATE', [service.part_code]);
-          if (partRows.length > 0) {
-            if (partRows[0].stock_qty < service.qty) {
-              await conn.rollback(); conn.release();
-              return res.status(400).json({ error: `Insufficient stock for part: ${partRows[0].part_name}` });
-            }
-            await useOnJob(conn, service.part_code, service.qty, req.params.id, req.user?.id);
-          }
-        }
-      }
+    // Take parts from stock: only what this job has not taken already (never twice)
+    try {
+      await syncJobStock(conn, req.params.id, req.user?.id);
+    } catch (e) {
+      if (e.code !== 'STOCK_SHORT') throw e;
+      await conn.rollback(); conn.release();
+      return res.status(400).json({ error: e.message });
     }
 
     // Subtotal: Parts include their GST amount, Labour has 0 GST
@@ -2072,24 +2123,23 @@ router.post('/:id/save-estimate', requirePerm('perm_edit_estimate'), checksGate(
     if (existing.length === 0) { await conn.rollback(); conn.release(); return res.status(404).json({ error: 'Job card not found' }); }
     if (['done'].includes(existing[0].status)) { await conn.rollback(); conn.release(); return res.status(400).json({ error: 'Job already completed' }); }
 
+    const billBlock = await checkOtherBills(conn, req, req.params.id, 'estimate');
+    if (billBlock) { await conn.rollback(); conn.release(); return res.status(billBlock.status).json(billBlock.body); }
+
     const [services] = await conn.query(
       'SELECT * FROM job_card_services WHERE job_card_id = ? AND (is_selected = 1 OR is_selected IS NULL)', [req.params.id]
     );
 
-    // Check & deduct stock for parts
-    for (const service of services) {
-      if (service.item_type === 'part' && service.part_code) {
-        const [partRows] = await conn.query('SELECT id, part_name, stock_qty FROM parts WHERE part_code = ? FOR UPDATE', [service.part_code]);
-        if (partRows.length > 0) {
-          if (partRows[0].stock_qty < service.qty) {
-            await conn.rollback(); conn.release();
-            return res.status(400).json({ error: `Insufficient stock for: ${partRows[0].part_name}` });
-          }
-          await useOnJob(conn, service.part_code, service.qty, req.params.id, req.user?.id);
-        }
-      }
+    // Take parts from stock: only what this job has not taken already (never twice)
+    try {
+      await syncJobStock(conn, req.params.id, req.user?.id);
+    } catch (e) {
+      if (e.code !== 'STOCK_SHORT') throw e;
+      await conn.rollback(); conn.release();
+      return res.status(400).json({ error: e.message });
     }
 
+    if (type === 'gst_estimate') await refreshLineTax(conn, services);
     const services_subtotal = services.reduce((sum, s) => sum + parseFloat(s.amount), 0);
     const gst_pct = type === 'gst_estimate' ? (parseFloat(gst_percentage) || 18) : 0;
     const services_gst = gst_pct > 0 ? services.reduce((sum, s) => sum + parseFloat(s.tax_amount || 0), 0) : 0;
@@ -2103,7 +2153,13 @@ router.post('/:id/save-estimate', requirePerm('perm_edit_estimate'), checksGate(
 
     const gst_amt = parseFloat((services_gst + cat_gst).toFixed(2));
     const total = parseFloat((subtotal + gst_amt).toFixed(2));
-    const estimate_no = await generateEstimateNo(conn);
+    // Saving the estimate again replaces the old one and keeps its number
+    const [oldEst] = await conn.query('SELECT id, estimate_no FROM estimates WHERE job_card_id = ? ORDER BY id', [req.params.id]);
+    const estimate_no = oldEst.length ? oldEst[0].estimate_no : await generateEstimateNo(conn);
+    for (const o of oldEst) {
+      await conn.execute('DELETE FROM estimate_services WHERE estimate_id = ?', [o.id]);
+      await conn.execute('DELETE FROM estimates WHERE id = ?', [o.id]);
+    }
 
     await conn.execute(
       `UPDATE job_cards SET status = 'delivered', completion_type = 'estimate', final_amount = ?, payment_mode = ?, closed_at = NOW() WHERE id = ?`,
@@ -2144,16 +2200,16 @@ router.post('/:id/save-estimate', requirePerm('perm_edit_estimate'), checksGate(
       const [[advPaid]] = await conn.query('SELECT COALESCE(SUM(amount), 0) AS total FROM advance_payments WHERE job_card_id = ?', [req.params.id]);
       const due = parseFloat(Math.max(0, total - parseFloat(advPaid.total)).toFixed(2));
       if (existingPay.length === 0 && due > 0) {
-        await conn.execute(
+        const [cpIns] = await conn.execute(
           `INSERT INTO customer_payments (job_card_id, amount, payment_mode, payment_date, remarks, created_by)
            VALUES (?, ?, ?, CURRENT_DATE(), ?, ?)`,
           [req.params.id, due, payment_mode, `Automatically recorded on Estimate generation: ${estimate_no}`, req.user?.id || null]
         );
 
         await conn.execute(
-          `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date, payment_mode)
-           VALUES (?, ?, ?, ?, NOW(), ?)`,
-          ['in', due, 'Customer Payment', `Payment received for Job Card ${existing[0].job_no} (Estimate: ${estimate_no}) via ${payment_mode}`, normMode(payment_mode)]
+          `INSERT INTO cash_ledger (entry_type, amount, category, description, entry_date, payment_mode, source)
+           VALUES (?, ?, ?, ?, NOW(), ?, ?)`,
+          ['in', due, 'Customer Payment', `Payment received for Job Card ${existing[0].job_no} (Estimate: ${estimate_no}) via ${payment_mode}`, normMode(payment_mode), `cp:${cpIns.insertId}`]
         );
       }
     }

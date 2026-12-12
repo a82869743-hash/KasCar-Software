@@ -452,12 +452,21 @@ router.post('/:id/convert', async (req, res) => {
     const [svcs] = await conn.query('SELECT * FROM estimate_services WHERE estimate_id = ?', [req.params.id]);
     for (const svc of svcs) {
       const finalItemType = (svc.item_type === 'part' || svc.item_type === 'spare' || svc.item_type === 'consumable' || svc.item_type === 'external') ? 'part' : 'labour';
+      // Keep the GST of the estimate: its GST % (18 for estimates made without GST)
+      const taxPct = estimate.estimate_type === 'gst_estimate' ? (parseFloat(estimate.gst_percentage) || 18) : 18;
+      const taxAmt = parseFloat(((parseFloat(svc.amount) || 0) * taxPct / 100).toFixed(2));
       await conn.execute(
-        `INSERT INTO job_card_services (job_card_id, service_name, item_type, part_code, qty, rate, amount)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [jobCardId, svc.service_name, finalItemType, svc.part_code, svc.qty, svc.rate, svc.amount]
+        `INSERT INTO job_card_services (job_card_id, service_name, item_type, part_code, qty, rate, amount, hsn_sac, tax_pct, tax_amount)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [jobCardId, svc.service_name, finalItemType, svc.part_code, svc.qty, svc.rate, svc.amount, svc.hsn_sac || null, taxPct, taxAmt]
       );
     }
+
+    // Payments already taken against the estimate now count towards the job card's bill
+    await conn.execute(
+      'UPDATE customer_payments SET job_card_id = ? WHERE estimate_id = ? AND job_card_id IS NULL',
+      [jobCardId, req.params.id]
+    );
 
     // Create mapping
     await conn.execute(

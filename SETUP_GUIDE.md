@@ -105,6 +105,12 @@ The phone camera (photos, walk-around video, barcode scan) also needs HTTPS.
 ## Step 4d: Exports
 Exports (needs **Access Performance Reports**) now also has **Expenses**, **Payroll & Advances**, **Vendors**, **Stock Movements** and **Leads & Offers**, each as an Excel file. Each card also needs that module's own permission (for example Payroll), so a user only sees the exports for the pages they can open. Salaries appear in the staff attendance export only for users with Payroll access. Amounts are numbers in Excel, so they can be added up.
 
+## Step 4e: Bills and payments rules
+1. **One bill per job:** a job has only one bill: an estimate, a non-GST invoice or a GST invoice. Making a different kind of bill asks **Replace it?** first, and only roles with **Delete Invoices** can replace one. A GST invoice once issued is never replaced by another kind; making it again updates the same invoice number.
+2. **Stock:** parts are taken from stock once per job, however many times the bill is made again.
+3. **No overpayment:** a payment larger than what is still due is refused with the amount due.
+4. **Wrong payment:** Payments → **Cancel** on the payment (needs **Delete Invoices**), with a reason. It is taken off the bill, the cash book and the staff ledger, and kept in a cancelled list.
+
 ## Step 5: Your details, prices and printed terms (no rebuild needed)
 Everything here is typed into the app as admin. It shows on printed job cards, estimates and invoices, the sidebar, the login page and WhatsApp / SMS messages as soon as you save. Open pages pick it up after a refresh.
 

@@ -27,7 +27,7 @@ router.get('/summary', async (req, res) => {
     );
     // Estimate revenue (no GST — total_amount or subtotal)
     const [estimateRev] = await db.query(
-      "SELECT COALESCE(SUM(COALESCE(total_amount, subtotal)), 0) as total FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND DATE(created_at) BETWEEN ? AND ?",
+      "SELECT COALESCE(SUM(COALESCE(total_amount, subtotal)), 0) as total FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND id NOT IN (SELECT estimate_id FROM estimate_job_mapping) AND NOT EXISTS (SELECT 1 FROM invoices bi WHERE bi.job_card_id = estimates.job_card_id) AND NOT EXISTS (SELECT 1 FROM invoices_non_gst bn WHERE bn.job_card_id = estimates.job_card_id AND bn.deleted_at IS NULL) AND DATE(created_at) BETWEEN ? AND ?",
       [from, to]
     );
     // Product sales revenue
@@ -73,7 +73,7 @@ router.get('/summary', async (req, res) => {
       `SELECT (
         (SELECT COALESCE(SUM(total_amount), 0) FROM invoices WHERE job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1) AND DATE(created_at) <= ?) +
         (SELECT COALESCE(SUM(total_amount), 0) FROM invoices_non_gst WHERE deleted_at IS NULL AND job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1) AND DATE(created_at) <= ?) +
-        (SELECT COALESCE(SUM(total_amount), 0) FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND DATE(created_at) <= ?)
+        (SELECT COALESCE(SUM(total_amount), 0) FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND id NOT IN (SELECT estimate_id FROM estimate_job_mapping) AND NOT EXISTS (SELECT 1 FROM invoices bi WHERE bi.job_card_id = estimates.job_card_id) AND NOT EXISTS (SELECT 1 FROM invoices_non_gst bn WHERE bn.job_card_id = estimates.job_card_id AND bn.deleted_at IS NULL) AND DATE(created_at) <= ?)
       ) as total`,
       [to, to, to]
     );
@@ -371,7 +371,7 @@ router.get('/turnover', async (req, res) => {
     const nongst = await q(`SELECT DATE_FORMAT(created_at, '%Y-%m') m, SUM(total_amount) total, COUNT(*) n
       FROM invoices_non_gst WHERE deleted_at IS NULL AND ${NOT_DEL_JOB} AND DATE(created_at) BETWEEN ? AND ? GROUP BY m`);
     const est = await q(`SELECT DATE_FORMAT(created_at, '%Y-%m') m, SUM(COALESCE(total_amount, subtotal)) total, SUM(COALESCE(gst_amount, 0)) gst, COUNT(*) n
-      FROM estimates WHERE ${NOT_DEL_JOB} AND DATE(created_at) BETWEEN ? AND ? GROUP BY m`);
+      FROM estimates WHERE ${NOT_DEL_JOB} AND id NOT IN (SELECT estimate_id FROM estimate_job_mapping) AND NOT EXISTS (SELECT 1 FROM invoices bi WHERE bi.job_card_id = estimates.job_card_id) AND NOT EXISTS (SELECT 1 FROM invoices_non_gst bn WHERE bn.job_card_id = estimates.job_card_id AND bn.deleted_at IS NULL) AND DATE(created_at) BETWEEN ? AND ? GROUP BY m`);
     const prod = await q(`SELECT DATE_FORMAT(sale_date, '%Y-%m') m, SUM(price) total FROM product_sales WHERE DATE(sale_date) BETWEEN ? AND ? GROUP BY m`);
     const parts = await q(`SELECT DATE_FORMAT(sale_date, '%Y-%m') m, SUM(total_amount) total FROM parts_sales WHERE DATE(sale_date) BETWEEN ? AND ? GROUP BY m`);
     const disc = await q(`SELECT DATE_FORMAT(payment_date, '%Y-%m') m, SUM(amount) total FROM customer_payments

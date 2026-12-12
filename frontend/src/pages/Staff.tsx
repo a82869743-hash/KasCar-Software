@@ -4,7 +4,7 @@ import api from '../api/axios';
 import AnimatedPage, { StaggerContainer, StaggerItem } from '../components/shared/AnimatedPage';
 import Modal from '../components/shared/Modal';
 import { showToast } from '../components/shared/Toast';
-import { formatCurrency } from '../utils/format';
+import { formatCurrency, getLocalDateString } from '../utils/format';
 import { useAuth } from '../context/AuthContext';
 import { can } from '../utils/permissions';
 
@@ -35,7 +35,7 @@ export default function Staff() {
   const [modal, setModal] = useState<{ mode: 'add' | 'edit'; data: typeof emptyForm; id?: number } | null>(null);
   const [savingStaff, setSavingStaff] = useState(false);
 
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(getLocalDateString());
   const [attRecords, setAttRecords] = useState<AttendanceRecord[]>([]);
   const [attChanges, setAttChanges] = useState<Record<number, string>>({});
   const [attLoading, setAttLoading] = useState(true);

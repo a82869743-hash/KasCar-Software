@@ -117,7 +117,7 @@ router.get('/today', async (req, res) => {
     let estimateRev = 0;
     try {
       const [rows] = await db.query(
-        "SELECT COALESCE(SUM(subtotal), 0) as total FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND DATE(created_at) = CURDATE()"
+        "SELECT COALESCE(SUM(subtotal), 0) as total FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND id NOT IN (SELECT estimate_id FROM estimate_job_mapping) AND NOT EXISTS (SELECT 1 FROM invoices bi WHERE bi.job_card_id = estimates.job_card_id) AND NOT EXISTS (SELECT 1 FROM invoices_non_gst bn WHERE bn.job_card_id = estimates.job_card_id AND bn.deleted_at IS NULL) AND DATE(created_at) = CURDATE()"
       );
       estimateRev = parseFloat(rows[0].total);
     } catch (e) {}
@@ -160,7 +160,7 @@ router.get('/today', async (req, res) => {
 
     let estimates_today = 0;
     try {
-      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND DATE(created_at) = CURDATE()");
+      const [rows] = await db.query("SELECT COUNT(*) as cnt FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND id NOT IN (SELECT estimate_id FROM estimate_job_mapping) AND NOT EXISTS (SELECT 1 FROM invoices bi WHERE bi.job_card_id = estimates.job_card_id) AND NOT EXISTS (SELECT 1 FROM invoices_non_gst bn WHERE bn.job_card_id = estimates.job_card_id AND bn.deleted_at IS NULL) AND DATE(created_at) = CURDATE()");
       estimates_today = rows[0].cnt;
     } catch (e) {}
 
@@ -297,7 +297,7 @@ router.get('/chart-data', async (req, res) => {
     try {
       const [pd] = await db.query(
         `SELECT DATE(created_at) as date, SUM(subtotal) as total
-         FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
+         FROM estimates WHERE (job_card_id IS NULL OR job_card_id NOT IN (SELECT id FROM job_cards WHERE is_deleted = 1)) AND id NOT IN (SELECT estimate_id FROM estimate_job_mapping) AND NOT EXISTS (SELECT 1 FROM invoices bi WHERE bi.job_card_id = estimates.job_card_id) AND NOT EXISTS (SELECT 1 FROM invoices_non_gst bn WHERE bn.job_card_id = estimates.job_card_id AND bn.deleted_at IS NULL) AND created_at >= DATE_SUB(CURDATE(), INTERVAL ? DAY)
          GROUP BY DATE(created_at) ORDER BY date`,
         [days]
       );

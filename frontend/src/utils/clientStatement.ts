@@ -1,5 +1,5 @@
 import { BRAND } from '../config/brand';
-import { formatCurrency } from './format';
+import { formatCurrency, getLocalDateString } from './format';
 
 export interface StatementRow {
   job_card_id: number;
@@ -67,7 +67,7 @@ export function printStatement(st: Statement, business?: { name?: string; addres
     <div><h1>${esc(biz.name)}</h1><div class="muted">${esc(biz.address)}</div><div class="muted">${esc(biz.phone)}${biz.gstin ? ' · GSTIN ' + esc(biz.gstin) : ''}</div></div>
     <div style="text-align:right"><div class="title">Statement of account</div>
       <div style="font-size:16px;font-weight:800;margin-top:4px">${esc(st.statement_no || 'Draft')}</div>
-      <div class="muted">${esc(fmtDay(new Date().toISOString().slice(0, 10)))}</div></div>
+      <div class="muted">${esc(fmtDay(getLocalDateString()))}</div></div>
   </div>
   <div class="meta">
     <div><div class="title">Bill to</div><div style="font-size:14px;font-weight:700;margin-top:4px">${esc(st.client.name)}</div>

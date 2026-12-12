@@ -1225,7 +1225,7 @@ export default function JobCardEdit() {
   const serviceTypes = ['Regular Service', 'Quick Wash', 'Full Detailing', 'PPF Coating', 'Ceramic Coating', 'Dent & Paint', 'AC Service', 'Mechanical Repair', 'Electrical', 'Custom'];
 
   // ─── Generate Invoice / Estimate ───
-  const handleInvoice = async () => {
+  const handleInvoice = async (replaceExisting = false) => {
     try {
       // First save current services (roles that can't edit the job bill it as it stands)
       if (canEditJob) await api.put(`/job-cards/${id}`, { services });
@@ -1236,7 +1236,8 @@ export default function JobCardEdit() {
       if (gstMode === 'with_gst') {
         const res = await api.post(`/job-cards/${id}/generate-invoice-with-gst`, {
           gst_percent: parseFloat(gstPercent),
-          invoice_no: manualInvoiceNo || undefined
+          invoice_no: manualInvoiceNo || undefined,
+          replace_existing: replaceExisting || undefined
         });
         showToast(`GST Invoice ${res.data.invoice_no} generated!`, 'success');
         const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -1244,7 +1245,8 @@ export default function JobCardEdit() {
         window.open(`${baseUrl}/job-cards/${id}/invoice-html?token=${tk}`, '_blank');
       } else {
         const res = await api.post(`/job-cards/${id}/generate-invoice-without-gst`, {
-          invoice_no: manualInvoiceNo || undefined
+          invoice_no: manualInvoiceNo || undefined,
+          replace_existing: replaceExisting || undefined
         });
         showToast(`Estimate Invoice ${res.data.invoice_no} generated!`, 'success');
         localStorage.removeItem('estimate_delete_completed');
@@ -1260,6 +1262,11 @@ export default function JobCardEdit() {
       setWarrantyPromptKey(k => k + 1);
     } catch (err: any) {
       if (showChecksIfBlocked(err)) return;
+      // The job already has another kind of bill: confirm, then make this one in its place
+      if (!replaceExisting && err.response?.status === 409 && err.response?.data?.code === 'has_other_bill') {
+        if (window.confirm(`${err.response.data.error}\n\nReplace it?`)) return handleInvoice(true);
+        return;
+      }
       showToast(err.response?.data?.error || 'Failed', 'error');
     }
   };
@@ -3267,7 +3274,7 @@ export default function JobCardEdit() {
 
                 <motion.button
                   whileTap={{ scale: 0.97 }}
-                  onClick={handleInvoice}
+                  onClick={() => handleInvoice()}
                   className="btn-primary w-full py-3.5 shadow-md"
                 >
                   <span className="material-symbols-outlined text-lg">receipt</span>

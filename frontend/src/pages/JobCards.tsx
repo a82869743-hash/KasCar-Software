@@ -8,7 +8,7 @@ import { SkeletonTable } from '../components/shared/Skeleton';
 import QuickJobCardModal from '../components/QuickJobCardModal';
 import TrackingLinkModal from '../components/TrackingLinkModal';
 import JobCardViewModal from '../components/JobCardViewModal';
-import { formatNumber } from '../utils/format';
+import { formatNumber, getLocalDateString } from '../utils/format';
 import { showToast } from '../components/shared/Toast';
 import { downloadFile } from '../utils/download';
 import { useAuth } from '../context/AuthContext';
@@ -377,7 +377,7 @@ export default function JobCards() {
       const url = window.URL.createObjectURL(new Blob([res.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `non_gst_invoices_${new Date().toISOString().slice(0, 10)}.csv`);
+      link.setAttribute('download', `non_gst_invoices_${getLocalDateString()}.csv`);
       document.body.appendChild(link);
       link.click();
       link.parentNode?.removeChild(link);
@@ -389,7 +389,7 @@ export default function JobCards() {
   const handleDownloadSqlBackup = async () => {
     try {
       showToast('Preparing SQL database backup...', 'info');
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = getLocalDateString();
       await downloadFile(api, '/exports/sql-backup', `GMS_Backup_${todayStr}.sql`);
       showToast('Database SQL backup downloaded successfully', 'success');
     } catch {

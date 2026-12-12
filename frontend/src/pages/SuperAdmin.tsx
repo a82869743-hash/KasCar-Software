@@ -8,7 +8,7 @@ import api from '../api/axios';
 import AnimatedPage from '../components/shared/AnimatedPage';
 import Modal from '../components/shared/Modal';
 import { showToast } from '../components/shared/Toast';
-import { formatCurrency } from '../utils/format';
+import { formatCurrency, getLocalDateString } from '../utils/format';
 import { motion, AnimatePresence } from 'framer-motion';
 
 import { BRAND } from '../config/brand';
@@ -54,7 +54,7 @@ const emptyStaffForm = {
   full_name: '',
   role: '',
   mobile_no: '',
-  date_of_joining: new Date().toISOString().slice(0, 10),
+  date_of_joining: getLocalDateString(),
   monthly_salary: '',
   is_active: 1
 };

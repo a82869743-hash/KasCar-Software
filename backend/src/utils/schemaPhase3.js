@@ -122,6 +122,40 @@ async function ensurePhase3Schema() {
   await addColumns('crm_followups', [['created_by', 'INT NULL']]);
   await addIndex('crm_followups', 'idx_followup_lead', 'lead_id');
 
+  // Stock taken by each job is tracked so billing twice never takes parts twice.
+  // Jobs billed before stock history existed are marked 0 and never adjusted.
+  const jobCols = await columns('job_cards');
+  if (Object.keys(jobCols).length && !jobCols.stock_synced) {
+    await db.query('ALTER TABLE job_cards ADD COLUMN `stock_synced` TINYINT(1) NULL DEFAULT NULL');
+    await db.query(`UPDATE job_cards SET stock_synced = 1
+      WHERE id IN (SELECT DISTINCT job_card_id FROM stock_movements WHERE job_card_id IS NOT NULL AND move_type IN ('job', 'job_return'))`);
+    await db.query(`UPDATE job_cards SET stock_synced = 0 WHERE stock_synced IS NULL AND (
+      id IN (SELECT job_card_id FROM invoices) OR
+      id IN (SELECT job_card_id FROM invoices_non_gst WHERE deleted_at IS NULL) OR
+      id IN (SELECT job_card_id FROM estimates WHERE job_card_id IS NOT NULL))`);
+  }
+
+  // Cancelled customer payments are kept here (with the reason) after leaving customer_payments.
+  await db.query(`CREATE TABLE IF NOT EXISTS customer_payments_cancelled (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    payment_id INT NOT NULL,
+    job_card_id INT NULL,
+    estimate_id INT NULL,
+    staff_id INT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    payment_mode VARCHAR(50) NULL,
+    payment_date DATE NULL,
+    transaction_id VARCHAR(100) NULL,
+    remarks TEXT NULL,
+    created_by INT NULL,
+    created_at DATETIME NULL,
+    reason VARCHAR(500) NOT NULL,
+    cancelled_by INT NULL,
+    cancelled_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_cpc_job (job_card_id),
+    KEY idx_cpc_est (estimate_id)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+
   // Leads page permission: roles that can manage customers start with it
   const roleCols = await columns('roles');
   if (Object.keys(roleCols).length && !roleCols.perm_leads) {
