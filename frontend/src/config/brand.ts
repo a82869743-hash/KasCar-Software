@@ -5,7 +5,7 @@
  * and replace these values everywhere, without a rebuild.
  */
 export const BRAND = {
-  name: 'Your Garage Name',
+  name: 'KasCar',
   city: 'Your City',
   address: 'Shop Address, Area, City, State - 000000',
   phone: '9000000000',

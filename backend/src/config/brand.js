@@ -4,7 +4,7 @@
  * on every save (utils/brand.js), so routes that use BRAND see the live values.
  */
 module.exports = {
-  name: 'Your Garage Name',
+  name: 'KasCar',
   city: 'Your City',
   address: 'Shop Address, Area, City, State - 000000',
   phone: '9000000000',

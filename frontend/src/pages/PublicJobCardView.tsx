@@ -277,7 +277,7 @@ export default function PublicJobCardView() {
                       <div className={`w-[2px] absolute top-8 bottom-[-8px] transition-all duration-300 ${
                         isActive ? 'bg-emerald-500' : 'bg-slate-800'
                       }`} style={{
-                        backgroundImage: isCurrent ? 'linear-gradient(to bottom, #BF6E43 30%, rgba(30,41,59,0.3) 70%)' : undefined
+                        backgroundImage: isCurrent ? 'linear-gradient(to bottom, #F97316 30%, rgba(30,41,59,0.3) 70%)' : undefined
                       }} />
                     )}
                   </div>

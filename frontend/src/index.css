@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap');
 
 @tailwind base;
@@ -10,24 +10,24 @@
 /* ═══════════════════════════════════════════════════════════════ */
 @layer base {
   :root {
-    --gradient-blue: linear-gradient(135deg, #A85631 0%, #CF8D63 100%);
-    --gradient-cyan: linear-gradient(135deg, #A85631 0%, #DFB393 100%);
+    --gradient-blue: linear-gradient(135deg, #EA580C 0%, #FB923C 100%);
+    --gradient-cyan: linear-gradient(135deg, #EA580C 0%, #FDBA74 100%);
     --gradient-purple: linear-gradient(135deg, #7C3AED 0%, #A78BFA 100%);
     --gradient-green: linear-gradient(135deg, #059669 0%, #34D399 100%);
-    --gradient-orange: linear-gradient(135deg, #A85631 0%, #CF8D63 100%);
+    --gradient-orange: linear-gradient(135deg, #EA580C 0%, #FB923C 100%);
     --gradient-glass: linear-gradient(135deg, rgba(255,255,255,0.9), rgba(255,255,255,0.7));
-    --shadow-primary: 0 8px 24px rgba(168, 86, 49, 0.15);
+    --shadow-primary: 0 8px 24px rgba(234, 88, 12, 0.15);
 
-    --bg-background: #F5F5F5;
-    --bg-surface: #FAFAFA;
+    --bg-background: #F5EFE6;
+    --bg-surface: #FAF6EF;
     --bg-surface-card: #FFFFFF;
-    --bg-surface-hover: #F1F5F9;
-    --bg-surface-muted: #E2E8F0;
+    --bg-surface-hover: #EFE7DA;
+    --bg-surface-muted: #E3D8C6;
     --bg-surface-elevated: #FFFFFF;
 
-    --text-on-surface: #0F172A;
-    --text-on-surface-variant: #64748B;
-    --text-on-surface-muted: #94A3B8;
+    --text-on-surface: #1A1A1A;
+    --text-on-surface-variant: #6B6155;
+    --text-on-surface-muted: #A0958A;
   }
 
   .dark {
@@ -41,7 +41,7 @@
     --bg-surface-muted: #E2E8F0;
     --bg-surface-elevated: #FFFFFF;
 
-    --text-on-surface: #0F172A;
+    --text-on-surface: #1A1A1A;
     --text-on-surface-variant: #475569;
     --text-on-surface-muted: #64748B;
   }
@@ -81,11 +81,11 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(168, 86, 49, 0.15);
+    background: rgba(234, 88, 12, 0.15);
     border-radius: 100px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(168, 86, 49, 0.3);
+    background: rgba(234, 88, 12, 0.3);
   }
 }
 
@@ -145,8 +145,8 @@
   }
 
   .metric-rfe { background: linear-gradient(135deg, #F59E0B 0%, #FBBF24 100%); }
-  .metric-estimate { background: linear-gradient(135deg, #A85631 0%, #CF8D63 100%); }
-  .metric-spares { background: linear-gradient(135deg, #A85631 0%, #CF8D63 100%); }
+  .metric-estimate { background: linear-gradient(135deg, #EA580C 0%, #FB923C 100%); }
+  .metric-spares { background: linear-gradient(135deg, #EA580C 0%, #FB923C 100%); }
   .metric-wip { background: linear-gradient(135deg, #7C3AED 0%, #A78BFA 100%); }
   .metric-ready { background: linear-gradient(135deg, #059669 0%, #34D399 100%); }
 
@@ -168,10 +168,10 @@
            shadow-button hover:shadow-button-hover transition-all duration-200
            active:scale-[0.97] disabled:opacity-60 disabled:cursor-not-allowed
            flex items-center gap-2 justify-center;
-    background-image: linear-gradient(135deg, #A85631 0%, #BF6E43 100%);
+    background-image: linear-gradient(135deg, #EA580C 0%, #F97316 100%);
   }
   .btn-primary:hover:not(:disabled) {
-    background-image: linear-gradient(135deg, #8C4428 0%, #CF8D63 100%);
+    background-image: linear-gradient(135deg, #C2410C 0%, #FB923C 100%);
   }
 
   .btn-secondary {
@@ -274,8 +274,20 @@
     @apply bg-primary-50 text-primary;
   }
   .sidebar-link.active {
-    @apply bg-primary text-white font-bold shadow-button;
-    background-image: linear-gradient(135deg, #A85631 0%, #BF6E43 100%);
+    @apply text-white font-bold;
+    background: rgba(249, 115, 22, 0.12);
+    box-shadow: inset 3px 0 0 #F97316;
+    border-radius: 0 0.75rem 0.75rem 0;
+  }
+  .sidebar-link.active .material-symbols-outlined {
+    color: #FB923C;
+  }
+
+  /* ─── Editorial headings: serif for page and card titles ─── */
+  h1, h2, h3,
+  h1.font-headline, h2.font-headline, h3.font-headline {
+    font-family: "Playfair Display", Georgia, serif;
+    letter-spacing: -0.01em;
   }
 
   /* ─── Search Bar ─── */
@@ -308,20 +320,20 @@
 @layer utilities {
   .text-gradient-blue {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, #A85631 0%, #CF8D63 100%);
+    background-image: linear-gradient(135deg, #EA580C 0%, #FB923C 100%);
   }
   .text-gradient-cyan {
     @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, #A85631 0%, #DFB393 100%);
+    background-image: linear-gradient(135deg, #EA580C 0%, #FDBA74 100%);
   }
   .bg-gradient-blue {
-    background-image: linear-gradient(135deg, #A85631 0%, #CF8D63 100%);
+    background-image: linear-gradient(135deg, #EA580C 0%, #FB923C 100%);
   }
   .bg-gradient-sidebar {
-    background-image: linear-gradient(180deg, #1C1917 0%, #292524 100%);
+    background-image: linear-gradient(180deg, #1A1A1A 0%, #141414 100%);
   }
   .border-gradient {
-    border-image: linear-gradient(135deg, #A85631, #CF8D63) 1;
+    border-image: linear-gradient(135deg, #EA580C, #FB923C) 1;
   }
   .hover-lift {
     @apply transition-all duration-300;
@@ -462,15 +474,15 @@
   @apply bg-white/5 text-neon-blue;
 }
 .dark .sidebar-link.active {
-  background-image: linear-gradient(135deg, #8C4428 0%, #CF8D63 100%);
+  background-image: linear-gradient(135deg, #C2410C 0%, #FB923C 100%);
   @apply shadow-[0_4px_14px_rgba(191,110,67,0.4)];
 }
 .dark .btn-primary {
-  background-image: linear-gradient(135deg, #A85631 0%, #BF6E43 100%);
+  background-image: linear-gradient(135deg, #EA580C 0%, #F97316 100%);
   @apply shadow-button;
 }
 .dark .btn-primary:hover:not(:disabled) {
-  background-image: linear-gradient(135deg, #8C4428 0%, #CF8D63 100%);
+  background-image: linear-gradient(135deg, #C2410C 0%, #FB923C 100%);
 }
 .dark .btn-ghost {
   @apply text-slate-600 hover:bg-slate-50 hover:text-primary;
@@ -494,10 +506,10 @@
 
 /* Dark mode scrollbar */
 .dark ::-webkit-scrollbar-thumb {
-  background: rgba(168, 86, 49, 0.15);
+  background: rgba(234, 88, 12, 0.15);
 }
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(168, 86, 49, 0.3);
+  background: rgba(234, 88, 12, 0.3);
 }
 
 

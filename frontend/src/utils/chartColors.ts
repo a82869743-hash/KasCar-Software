@@ -6,7 +6,7 @@ export function useChartColors() {
   const { theme } = useTheme();
   const dark = theme === 'dark';
   return {
-    thisYear: dark ? '#c96a3d' : '#A85631',
+    thisYear: dark ? '#c96a3d' : '#EA580C',
     lastYear: dark ? '#338ced' : '#257de0',
     grid: dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
     axis: dark ? '#9c9c9c' : '#666666',
