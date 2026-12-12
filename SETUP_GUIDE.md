@@ -11,13 +11,15 @@ Colour theme: **copper, charcoal and white**.
 | `GarageGMS_database.sql` | Empty database: all 75 tables, the 3 user roles, a list of car makes/models, and one admin login |
 | `GarageGMS_source.zip` | Full source code, used to rebrand and rebuild |
 
+To make these files again after a change, run `bash scripts/pack.sh` in the source folder. It builds the website and writes all four files to `deployment/`.
+
 ## First login
 - Username: **admin**
 - Password: **56jBHu7I**
 
 Change it right after the first login. Passwords must be at least 6 characters. After 10 wrong passwords, that login is blocked for 15 minutes from that device.
 
-Every login role needs its permissions set in Super Admin → Roles. A role with no permissions row gets no access. Logins made from the Staff screen use the **staff** role, which starts with job cards, customers and leads only. "Edit Job Cards" controls changing a job's details and services and deleting it; without it (cashier by default) the job card is view-only, but payments, invoices and delivery still work.
+Every login role needs its permissions set in Super Admin → Roles. A role with no permissions row gets no access. On the Staff screen, pick the **Login role** for each login; if you leave it, it is guessed from the job title (cashier, advisor, technician, otherwise **staff**, which starts with job cards, customers and leads only). "Edit Job Cards" controls changing a job's details and services and deleting it; without it (cashier by default) the job card is view-only, but payments, invoices and delivery still work.
 
 ## Step 1: Database (cPanel → MySQL Databases)
 1. Create a new database and a user, then give the user ALL PRIVILEGES on it.
@@ -115,6 +117,9 @@ Exports (needs **Access Performance Reports**) now also has **Expenses**, **Payr
 7. **IGST:** set your **State code** in Super Admin. A customer whose state code (or GSTIN) is from another state gets IGST on the printed bill instead of CGST + SGST.
 8. **Staff logins:** on the Staff page, **Login role** chooses what the login can do. Leaving it as is keeps the current role; changing the job title no longer changes the login.
 9. **Reminders on cPanel:** cPanel sleeps the app when no one uses it. Service reminders due in the last 7 days, and the daily stock and enquiry messages, are sent as soon as anyone opens the software.
+10. **Staying signed in:** a login lasts 3 hours from the last use. While someone keeps working it renews by itself, up to 12 hours after signing in. 5 minutes before an idle sign-out a warning shows; clicking anywhere keeps them in.
+11. **Backups:** once a day the software saves a full database backup in `backend/backups` (the last 14 are kept). These stay on the same server, so also download one each week (Exports → **SQL backup**) and turn on cPanel's own backups (cPanel → Backup or JetBackup) if your host offers them. To restore: `node restore_backup.js <file> --yes` in the backend folder.
+12. **Video size:** the walk-around video can be up to 80 MB (about 1 minute on most phones). If uploads fail on your host with "too big", ask the host to allow uploads of at least 100 MB (Apache `LimitRequestBody`, or ModSecurity's request body limit), or record shorter videos.
 
 ## Step 5: Your details, prices and printed terms (no rebuild needed)
 Everything here is typed into the app as admin. It shows on printed job cards, estimates and invoices, the sidebar, the login page and WhatsApp / SMS messages as soon as you save. Open pages pick it up after a refresh.

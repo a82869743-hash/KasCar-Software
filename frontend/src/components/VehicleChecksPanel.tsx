@@ -5,6 +5,7 @@ import { showToast } from './shared/Toast';
 import { uploadUrl } from '../utils/serverUrl';
 import { useAuth } from '../context/AuthContext';
 import { compressImage, pickRecorderType, MAX_VIDEO_MB, fileSizeMb } from '../utils/mediaCapture';
+import { apiError } from '../utils/apiError';
 
 // ─── Types (mirror backend/src/utils/vehicleChecks.js) ───
 type Stage = 'arrival' | 'job_open' | 'job_close' | 'handover';
@@ -48,8 +49,7 @@ const TICK_OPTIONS = [
 ];
 const ANSWER_TEXT: Record<string, string> = { ok: 'OK', damaged: 'Damaged', missing: 'Missing', na: 'N/A', done: 'Done' };
 
-const errText = (err: unknown, fallback: string) =>
-  (err as { response?: { data?: { error?: string } } })?.response?.data?.error || fallback;
+const errText = (err: unknown, fallback: string) => apiError(err, fallback);
 
 const fmtTime = (s: string | null) => (s ? new Date(s.replace(' ', 'T')).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 

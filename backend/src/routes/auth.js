@@ -4,6 +4,9 @@ const jwt = require('jsonwebtoken');
 const db = require('../config/db');
 const auth = require('../middleware/auth');
 
+const TOKEN_LIFE = '3h';
+const MAX_SESSION_S = 12 * 60 * 60;
+
 const router = express.Router();
 
 const { getPermissions, clearPermissionCache, PERM_KEYS } = require('../middleware/permissions');
@@ -71,9 +74,9 @@ router.post('/login', async (req, res) => {
     failures.delete(key);
 
     const token = jwt.sign(
-      { id: user.id, username: user.username, role: user.role || 'staff' },
+      { id: user.id, username: user.username, role: user.role || 'staff', sess: Math.floor(Date.now() / 1000) },
       process.env.JWT_SECRET,
-      { expiresIn: '3h' }
+      { expiresIn: TOKEN_LIFE }
     );
 
     const perms = await getRolePermissions(user.role || 'staff');
@@ -92,6 +95,20 @@ router.post('/login', async (req, res) => {
     console.error('Login error:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
+});
+
+// POST /api/auth/refresh — while someone keeps working, their login keeps going: a fresh
+// 3-hour token, up to 12 hours after they signed in. After that they sign in again.
+router.post('/refresh', auth, (req, res) => {
+  const now = Math.floor(Date.now() / 1000);
+  const sess = Number(req.user.sess) || Number(req.user.iat) || now;
+  if (now - sess > MAX_SESSION_S) return res.status(401).json({ error: 'Please sign in again' });
+  const token = jwt.sign(
+    { id: req.user.id, username: req.user.username, role: req.user.role, sess },
+    process.env.JWT_SECRET,
+    { expiresIn: TOKEN_LIFE }
+  );
+  res.json({ token });
 });
 
 // GET /api/auth/me

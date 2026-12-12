@@ -16,7 +16,6 @@ import InvoiceTemplate from './pages/InvoiceTemplate';
 import Staff from './pages/Staff';
 import StaffLedger from './pages/StaffLedger';
 import Attendance from './pages/Attendance';
-import Salary from './pages/Salary';
 import RecycleBin from './pages/RecycleBin';
 import ProductSell from './pages/ProductSell';
 import PartsSales from './pages/PartsSales';
@@ -135,7 +134,6 @@ export default function App() {
             <Route path="/staff-ledger" element={<StaffLedger />} />
             <Route path="/attendance" element={<Attendance />} />
             <Route path="/salary" element={<Payroll />} />
-            <Route path="/salary/old" element={<Salary />} />
             <Route path="/expenses" element={<Expenses />} />
             <Route path="/vendors" element={<Vendors />} />
             <Route path="/leads" element={<Leads />} />
@@ -145,8 +143,6 @@ export default function App() {
             <Route path="/cash-ledger" element={<CashLedger />} />
             <Route path="/accounts" element={<Accounts />} />
             <Route path="/daily-report" element={<DailyReport />} />
-            <Route path="/daily report" element={<DailyReport />} />
-            <Route path="/daily%20report" element={<DailyReport />} />
             <Route path="/parts-sales" element={<PartsSales />} />
             <Route path="/parts" element={<Parts />} />
             <Route path="/exports" element={<Exports />} />

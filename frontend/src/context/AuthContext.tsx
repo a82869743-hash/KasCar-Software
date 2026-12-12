@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
 import type { Permissions } from '../utils/permissions';
 import api from '../api/axios';
+import { showToast } from '../components/shared/Toast';
 
 interface User {
   id: number;
@@ -51,25 +52,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, []);
 
+  // The login lasts 3 hours from the last token. While the user keeps working, the token is
+  // renewed (up to 12 hours after signing in); 5 minutes before an idle logout a warning shows.
   useEffect(() => {
     if (!token) return;
-    const savedLoginTime = localStorage.getItem('gms_login_time');
-    if (!savedLoginTime) return;
+    const LIFE = 3 * 60 * 60 * 1000;
+    const RENEW_AFTER = 30 * 60 * 1000;
+    const WARN_BEFORE = 5 * 60 * 1000;
+    const issued = () => parseInt(localStorage.getItem('gms_login_time') || '0', 10) || Date.now();
 
-    const elapsed = Date.now() - parseInt(savedLoginTime, 10);
-    const threeHours = 3 * 60 * 60 * 1000;
-    const remaining = threeHours - elapsed;
-
+    const remaining = LIFE - (Date.now() - issued());
     if (remaining <= 0) {
       logout();
       return;
     }
 
-    const timer = setTimeout(() => {
-      logout();
-    }, remaining);
+    let renewing = false;
+    const onActivity = () => {
+      if (renewing || Date.now() - issued() < RENEW_AFTER) return;
+      renewing = true;
+      api.post('/auth/refresh').then((res) => {
+        if (!res.data?.token) return;
+        localStorage.setItem('gms_token', res.data.token);
+        localStorage.setItem('gms_login_time', String(Date.now()));
+        setToken(res.data.token);
+      }).catch(() => {}).finally(() => { renewing = false; });
+    };
+    const events = ['click', 'keydown', 'touchstart'] as const;
+    events.forEach((e) => window.addEventListener(e, onActivity, { passive: true }));
 
-    return () => clearTimeout(timer);
+    const warnTimer = setTimeout(
+      () => showToast('You will be signed out in 5 minutes. Click anywhere to stay signed in.', 'warning'),
+      Math.max(0, remaining - WARN_BEFORE));
+    const timer = setTimeout(() => logout(), remaining);
+
+    return () => {
+      events.forEach((e) => window.removeEventListener(e, onActivity));
+      clearTimeout(timer);
+      clearTimeout(warnTimer);
+    };
   }, [token]);
 
   const login = (newToken: string, newUser: User) => {

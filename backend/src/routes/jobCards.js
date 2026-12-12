@@ -2642,6 +2642,9 @@ router.get('/:id/media', async (req, res) => {
 // POST /api/job-cards/:id/media — Upload media file
 router.post('/:id/media', (req, res, next) => {
   uploadMedia.single('media')(req, res, (err) => {
+    if (err && err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ error: 'This file is bigger than 80 MB. Record a shorter video (about 1 minute) and try again.' });
+    }
     if (err) {
       console.error('Multer error:', err);
       return res.status(500).json({ error: 'File upload failed: ' + err.message });

@@ -190,5 +190,9 @@ app.listen(PORT, () => {
   require('./utils/stockAlerts').startStockAlerts();
   require('./utils/leadAlerts').startLeadAlerts();
   require('./utils/reminderSender').startReminderSender();
+  // Daily database backup (checked hourly; runs once a day)
+  const backupNow = () => require('./utils/autoBackup').dailyBackup().catch((e) => console.error('[backup]', e.message));
+  setTimeout(backupNow, 2 * 60 * 1000).unref();
+  setInterval(backupNow, 60 * 60 * 1000).unref();
 });
 // Nodemon trigger comment

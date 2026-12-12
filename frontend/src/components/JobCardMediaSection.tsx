@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import api from '../api/axios';
 import { showToast } from './shared/Toast';
 import { uploadUrl } from '../utils/serverUrl';
+import { apiError } from '../utils/apiError';
 
 interface MediaItem {
   id: number;
@@ -57,6 +58,7 @@ export default function JobCardMediaSection({ jobCardId }: Props) {
 
     setUploading(true);
     let successCount = 0;
+    let lastError = '';
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -71,15 +73,15 @@ export default function JobCardMediaSection({ jobCardId }: Props) {
         successCount++;
       } catch (err) {
         console.error('Upload failed:', file.name, err);
+        lastError = `${file.name}: ${apiError(err, 'upload failed')}`;
       }
     }
 
     if (successCount > 0) {
       showToast(`${successCount} file${successCount > 1 ? 's' : ''} uploaded`, 'success');
       fetchMedia();
-    } else {
-      showToast('Upload failed', 'error');
     }
+    if (lastError) showToast(lastError, 'error');
 
     setUploading(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
