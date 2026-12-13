@@ -1,6 +1,7 @@
 const BRAND = require('../config/brand');
 const express = require('express');
 const db = require('../config/db');
+const { isInterState } = require('../utils/taxPlace');
 
 const router = express.Router();
 // ── NO AUTH MIDDLEWARE — This is a PUBLIC route ──
@@ -12,7 +13,6 @@ const router = express.Router();
 router.get('/brand', (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.json({ data: require('../utils/brand').publicBrand() });
-const { isInterState } = require('../utils/taxPlace');
 });
 
 // ═══════════════════════════════════════════════════════════════
