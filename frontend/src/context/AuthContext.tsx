@@ -52,6 +52,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false);
   }, []);
 
+  const logout = () => {
+    localStorage.removeItem('gms_token');
+    localStorage.removeItem('gms_user');
+    localStorage.removeItem('gms_login_time');
+    setToken(null);
+    setUser(null);
+  };
+
   // The login lasts 3 hours from the last token. While the user keeps working, the token is
   // renewed (up to 12 hours after signing in); 5 minutes before an idle logout a warning shows.
   useEffect(() => {
@@ -99,14 +107,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.setItem('gms_login_time', String(Date.now()));
     setToken(newToken);
     setUser(newUser);
-  };
-
-  const logout = () => {
-    localStorage.removeItem('gms_token');
-    localStorage.removeItem('gms_user');
-    localStorage.removeItem('gms_login_time');
-    setToken(null);
-    setUser(null);
   };
 
   if (loading) return null;

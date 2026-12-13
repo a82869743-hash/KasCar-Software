@@ -142,8 +142,23 @@ async function buildMessage(event, job, s) {
   return { enabled: t.enabled, text: fill(t.template, vars) };
 }
 
+// Automatic sends in progress (job|event): two saves at the same moment must not both send
+const inFlight = new Set();
+
 /** Send the message for one event, once per job card. Returns a short result object. */
-async function sendJobEvent(jobId, event, { userId = null, force = false } = {}) {
+async function sendJobEvent(jobId, event, opts = {}) {
+  if (opts.force) return sendJobEventNow(jobId, event, opts);
+  const key = `${jobId}|${event}`;
+  if (inFlight.has(key)) return { skipped: 'already sending' };
+  inFlight.add(key);
+  try {
+    return await sendJobEventNow(jobId, event, opts);
+  } finally {
+    inFlight.delete(key);
+  }
+}
+
+async function sendJobEventNow(jobId, event, { userId = null, force = false } = {}) {
   try {
     if (!EVENTS[event]) return { skipped: 'unknown event' };
     // Only automatic with the WhatsApp agent; without it the old MSG91 / manual flow is unchanged

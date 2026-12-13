@@ -1169,7 +1169,7 @@ export default function JobCardNew() {
         value={obj[field] || ''}
         onChange={(e) => setter(field, e.target.value)}
         onBlur={(e) => {
-          opts?.onBlur && opts.onBlur(e.target.value);
+          opts?.onBlur?.(e.target.value);
           recordSuggestion(field, e.target.value);
         }}
         placeholder={opts?.placeholder || ''}
