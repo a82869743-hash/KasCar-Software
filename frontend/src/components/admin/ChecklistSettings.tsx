@@ -7,18 +7,20 @@ type ListKey = 'arrival' | 'job_open' | 'job_close' | 'handover' | 'belongings';
 interface Item { id?: number; label: string; group_name: string }
 
 const LISTS: { key: ListKey; title: string; help: string; grouped: boolean }[] = [
-  { key: 'arrival', title: 'Arrival check', help: 'Condition of the car when it comes in. Each item: OK / Damaged / Missing / N/A.', grouped: true },
+  { key: 'arrival', title: 'Pre-inspection', help: 'Vehicle receiving, before the job starts. Each item is ticked OK / Issue / N/A and can have photos and videos. The report goes to the customer on WhatsApp.', grouped: true },
   { key: 'job_open', title: 'Job opening checklist', help: 'Done when the job is opened, before work starts.', grouped: false },
   { key: 'job_close', title: 'Job closing checklist', help: 'Must be done before the job can be marked Ready.', grouped: false },
-  { key: 'handover', title: 'Handover check', help: 'Condition when the car leaves. Keep the same item names as the arrival check so the two can be compared.', grouped: true },
+  { key: 'handover', title: 'Post-inspection', help: 'Before delivery and the bill. Each item is ticked OK / Issue / N/A (an issue needs a note) and can have photos and videos. The report goes to the customer for final approval.', grouped: true },
   { key: 'belongings', title: 'Belongings suggestions', help: 'Quick buttons for the belongings list. Staff can still type anything else.', grouped: false },
 ];
 
 const RULES: { key: string; label: string; help: string }[] = [
-  { key: 'chk_req_start', label: 'Before work starts', help: 'Arrival check, job opening checklist, 4 photos (+ video) and the belongings list.' },
+  { key: 'chk_req_start', label: 'Before work starts', help: 'Pre-inspection, job opening checklist, 4 photos (+ video) and the belongings list.' },
   { key: 'chk_require_video', label: 'Walk-around video is required', help: 'Turn off to need only the 4 photos.' },
   { key: 'chk_req_close', label: 'Before Ready', help: 'Job closing checklist.' },
-  { key: 'chk_req_handover', label: 'Before the car leaves (Delivered / invoice)', help: 'Handover check, and every belonging ticked as handed back.' },
+  { key: 'chk_req_handover', label: 'Before the car leaves (Delivered / invoice)', help: 'Post-inspection, and every belonging ticked as handed back.' },
+  { key: 'chk_require_after_photos', label: '4 after-service photos are required', help: 'Front, back, left and right photos at the post-inspection.' },
+  { key: 'chk_require_post_approval', label: "Customer's final approval is required", help: 'The customer approves the post-inspection report (on the WhatsApp link, or the counter marks it) before Delivered / invoice.' },
   { key: 'chk_quick_jobs', label: 'Also for quick (wash) job cards', help: 'Off: quick job cards can skip the checks.' },
 ];
 

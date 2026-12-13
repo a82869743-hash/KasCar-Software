@@ -26,6 +26,7 @@ import Parts from './pages/Parts';
 import Exports from './pages/Exports';
 import PublicJobCardView from './pages/PublicJobCardView';
 import PublicDocView from './pages/PublicDocView';
+import PublicInspectionReport from './pages/PublicInspectionReport';
 import AdvanceBookings from './pages/AdvanceBookings';
 import CustomerPayments from './pages/CustomerPayments';
 import DataImport from './pages/DataImport';
@@ -96,6 +97,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/track/:token" element={<PublicJobCardView />} />
           <Route path="/view/:token" element={<PublicDocView />} />
+          <Route path="/inspection/:token/:which" element={<PublicInspectionReport />} />
           {/* Staff attendance link (own PIN login, opened on staff phones) */}
           <Route path="/attend" element={<StaffAttend />} />
 

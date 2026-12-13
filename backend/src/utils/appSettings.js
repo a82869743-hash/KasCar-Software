@@ -28,11 +28,13 @@ const DEFAULTS = {
   book_cash_opening: '0',
   book_bank_opening: '0',
   // Vehicle checks (jobs opened after Phase 2)
-  chk_req_start: 'true', // arrival check, job opening check, 4 photos + video and belongings before work starts
+  chk_req_start: 'true', // pre-inspection, job opening check, 4 photos + video and belongings before work starts
   chk_req_close: 'true', // closing check before Ready / Delivered / invoice
-  chk_req_handover: 'true', // handover check and belongings returned before Delivered / invoice
+  chk_req_handover: 'true', // post-inspection and belongings returned before Delivered / invoice
   chk_quick_jobs: 'false', // apply the rules to quick (wash) job cards too
   chk_require_video: 'true',
+  chk_require_after_photos: 'true', // post-inspection needs the 4 after-service photos
+  chk_require_post_approval: 'false', // customer must approve the post-inspection report before Delivered / invoice
   // Inventory
   inv_alert_enabled: 'false', // daily WhatsApp list of low-stock parts
   inv_alert_mobile: '',

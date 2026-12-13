@@ -13,14 +13,24 @@ interface Answer { item_id: number; group: string; label: string; answer: string
 interface Template { id: number; stage: string; group_name: string | null; label: string }
 interface Shot { id: number; media_type: 'image' | 'video'; stage: string; slot: string; file_path: string }
 interface Belonging { id: number; item: string; qty: number; note: string | null; is_returned: number }
-interface Checklist { answers: Answer[]; note: string | null; complete: boolean; completed_at: string | null }
+interface Checklist {
+  answers: Answer[]; note: string | null; complete: boolean; completed_at: string | null;
+  approved_at: string | null; approved_via: string | null;
+}
+interface ReportState { ready: boolean; sent: { status: string; error: string | null; at: string } | null }
 interface ChecksData {
-  job: { id: number; status: string; is_quick_job: number; belongings_saved_at: string | null; belongings_confirmed_at: string | null; belongings_confirmed_via: string | null; public_token: string | null };
+  job: {
+    id: number; status: string; is_quick_job: number; belongings_saved_at: string | null; belongings_confirmed_at: string | null;
+    belongings_confirmed_via: string | null; public_token: string | null; reg_no: string | null; car_name: string | null;
+    odometer: number | string | null; fuel_level: string | null;
+  };
   applies: boolean;
   enforced: boolean;
   waived: { at: string; reason: string } | null;
   checklists: Record<Stage, Checklist>;
   shots: { arrival: Record<string, Shot | null>; handover: Record<string, Shot | null> };
+  item_media: { arrival: Record<string, Shot[]>; handover: Record<string, Shot[]> };
+  reports: { pre: ReportState; post: ReportState };
   belongings: Belonging[];
   new_damage: { label: string; group: string; answer: string; note: string | null }[];
   missing: { start: string[]; close: string[]; handover: string[] };
@@ -37,17 +47,18 @@ const PHOTO_SLOTS = [
   { key: 'right', label: 'Right side' },
 ];
 
+// Inspections are ticked: ✓ OK / Issue / N/A ('missing' only appears on jobs checked before)
 const CONDITION_OPTIONS = [
-  { key: 'ok', label: 'OK', cls: 'bg-emerald-600 text-white border-emerald-600' },
-  { key: 'damaged', label: 'Damaged', cls: 'bg-amber-500 text-white border-amber-500' },
-  { key: 'missing', label: 'Missing', cls: 'bg-red-600 text-white border-red-600' },
-  { key: 'na', label: 'N/A', cls: 'bg-slate-500 text-white border-slate-500' },
+  { key: 'ok', label: 'OK', icon: 'check', cls: 'bg-emerald-600 text-white border-emerald-600' },
+  { key: 'damaged', label: 'Issue', icon: 'priority_high', cls: 'bg-amber-500 text-white border-amber-500' },
+  { key: 'na', label: 'N/A', icon: '', cls: 'bg-slate-500 text-white border-slate-500' },
 ];
 const TICK_OPTIONS = [
-  { key: 'done', label: 'Done', cls: 'bg-emerald-600 text-white border-emerald-600' },
-  { key: 'na', label: 'N/A', cls: 'bg-slate-500 text-white border-slate-500' },
+  { key: 'done', label: 'Done', icon: 'check', cls: 'bg-emerald-600 text-white border-emerald-600' },
+  { key: 'na', label: 'N/A', icon: '', cls: 'bg-slate-500 text-white border-slate-500' },
 ];
-const ANSWER_TEXT: Record<string, string> = { ok: 'OK', damaged: 'Damaged', missing: 'Missing', na: 'N/A', done: 'Done' };
+const ANSWER_TEXT: Record<string, string> = { ok: 'OK', damaged: 'Issue', missing: 'Missing', na: 'N/A', done: 'Done' };
+const isIssue = (a?: string | null) => a === 'damaged' || a === 'missing';
 
 const errText = (err: unknown, fallback: string) => apiError(err, fallback);
 
@@ -85,9 +96,10 @@ function Section({ id, title, icon, done, badge, open, onToggle, children }: {
 }
 
 // ─── Checklist editor (condition or tick items) ───
-function ChecklistEditor({ jobId, stage, condition, templates, saved, compareWith, onSaved }: {
+function ChecklistEditor({ jobId, stage, condition, templates, saved, compareWith, onSaved, itemMedia, onMediaChanged }: {
   jobId: number; stage: Stage; condition: boolean; templates: Template[]; saved: Checklist;
   compareWith?: Answer[]; onSaved: (d: ChecksData) => void;
+  itemMedia?: Record<string, Shot[]>; onMediaChanged?: () => void;
 }) {
   // Items: today's list, plus answered items that were later removed from the list
   const items = useMemo(() => {
@@ -149,8 +161,9 @@ function ChecklistEditor({ jobId, stage, condition, templates, saved, compareWit
           {g.items.map((it) => {
             const a = answers[it.id];
             const prev = compareWith ? before.get(`${it.group}|${it.label}`) : undefined;
-            const worse = !!prev && prev.answer === 'ok' && (a?.answer === 'damaged' || a?.answer === 'missing');
-            const needNote = condition && (a?.answer === 'damaged' || a?.answer === 'missing');
+            const worse = !!prev && prev.answer === 'ok' && isIssue(a?.answer);
+            const needNote = condition && isIssue(a?.answer);
+            const noteRequired = needNote && stage === 'handover';
             return (
               <div key={it.id} className={`rounded-lg border px-3 py-2 ${worse ? 'border-red-300 bg-red-50 dark:bg-red-500/10' : 'border-black/5 dark:border-white/10'}`}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -162,21 +175,29 @@ function ChecklistEditor({ jobId, stage, condition, templates, saved, compareWit
                       </span>
                     )}
                   </span>
-                  <div className="flex gap-1">
-                    {options.map((o) => (
-                      <button key={o.key} type="button" onClick={() => set(it.id, { answer: a?.answer === o.key ? null : o.key })}
-                        className={`px-2.5 py-1 rounded-md border text-[11px] font-bold transition-colors ${a?.answer === o.key ? o.cls : 'border-black/10 dark:border-white/15 text-on-surface-variant hover:bg-surface-hover'}`}>
-                        {o.label}
-                      </button>
-                    ))}
+                  <div className="flex gap-1" role="group" aria-label={it.label}>
+                    {options.map((o) => {
+                      const on = a?.answer === o.key || (o.key === 'damaged' && a?.answer === 'missing');
+                      return (
+                        <button key={o.key} type="button" aria-pressed={on} onClick={() => set(it.id, { answer: on ? null : o.key })}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border text-[11px] font-bold transition-colors ${on ? o.cls : 'border-black/10 dark:border-white/15 text-on-surface-variant hover:bg-surface-hover'}`}>
+                          {o.icon && <span className="material-symbols-outlined text-[14px] leading-none">{o.icon}</span>}
+                          {o.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
                 {(needNote || a?.note) && (
                   <input value={a?.note || ''} onChange={(e) => set(it.id, { note: e.target.value })} maxLength={200}
-                    placeholder={worse ? 'New damage: write what happened (required)' : 'Where / what (e.g. scratch near the handle)'}
+                    placeholder={worse ? 'New damage: write what happened (required)' : noteRequired ? 'What is the issue? (required)' : 'Where / what (e.g. scratch near the handle)'}
                     className="input-field mt-2 !py-1.5 text-xs" />
                 )}
                 {worse && <p className="text-[11px] font-bold text-red-700 mt-1">Not seen at arrival</p>}
+                {itemMedia && onMediaChanged && (
+                  <ItemMedia jobId={jobId} itemId={it.id} stage={stage === 'handover' ? 'after' : 'before'}
+                    files={itemMedia[String(it.id)] || []} onChanged={onMediaChanged} />
+                )}
               </div>
             );
           })}
@@ -304,19 +325,23 @@ function VideoRecorder({ onDone, onClose }: { onDone: (file: File) => void; onCl
 }
 
 // ─── Photo / video tiles ───
-function ShotTile({ label, shot, video, busy, onPick, onRecord, compare }: {
-  label: string; shot: Shot | null; video?: boolean; busy: boolean; onPick: () => void; onRecord?: () => void; compare?: Shot | null;
+function ShotTile({ label, shot, video, busy, onPick, onRecord, compare, optional }: {
+  label: string; shot: Shot | null; video?: boolean; busy: boolean; onPick: () => void; onRecord?: () => void; compare?: Shot | null; optional?: boolean;
 }) {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
         <span className="text-[11px] font-bold text-on-surface">{label}</span>
-        {shot ? <span className="material-symbols-outlined text-[16px] text-emerald-600">check_circle</span> : <span className="text-[10px] text-on-surface-muted">needed</span>}
+        {shot ? <span className="material-symbols-outlined text-[16px] text-emerald-600">check_circle</span> : <span className="text-[10px] text-on-surface-muted">{optional ? 'optional' : 'needed'}</span>}
       </div>
       <div className={`grid ${compare !== undefined ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5`}>
         {compare !== undefined && (
           <div className="relative aspect-[4/3] rounded-lg overflow-hidden bg-surface-hover border border-black/5">
-            {compare ? <img src={uploadUrl(compare.file_path)} alt="" className="w-full h-full object-cover opacity-90" /> : <span className="absolute inset-0 flex items-center justify-center text-[10px] text-on-surface-muted">no arrival photo</span>}
+            {compare
+              ? compare.media_type === 'video'
+                ? <video src={uploadUrl(compare.file_path)} muted playsInline preload="metadata" className="w-full h-full object-cover opacity-90" />
+                : <img src={uploadUrl(compare.file_path)} alt="" className="w-full h-full object-cover opacity-90" />
+              : <span className="absolute inset-0 flex items-center justify-center text-[10px] text-on-surface-muted">no arrival photo</span>}
             <span className="absolute bottom-0 inset-x-0 bg-black/55 text-white text-[9px] font-bold px-1.5 py-0.5">Arrival</span>
           </div>
         )}
@@ -348,9 +373,9 @@ function ShotTile({ label, shot, video, busy, onPick, onRecord, compare }: {
   );
 }
 
-function ShotsGrid({ jobId, stage, shots, compare, requireVideo, onChanged }: {
+function ShotsGrid({ jobId, stage, shots, compare, requireVideo, requirePhotos = true, onChanged }: {
   jobId: number; stage: 'before' | 'after'; shots: Record<string, Shot | null>; compare?: Record<string, Shot | null>;
-  requireVideo: boolean; onChanged: () => void;
+  requireVideo: boolean; requirePhotos?: boolean; onChanged: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [target, setTarget] = useState<string | null>(null);
@@ -397,15 +422,197 @@ function ShotsGrid({ jobId, stage, shots, compare, requireVideo, onChanged }: {
       <div className={`grid gap-3 ${compare ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-2 md:grid-cols-5'}`}>
         {PHOTO_SLOTS.map((s) => (
           <ShotTile key={s.key} label={s.label} shot={shots[s.key]} busy={busySlot === s.key} onPick={() => pick(s.key)}
-            compare={compare ? compare[s.key] : undefined} />
+            compare={compare ? compare[s.key] : undefined} optional={!requirePhotos} />
         ))}
-        <ShotTile label={`Walk-around video${requireVideo || compare ? '' : ' (optional)'}`} shot={shots.walkaround} video busy={busySlot === 'walkaround'}
+        <ShotTile label="Walk-around video" optional={!requireVideo} shot={shots.walkaround} video busy={busySlot === 'walkaround'}
           onPick={() => pick('walkaround')} onRecord={() => setRecording(true)} compare={compare ? compare.walkaround : undefined} />
       </div>
       {recording && (
         <VideoRecorder onClose={() => setRecording(false)} onDone={(f) => { setRecording(false); upload('walkaround', f); }} />
       )}
     </>
+  );
+}
+
+// ─── Photos / videos on one inspection item (any number) ───
+function ItemMedia({ jobId, itemId, stage, files, onChanged }: {
+  jobId: number; itemId: number; stage: 'before' | 'after'; files: Shot[]; onChanged: () => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+
+  const pick = (kind: 'image' | 'video') => {
+    if (!inputRef.current) return;
+    inputRef.current.accept = kind === 'video' ? 'video/*' : 'image/*';
+    inputRef.current.value = '';
+    inputRef.current.click();
+  };
+  const upload = async (list: FileList | null) => {
+    if (!list?.length) return;
+    setBusy(true);
+    try {
+      for (const raw of Array.from(list)) {
+        const video = raw.type.startsWith('video/');
+        if (!video && !raw.type.startsWith('image/')) { showToast('Pick a photo or a video', 'error'); continue; }
+        if (video && raw.size > MAX_VIDEO_MB * 1024 * 1024) {
+          showToast(`Video is ${fileSizeMb(raw.size)} MB. Keep it under ${MAX_VIDEO_MB} MB (record a shorter clip).`, 'error');
+          continue;
+        }
+        const fd = new FormData();
+        fd.append('media', video ? raw : await compressImage(raw));
+        fd.append('stage', stage);
+        fd.append('slot', `item_${itemId}`);
+        await api.post(`/job-cards/${jobId}/media`, fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 300000 });
+      }
+      showToast('Saved', 'success');
+    } catch (err) {
+      showToast(errText(err, 'Upload failed'), 'error');
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
+  const remove = async (f: Shot) => {
+    if (!window.confirm('Delete this file?')) return;
+    try {
+      await api.delete(`/job-cards/${jobId}/media/${f.id}`);
+      onChanged();
+    } catch (err) {
+      showToast(errText(err, 'Could not delete'), 'error');
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+      <input ref={inputRef} type="file" multiple capture="environment" className="hidden" onChange={(e) => upload(e.target.files)} />
+      {files.map((f) => (
+        <div key={f.id} className="relative w-14 h-14 rounded-md overflow-hidden border border-black/10 dark:border-white/15 bg-surface-hover">
+          <a href={uploadUrl(f.file_path)} target="_blank" rel="noreferrer" className="block w-full h-full">
+            {f.media_type === 'video'
+              ? <video src={uploadUrl(f.file_path)} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+              : <img src={uploadUrl(f.file_path)} alt="" className="w-full h-full object-cover" />}
+            {f.media_type === 'video' && <span className="material-symbols-outlined absolute inset-0 m-auto w-fit h-fit text-white text-[20px] drop-shadow pointer-events-none">play_circle</span>}
+          </a>
+          <button type="button" onClick={() => remove(f)} aria-label="Delete file"
+            className="absolute top-0 right-0 bg-black/60 text-white rounded-bl-md leading-none p-0.5">
+            <span className="material-symbols-outlined text-[13px]">close</span>
+          </button>
+        </div>
+      ))}
+      <button type="button" disabled={busy} onClick={() => pick('image')}
+        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-dashed border-black/15 dark:border-white/20 text-[11px] font-semibold text-on-surface-variant hover:text-primary hover:border-primary/40">
+        <span className="material-symbols-outlined text-[15px]">{busy ? 'progress_activity' : 'add_a_photo'}</span>Photo
+      </button>
+      <button type="button" disabled={busy} onClick={() => pick('video')}
+        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-dashed border-black/15 dark:border-white/20 text-[11px] font-semibold text-on-surface-variant hover:text-primary hover:border-primary/40">
+        <span className="material-symbols-outlined text-[15px]">videocam</span>Video
+      </button>
+      {busy && <span className="text-[10px] text-on-surface-muted">Uploading…</span>}
+    </div>
+  );
+}
+
+// ─── Vehicle details at the top of the pre-inspection ───
+function VehicleStrip({ job }: { job: ChecksData['job'] }) {
+  const cells = [
+    { k: 'Vehicle', v: [job.reg_no, job.car_name].filter(Boolean).join(' · ') },
+    { k: 'Odometer', v: job.odometer ? `${Number(job.odometer).toLocaleString('en-IN')} km` : '' },
+    { k: 'Fuel', v: job.fuel_level || '' },
+  ];
+  const empty = cells.filter((c) => !c.v).map((c) => c.k.toLowerCase());
+  return (
+    <div className="rounded-lg bg-surface-hover/50 px-3 py-2">
+      <div className="flex flex-wrap gap-x-6 gap-y-1">
+        {cells.map((c) => (
+          <div key={c.k} className="text-xs">
+            <span className="text-on-surface-muted">{c.k}: </span>
+            <span className="font-bold text-on-surface">{c.v || '—'}</span>
+          </div>
+        ))}
+      </div>
+      {empty.length > 0 && <p className="text-[11px] text-amber-700 mt-1">Fill the {empty.join(' and ')} on the job card. They are printed on the report.</p>}
+    </div>
+  );
+}
+
+// ─── Report for the customer: status, WhatsApp send, approval ───
+function ReportBar({ data, which, missing, onSaved }: {
+  data: ChecksData; which: 'pre' | 'post'; missing: string[]; onSaved: (d: ChecksData) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const rep = data.reports[which];
+  const list = data.checklists[which === 'pre' ? 'arrival' : 'handover'];
+  const name = which === 'pre' ? 'Pre-inspection report' : 'Post-inspection report';
+  const link = data.job.public_token ? `/inspection/${data.job.public_token}/${which}` : '';
+
+  const send = async () => {
+    setBusy(true);
+    try {
+      const r = await api.post(`/vehicle-checks/job/${data.job.id}/report/${which}/send`);
+      showToast(r.data.message, 'success');
+    } catch (err) {
+      showToast(errText(err, 'Could not send'), 'error');
+    } finally {
+      setBusy(false);
+      api.get(`/vehicle-checks/job/${data.job.id}`).then((r) => onSaved(r.data)).catch(() => {});
+    }
+  };
+  const approve = async () => {
+    try {
+      const r = await api.post(`/vehicle-checks/job/${data.job.id}/report/${which}/approve`);
+      showToast(r.data.message, 'success');
+      onSaved(r.data.status);
+    } catch (err) {
+      showToast(errText(err, 'Could not save'), 'error');
+    }
+  };
+
+  const sent = rep.sent;
+  return (
+    <div className={`rounded-xl border p-3 space-y-2 ${rep.ready ? 'border-primary/30 bg-primary/5' : 'border-black/10 dark:border-white/10'}`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="material-symbols-outlined text-[20px] text-primary">description</span>
+        <span className="text-sm font-bold text-on-surface flex-1">{name} for the customer</span>
+        {link && (
+          <a href={link} target="_blank" rel="noreferrer" className="btn-secondary text-xs inline-flex items-center gap-1">
+            <span className="material-symbols-outlined text-[15px]">open_in_new</span>Open report
+          </a>
+        )}
+        {rep.ready && (
+          <button type="button" disabled={busy} onClick={send} className="btn-primary text-xs inline-flex items-center gap-1">
+            <span className="material-symbols-outlined text-[15px]">send</span>{sent && sent.status !== 'failed' ? 'Send again' : 'Send on WhatsApp'}
+          </button>
+        )}
+      </div>
+      {!rep.ready ? (
+        <p className="text-[11px] text-on-surface-variant">
+          Sent to the customer on WhatsApp automatically once finished. Still to do: {missing.join('; ') || '—'}
+        </p>
+      ) : (
+        <p className="text-[11px] text-on-surface-variant">
+          {sent
+            ? sent.status === 'failed'
+              ? <span className="text-red-700">WhatsApp send failed {fmtTime(sent.at)}{sent.error ? `: ${sent.error}` : ''}</span>
+              : <>Sent on WhatsApp {fmtTime(sent.at)}</>
+            : 'Not sent on WhatsApp yet (it goes automatically when the WhatsApp agent is running).'}
+        </p>
+      )}
+      {rep.ready && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {list.approved_at ? (
+            <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="material-symbols-outlined text-[16px]">verified</span>
+              {which === 'post' ? 'Final approval' : 'Approved'} by the customer {list.approved_via === 'link' ? 'on the report link' : 'at the counter'}, {fmtTime(list.approved_at)}
+            </span>
+          ) : (
+            <>
+              <span className="text-amber-700">Waiting for the customer's {which === 'post' ? 'final ' : ''}approval</span>
+              <button type="button" onClick={approve} className="font-bold text-primary">Customer approved in person</button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -536,8 +743,7 @@ function ReturnBelongings({ data, onSaved }: { data: ChecksData; onSaved: (d: Ch
 /** The first step that still needs work, opened when the panel loads. */
 function firstOpenStep(data: ChecksData): string {
   const shotsMissing = PHOTO_SLOTS.some((s) => !data.shots.arrival[s.key]) || (data.settings.chk_require_video === 'true' && !data.shots.arrival.walkaround);
-  if (shotsMissing) return 'photos';
-  if (!data.checklists.arrival.complete) return 'arrival';
+  if (shotsMissing || !data.checklists.arrival.complete) return 'arrival';
   if (!data.checklists.job_open.complete) return 'job_open';
   if (!data.job.belongings_saved_at) return 'belongings';
   if (data.all_missing.close.length) return 'job_close';
@@ -570,7 +776,19 @@ export default function VehicleChecksPanel({ jobId, refreshKey = 0 }: { jobId: n
   if (!data) return <div className="glass-card-solid p-6 mb-6 animate-pulse h-24" />;
 
   const toggle = (k: string) => setOpen((o) => (o === k ? '' : k));
-  const updated = (d: ChecksData) => setData((prev) => (prev ? { ...prev, ...d } : prev));
+  // Saves return the checks without the WhatsApp send state: keep the one already loaded
+  const updated = (d: ChecksData) => setData((prev) => {
+    if (!prev) return prev;
+    const reports = d.reports && {
+      pre: { ...d.reports.pre, sent: d.reports.pre.sent !== undefined ? d.reports.pre.sent : prev.reports.pre.sent },
+      post: { ...d.reports.post, sent: d.reports.post.sent !== undefined ? d.reports.post.sent : prev.reports.post.sent },
+    };
+    // A report that just became ready is sent on WhatsApp in the background: show the result
+    if (d.reports && ((d.reports.pre.ready && !prev.reports.pre.ready) || (d.reports.post.ready && !prev.reports.post.ready))) {
+      setTimeout(load, 2500);
+    }
+    return { ...prev, ...d, ...(reports ? { reports } : {}) };
+  });
   // An editor starts over only when its own saved data changes (not when a photo is added)
   const ckey = (st: Stage) => `${st}|${data.checklists[st].completed_at}|${data.checklists[st].note}|${JSON.stringify(data.checklists[st].answers)}`;
   const bkey = `b|${data.job.belongings_saved_at}|${data.belongings.map((b) => `${b.id}:${b.item}:${b.qty}:${b.note}`).join(',')}`;
@@ -602,6 +820,18 @@ export default function VehicleChecksPanel({ jobId, refreshKey = 0 }: { jobId: n
     }
   };
 
+  const reqAfter = data.settings.chk_require_after_photos !== 'false';
+  const preMissing = [
+    !data.checklists.arrival.complete && 'tick every item and press Mark as done',
+    PHOTO_SLOTS.some((p) => !data.shots.arrival[p.key]) && 'the 4 photos',
+    reqVideo && !data.shots.arrival.walkaround && 'walk-around video',
+    !data.job.belongings_saved_at && 'belongings list',
+  ].filter(Boolean) as string[];
+  const postMissing = [
+    !data.checklists.handover.complete && 'tick every item and press Mark as done',
+    reqAfter && PHOTO_SLOTS.some((p) => !data.shots.handover[p.key]) && 'the 4 after-service photos',
+  ].filter(Boolean) as string[];
+
   const countDone = (st: Stage) => data.checklists[st].answers.filter((a) => a.answer).length;
   const listBadge = (st: Stage) => (data.checklists[st].complete ? 'Done' : `${countDone(st)} / ${data.templates[st].length}`);
 
@@ -612,13 +842,13 @@ export default function VehicleChecksPanel({ jobId, refreshKey = 0 }: { jobId: n
           <span className="material-symbols-outlined text-primary">fact_check</span>
         </div>
         <div className="flex-1 min-w-[200px]">
-          <h3 className="text-base font-bold text-on-surface">Vehicle checks</h3>
+          <h3 className="text-base font-bold text-on-surface">Vehicle inspection & checks</h3>
           <p className="text-xs text-on-surface-variant">
             {data.waived
               ? `Skipped by admin: ${data.waived.reason}`
               : !data.applies
                 ? 'Optional for this job: it was opened before the checks were turned on, or it is a quick job.'
-                : 'Photos and checks are needed before work starts, before Ready, and before the car leaves.'}
+                : 'Pre-inspection before work starts, closing check before Ready, post-inspection before the bill and delivery. The customer gets each report on WhatsApp.'}
           </p>
         </div>
         {isAdmin && data.applies && (data.waived
@@ -632,19 +862,20 @@ export default function VehicleChecksPanel({ jobId, refreshKey = 0 }: { jobId: n
         <StepPill label="Before the car leaves" missing={m.handover} required={!optional && data.settings.chk_req_handover === 'true'} />
       </div>
 
-      <Section id="vc-photos" title="Arrival photos and walk-around video" icon="photo_camera" open={open === 'photos'} onToggle={() => toggle('photos')}
-        done={arrivalShotsDone >= arrivalShotsNeeded} badge={`${arrivalShotsDone} / ${arrivalShotsNeeded}`}>
-        <ShotsGrid jobId={jobId} stage="before" shots={data.shots.arrival} requireVideo={reqVideo} onChanged={load} />
-      </Section>
-
       <Section id="vc-arrival" title={data.labels.arrival} icon="directions_car" open={open === 'arrival'} onToggle={() => toggle('arrival')}
-        done={data.checklists.arrival.complete} badge={listBadge('arrival')}>
-        <ChecklistEditor key={ckey('arrival')} jobId={jobId} stage="arrival" condition templates={data.templates.arrival} saved={data.checklists.arrival} onSaved={updated} />
-      </Section>
-
-      <Section id="vc-open" title={data.labels.job_open} icon="assignment" open={open === 'job_open'} onToggle={() => toggle('job_open')}
-        done={data.checklists.job_open.complete} badge={listBadge('job_open')}>
-        <ChecklistEditor key={ckey('job_open')} jobId={jobId} stage="job_open" condition={false} templates={data.templates.job_open} saved={data.checklists.job_open} onSaved={updated} />
+        done={data.checklists.arrival.complete && arrivalShotsDone >= arrivalShotsNeeded}
+        badge={data.checklists.arrival.complete ? `Done · ${arrivalShotsDone}/${arrivalShotsNeeded} photos` : `${listBadge('arrival')} · ${arrivalShotsDone}/${arrivalShotsNeeded} photos`}>
+        <VehicleStrip job={data.job} />
+        <div className="space-y-2">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-muted">360° exterior photos and walk-around video</p>
+          <ShotsGrid jobId={jobId} stage="before" shots={data.shots.arrival} requireVideo={reqVideo} onChanged={load} />
+        </div>
+        <div className="space-y-2">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-muted">Tick each item · add photos or videos of anything worth noting</p>
+          <ChecklistEditor key={ckey('arrival')} jobId={jobId} stage="arrival" condition templates={data.templates.arrival} saved={data.checklists.arrival}
+            onSaved={updated} itemMedia={data.item_media.arrival} onMediaChanged={load} />
+        </div>
+        <ReportBar data={data} which="pre" missing={preMissing} onSaved={updated} />
       </Section>
 
       <Section id="vc-belongings" title="Belongings in the car" icon="backpack" open={open === 'belongings'} onToggle={() => toggle('belongings')}
@@ -652,21 +883,32 @@ export default function VehicleChecksPanel({ jobId, refreshKey = 0 }: { jobId: n
         <BelongingsEditor key={bkey} data={data} onSaved={updated} />
       </Section>
 
+      <Section id="vc-open" title={data.labels.job_open} icon="assignment" open={open === 'job_open'} onToggle={() => toggle('job_open')}
+        done={data.checklists.job_open.complete} badge={listBadge('job_open')}>
+        <ChecklistEditor key={ckey('job_open')} jobId={jobId} stage="job_open" condition={false} templates={data.templates.job_open} saved={data.checklists.job_open} onSaved={updated} />
+      </Section>
+
       <Section id="vc-close" title={data.labels.job_close} icon="build_circle" open={open === 'job_close'} onToggle={() => toggle('job_close')}
         done={data.checklists.job_close.complete} badge={listBadge('job_close')}>
         <ChecklistEditor key={ckey('job_close')} jobId={jobId} stage="job_close" condition={false} templates={data.templates.job_close} saved={data.checklists.job_close} onSaved={updated} />
       </Section>
 
-      <Section id="vc-handover" title="Handover: car out" icon="key" open={open === 'handover'} onToggle={() => toggle('handover')}
-        done={data.checklists.handover.complete && data.belongings.every((b) => b.is_returned)}
-        badge={data.checklists.handover.complete ? (data.new_damage.length ? `${data.new_damage.length} new damage` : 'Done') : listBadge('handover')}>
+      <Section id="vc-handover" title={data.labels.handover} icon="verified" open={open === 'handover'} onToggle={() => toggle('handover')}
+        done={data.checklists.handover.complete && data.all_missing.handover.length === 0}
+        badge={data.checklists.handover.complete ? (data.new_damage.length ? `${data.new_damage.length} issue${data.new_damage.length > 1 ? 's' : ''}` : 'Done') : listBadge('handover')}>
         <div className="space-y-2">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-muted">Photos now, next to the arrival photos (optional)</p>
-          <ShotsGrid jobId={jobId} stage="after" shots={data.shots.handover} compare={data.shots.arrival} requireVideo={false} onChanged={load} />
+          <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-muted">
+            360° after-service photos, next to the arrival photos{reqAfter ? '' : ' (optional)'}
+          </p>
+          <ShotsGrid jobId={jobId} stage="after" shots={data.shots.handover} compare={data.shots.arrival} requireVideo={false} requirePhotos={reqAfter} onChanged={load} />
         </div>
-        <ChecklistEditor key={ckey('handover')} jobId={jobId} stage="handover" condition templates={data.templates.handover} saved={data.checklists.handover}
-          compareWith={data.checklists.arrival.answers} onSaved={updated} />
+        <div className="space-y-2">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-muted">Tick each item before delivery · an issue needs a note</p>
+          <ChecklistEditor key={ckey('handover')} jobId={jobId} stage="handover" condition templates={data.templates.handover} saved={data.checklists.handover}
+            compareWith={data.checklists.arrival.answers} onSaved={updated} itemMedia={data.item_media.handover} onMediaChanged={load} />
+        </div>
         <ReturnBelongings data={data} onSaved={updated} />
+        <ReportBar data={data} which="post" missing={postMissing} onSaved={updated} />
       </Section>
 
       {waiving && (

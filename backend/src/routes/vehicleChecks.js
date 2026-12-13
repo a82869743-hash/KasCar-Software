@@ -7,6 +7,7 @@ const { requireAdmin } = require('../middleware/roles');
 const { requirePerm } = require('../middleware/permissions');
 const { getSettings, saveSettings } = require('../utils/appSettings');
 const vc = require('../utils/vehicleChecks');
+const reports = require('../utils/inspectionReport');
 
 const router = express.Router();
 router.use(auth);
@@ -96,6 +97,16 @@ router.get('/job/:id(\\d+)', async (req, res) => {
     const rows = await vc.templates();
     const templates = Object.fromEntries(vc.TEMPLATE_STAGES.map((s) => [s, rows.filter((r) => r.stage === s)]));
     const { settings, ...rest } = st;
+    // Latest WhatsApp send of each inspection report
+    const [sends] = await db.query(
+      `SELECT status AS event, dispatch_status, error_message, created_at FROM status_notifications
+       WHERE job_card_id = ? AND dispatch_type = 'whatsapp_agent' AND status IN (?) ORDER BY id`,
+      [st.job.id, Object.values(reports.EVENT)]
+    );
+    for (const [which, event] of Object.entries(reports.EVENT)) {
+      const last = sends.filter((x) => x.event === event).pop();
+      rest.reports[which].sent = last ? { status: last.dispatch_status, error: last.error_message, at: last.created_at } : null;
+    }
     res.json({ ...rest, settings, templates, labels: vc.STAGE_LABEL, slots: vc.SLOTS });
   } catch (err) { sendErr(res, err, 'GET /vehicle-checks/job'); }
 });
@@ -114,17 +125,23 @@ router.put('/job/:id(\\d+)/checklist/:stage', async (req, res) => {
     const wantComplete = !!req.body?.complete;
     if (wantComplete && !complete) throw fail(400, `Still to answer: ${unanswered.join(', ')}`);
     if (stage === 'handover' && wantComplete) {
-      const fresh = vc.newDamage(st.checklists.arrival.answers, answers).filter((d) => !d.note);
-      if (fresh.length) throw fail(400, `Write a note for new damage not seen at arrival: ${fresh.map((d) => d.label).join(', ')}`);
+      const noNote = answers.filter((a) => vc.ISSUE_ANSWERS.includes(a.answer) && !a.note);
+      if (noNote.length) throw fail(400, `Write what the issue is for: ${noNote.map((d) => d.label).join(', ')}`);
     }
     const note = String(req.body?.note || '').trim().slice(0, 500) || null;
+    // A changed inspection needs the customer's approval again
+    const before = st.checklists[stage];
+    const sig = (list, n) => JSON.stringify([list.map((a) => [a.item_id, a.answer, a.note || null]), n || null]);
+    const changed = sig(before.answers, before.note) !== sig(answers, note) || before.complete !== wantComplete;
     await db.query(
       `INSERT INTO job_checklists (job_card_id, stage, answers, note, is_complete, completed_by, completed_at, updated_by)
        VALUES (?, ?, ?, ?, ?, ?, ${wantComplete ? 'NOW()' : 'NULL'}, ?)
        ON DUPLICATE KEY UPDATE answers = VALUES(answers), note = VALUES(note), is_complete = VALUES(is_complete),
-         completed_by = VALUES(completed_by), completed_at = VALUES(completed_at), updated_by = VALUES(updated_by)`,
+         completed_by = VALUES(completed_by), completed_at = VALUES(completed_at), updated_by = VALUES(updated_by)
+         ${changed ? ', customer_approved_at = NULL, customer_approved_via = NULL' : ''}`,
       [id, stage, JSON.stringify(answers), note, wantComplete ? 1 : 0, wantComplete ? req.user.id : null, req.user.id]
     );
+    if (wantComplete) reports.queueReports(id, req.user.id);
     res.json({ message: wantComplete ? `${vc.STAGE_LABEL[stage]} done` : 'Saved', status: await vc.jobCheckStatus(id) });
   } catch (err) { sendErr(res, err, 'PUT /vehicle-checks/checklist'); }
 });
@@ -167,6 +184,7 @@ router.put('/job/:id(\\d+)/belongings', async (req, res) => {
       [id]
     );
     await conn.commit();
+    reports.queueReports(id, req.user.id);
     res.json({ message: 'Belongings saved', status: await vc.jobCheckStatus(id) });
   } catch (err) {
     await conn.rollback().catch(() => {});
@@ -197,6 +215,38 @@ router.post('/job/:id(\\d+)/belongings/returned', async (req, res) => {
     } else throw fail(400, 'Nothing selected');
     res.json({ message: 'Saved', status: await vc.jobCheckStatus(id) });
   } catch (err) { sendErr(res, err, 'POST /vehicle-checks/belongings/returned'); }
+});
+
+// ───── Inspection reports (pre = arrival, post = handover) ─────
+function reportWhich(req) {
+  const which = req.params.which;
+  if (!vc.REPORT_STAGE[which]) throw fail(400, 'Unknown report');
+  return which;
+}
+
+// The customer approved the report in person at the counter
+router.post('/job/:id(\\d+)/report/:which/approve', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const which = reportWhich(req);
+    const r = await reports.approve(id, which, 'counter');
+    if (r.error) throw fail(r.status, r.error);
+    res.json({ message: 'Marked as approved by the customer', status: await vc.jobCheckStatus(id) });
+  } catch (err) { sendErr(res, err, 'POST /vehicle-checks/report/approve'); }
+});
+
+// Send (or send again) the report on WhatsApp now
+router.post('/job/:id(\\d+)/report/:which/send', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const which = reportWhich(req);
+    const st = await loadJob(id);
+    if (!st.reports[which].ready) throw fail(400, `Finish the ${reports.TITLE[which].toLowerCase()} first`);
+    const { sendJobEvent } = require('../utils/jobMessages');
+    const r = await sendJobEvent(id, reports.EVENT[which], { userId: req.user.id, force: true });
+    if (r.sent) return res.json({ message: 'Report sent on WhatsApp' });
+    throw fail(502, `Could not send on WhatsApp: ${r.error || r.skipped || 'unknown error'}`);
+  } catch (err) { sendErr(res, err, 'POST /vehicle-checks/report/send'); }
 });
 
 // Admin can let a job skip the checks (e.g. towing, insurance surveyor job), with a reason

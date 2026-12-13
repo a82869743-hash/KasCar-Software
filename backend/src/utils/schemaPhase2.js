@@ -80,14 +80,8 @@ const TABLES = [
 ];
 
 const SEED = {
-  arrival: {
-    Body: ['Front bumper', 'Rear bumper', 'Bonnet', 'Roof', 'Boot / tailgate', 'Left side doors', 'Right side doors', 'Left fender', 'Right fender'],
-    'Glass & mirrors': ['Windscreen', 'Rear glass', 'Side mirrors', 'Window glasses'],
-    Lights: ['Headlights', 'Tail lights', 'Indicators', 'Fog lamps'],
-    Wheels: ['Tyres', 'Alloys / wheel caps', 'Spare wheel'],
-    Interior: ['Seats', 'Dashboard', 'Floor mats', 'Roof lining'],
-    Working: ['AC', 'Music system', 'Power windows', 'Horn', 'Warning lights on dashboard'],
-  },
+  arrival: require('./inspectionItems').PRE,
+  handover: require('./inspectionItems').POST,
   job_open: {
     '': ['Customer concerns written down', 'Estimate explained to customer', 'Customer approved the estimate', 'Delivery time told to customer',
       'Fuel level and odometer noted', 'Seat, steering and floor covers put on', 'Valuables shown to customer or handed over'],
@@ -101,8 +95,6 @@ const SEED = {
       'Sunglasses', 'Car perfume', 'Seat covers', 'Key fob / extra key', 'Parking card / FASTag'],
   },
 };
-// The handover check uses the same condition items as arrival, so the two can be compared line by line
-SEED.handover = SEED.arrival;
 
 async function seedChecklists() {
   const [[n]] = await db.query('SELECT COUNT(*) n FROM checklist_items');

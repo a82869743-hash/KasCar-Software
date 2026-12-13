@@ -167,6 +167,44 @@ router.post('/job-card/:token/confirm-belongings', async (req, res) => {
 });
 
 // ═══════════════════════════════════════════════════════════════
+// GET /api/public/inspection/:token/:which — pre / post inspection report (no auth)
+// POST /api/public/inspection/:token/:which/approve — the customer approves it
+// ═══════════════════════════════════════════════════════════════
+async function jobByToken(token) {
+  if (!token || token.length < 10) return null;
+  const [[job]] = await db.query('SELECT id, status FROM job_cards WHERE public_token = ? AND (is_deleted = 0 OR is_deleted IS NULL)', [token]);
+  return job || null;
+}
+
+router.get('/inspection/:token/:which(pre|post)', async (req, res) => {
+  try {
+    const job = await jobByToken(req.params.token);
+    if (!job) return res.status(404).json({ error: 'Report not found' });
+    const report = await require('../utils/inspectionReport').buildReport(job.id, req.params.which);
+    if (!report) return res.status(404).json({ error: 'Report not found' });
+    res.set('Cache-Control', 'no-store');
+    res.json({ data: report });
+  } catch (err) {
+    console.error('GET /public/inspection error:', err);
+    res.status(500).json({ error: 'Could not load the report' });
+  }
+});
+
+router.post('/inspection/:token/:which(pre|post)/approve', async (req, res) => {
+  try {
+    const job = await jobByToken(req.params.token);
+    if (!job) return res.status(404).json({ error: 'Report not found' });
+    if (job.status === 'cancelled') return res.status(400).json({ error: 'This job is cancelled' });
+    const r = await require('../utils/inspectionReport').approve(job.id, req.params.which, 'link');
+    if (r.error) return res.status(r.status).json({ error: r.error });
+    res.json({ message: 'Thank you, approved' });
+  } catch (err) {
+    console.error('POST /public/inspection approve error:', err);
+    res.status(500).json({ error: 'Could not approve' });
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
 // GET /api/public/document/:token — Full document view (no auth)
 // Returns all data needed to render estimate/invoice/job card
 // ═══════════════════════════════════════════════════════════════

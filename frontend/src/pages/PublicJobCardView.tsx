@@ -354,9 +354,23 @@ export default function PublicJobCardView() {
               <h3 className="text-xs font-extrabold text-blue-400 uppercase tracking-wider flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-sm">fact_check</span> Vehicle Check
               </h3>
+              {(vc.arrival_done || vc.handover_done) && (
+                <div className="flex flex-wrap gap-2">
+                  {vc.arrival_done && (
+                    <a href={`/inspection/${token}/pre`} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600/10 border border-blue-500/20 text-blue-300 text-xs font-bold">
+                      <span className="material-symbols-outlined text-sm">description</span>Pre-inspection report
+                    </a>
+                  )}
+                  {vc.handover_done && (
+                    <a href={`/inspection/${token}/post`} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600/10 border border-blue-500/20 text-blue-300 text-xs font-bold">
+                      <span className="material-symbols-outlined text-sm">description</span>Post-inspection report
+                    </a>
+                  )}
+                </div>
+              )}
               {vc.arrival_done && (
                 <div className="space-y-2">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Condition when the car came in</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pre-inspection: condition when the car came in</p>
                   {vc.arrival_issues.length === 0 ? (
                     <p className="text-sm text-emerald-400 font-semibold">No damage noted.</p>
                   ) : (
@@ -404,7 +418,7 @@ export default function PublicJobCardView() {
               )}
               {vc.handover_done && (
                 <div className="space-y-1.5 pt-2 border-t border-white/5">
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Checked at handover</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Post-inspection before delivery</p>
                   {vc.new_damage.length === 0
                     ? <p className="text-sm text-emerald-400 font-semibold">Same condition as when it came in.</p>
                     : vc.new_damage.map((d, k) => (

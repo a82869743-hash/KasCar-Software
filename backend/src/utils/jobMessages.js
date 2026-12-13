@@ -5,6 +5,8 @@
  *   job_work_started work started (status → wip)                        — off by default
  *   job_ready        car ready for delivery (status → ready)
  *   job_completed    job ended (delivered / invoiced)                     — thank-you with bill amount
+ *   inspection_pre   pre-inspection report (photos, ticks) once it is finished — customer can approve it
+ *   inspection_post  post-inspection report before delivery                  — customer gives final approval
  *
  * Templates and on/off switches live in the settings table (edited on the WhatsApp page).
  * Each event is sent at most once per job card (logged in status_notifications).
@@ -41,6 +43,20 @@ const EVENTS = {
     template:
       'Thank you {name} for choosing {garage}! Your {car} ({reg_no}) job {job_no} is complete{amount_text}.\n' +
       'Bill and details: {tracking_link}\nWe would love your feedback.{review_text}',
+  },
+  inspection_pre: {
+    label: 'Pre-inspection report (car received)',
+    enabled: true,
+    template:
+      'Hi {name}, we have inspected your {car} ({reg_no}) on arrival at {garage}. Job card: {job_no}.\n' +
+      'See the inspection report with photos and video, and approve it here: {report_link}',
+  },
+  inspection_post: {
+    label: 'Post-inspection report (before delivery)',
+    enabled: true,
+    template:
+      'Hi {name}, your {car} ({reg_no}) has passed our final inspection before delivery.\n' +
+      'See the after-service photos and report, and give your final approval here: {report_link}',
   },
 };
 
@@ -116,6 +132,7 @@ async function buildMessage(event, job, s) {
     garage: s.business_name || BRAND.name,
     garage_phone: s.business_phone || BRAND.phone || '',
     tracking_link: job.public_token ? `${base}/track/${job.public_token}` : '',
+    report_link: job.public_token ? `${base}/inspection/${job.public_token}/${event === 'inspection_post' ? 'post' : 'pre'}` : '',
     amount: amount > 0 ? money(amount) : '',
     amount_text: amount > 0 ? ` (bill ${money(amount)})` : '',
     delivery_date: job.estimated_delivery || '',
@@ -135,11 +152,12 @@ async function sendJobEvent(jobId, event, { userId = null, force = false } = {})
     if (!job || job.is_deleted) return { skipped: 'job not found' };
     if (!job.mobile_no || String(job.mobile_no).replace(/\D/g, '').length < 10) return { skipped: 'no mobile number' };
     if (!force) {
+      // A failed send is tried again on the next chance, up to 3 times
       const [done] = await db.query(
-        "SELECT id FROM status_notifications WHERE job_card_id = ? AND status = ? AND dispatch_type = 'whatsapp_agent' LIMIT 1",
+        "SELECT dispatch_status FROM status_notifications WHERE job_card_id = ? AND status = ? AND dispatch_type = 'whatsapp_agent'",
         [jobId, event]
       );
-      if (done.length) return { skipped: 'already sent' };
+      if (done.some((d) => d.dispatch_status !== 'failed') || done.length >= 3) return { skipped: 'already sent' };
     }
     const s = await loadSettings();
     const { enabled, text } = await buildMessage(event, job, s);

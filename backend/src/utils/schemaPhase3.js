@@ -168,6 +168,15 @@ async function ensurePhase3Schema() {
     KEY idx_jel_job (job_card_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
 
+  // Pre / post inspections: the customer approves the report (on the WhatsApp link or at the counter)
+  if (Object.keys(await columns('job_checklists')).length) {
+    await addColumns('job_checklists', [
+      ['customer_approved_at', 'DATETIME NULL'],
+      ['customer_approved_via', 'VARCHAR(20) NULL'],
+    ]);
+    await moveToInspectionLists();
+  }
+
   // Leads page permission: roles that can manage customers start with it
   const roleCols = await columns('roles');
   if (Object.keys(roleCols).length && !roleCols.perm_leads) {
@@ -201,6 +210,28 @@ async function ensurePhase3Schema() {
       );
       if (r.affectedRows) console.log(`Added a basic permission row for role '${role}' (edit it in Super Admin → Roles)`);
     }
+  }
+}
+
+// Arrival and handover lists still on the first default list become the pre- and post-inspection
+// lists. A list the garage edited is kept. Old jobs keep their answers (they hold a copy of each label).
+async function moveToInspectionLists() {
+  const { PRE, POST, OLD_CONDITION, flat } = require('./inspectionItems');
+  const oldSig = flat(OLD_CONDITION).join('\n');
+  for (const [stage, groups] of [['arrival', PRE], ['handover', POST]]) {
+    const [rows] = await db.query(
+      'SELECT id, group_name, label FROM checklist_items WHERE stage = ? AND is_active = 1 ORDER BY sort_order, id', [stage]
+    );
+    if (rows.map((r) => `${r.group_name || ''}|${r.label}`).join('\n') !== oldSig) continue;
+    await db.query('UPDATE checklist_items SET is_active = 0 WHERE stage = ? AND is_active = 1', [stage]);
+    let sort = 0;
+    for (const [group, labels] of Object.entries(groups)) {
+      for (const label of labels) {
+        sort += 1;
+        await db.query('INSERT INTO checklist_items (stage, group_name, label, sort_order) VALUES (?, ?, ?, ?)', [stage, group, label, sort]);
+      }
+    }
+    console.log(`Checklist '${stage}' moved to the new ${stage === 'arrival' ? 'pre' : 'post'}-inspection list`);
   }
 }
 

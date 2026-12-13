@@ -628,7 +628,7 @@ function NewCampaign({ draft, onClose, onCreated }: { draft?: { name: string; me
 }
 
 /* ───────────────────────── Job card messages ───────────────────────── */
-const PLACEHOLDERS = ['{name}', '{car}', '{reg_no}', '{job_no}', '{work}', '{garage}', '{garage_phone}', '{tracking_link}', '{amount}', '{amount_text}', '{delivery_date}', '{review_text}'];
+const PLACEHOLDERS = ['{name}', '{car}', '{reg_no}', '{job_no}', '{work}', '{garage}', '{garage_phone}', '{tracking_link}', '{report_link}', '{amount}', '{amount_text}', '{delivery_date}', '{review_text}'];
 
 function JobMessages() {
   const [data, setData] = useState<any | null>(null);
@@ -697,6 +697,7 @@ function JobMessages() {
         <div className="glass-card-solid p-4">
           <h3 className="font-bold text-sm text-on-surface mb-2">Placeholders</h3>
           <div className="flex flex-wrap gap-1.5">{PLACEHOLDERS.map(p => <code key={p} className="text-[11px] px-1.5 py-0.5 rounded bg-surface-hover">{p}</code>)}</div>
+          <p className="text-[11px] text-on-surface-muted mt-2">{'{report_link}'} is the pre- or post-inspection report (use it in the two inspection messages).</p>
         </div>
         <div className="glass-card-solid p-4">
           <h3 className="font-bold text-sm text-on-surface mb-2">Recently sent</h3>

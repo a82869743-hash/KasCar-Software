@@ -2661,9 +2661,16 @@ router.post('/:id/media', (req, res, next) => {
 
     // Required shots: front / back / left / right photos and the walk-around video.
     // A new file for a shot replaces the old one.
-    const { PHOTO_SLOTS, VIDEO_SLOT } = require('../utils/vehicleChecks');
+    // Inspection items (slot item_<id>) take any number of photos and videos.
+    const { PHOTO_SLOTS, VIDEO_SLOT, ITEM_SLOT } = require('../utils/vehicleChecks');
     let slot = null;
-    if (req.body.slot) {
+    if (req.body.slot && ITEM_SLOT.test(String(req.body.slot))) {
+      slot = String(req.body.slot);
+      if (stage === 'other') {
+        fs.unlink(req.file.path, () => {});
+        return res.status(400).json({ error: 'Inspection photos belong to the pre- or post-inspection' });
+      }
+    } else if (req.body.slot) {
       slot = String(req.body.slot);
       const okSlot = (PHOTO_SLOTS.includes(slot) && mediaType === 'image') || (slot === VIDEO_SLOT && mediaType === 'video');
       if (!okSlot || stage === 'other') {
@@ -2691,6 +2698,7 @@ router.post('/:id/media', (req, res, next) => {
       ]
     );
 
+    if (slot) require('../utils/inspectionReport').queueReports(Number(req.params.id), req.user?.id || null);
     res.status(201).json({ id: result.insertId, file_path: filePath, slot, message: 'Media uploaded' });
   } catch (err) {
     console.error('POST /job-cards/:id/media error:', err);

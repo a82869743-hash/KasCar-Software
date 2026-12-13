@@ -1,5 +1,6 @@
-// Vehicle checks for a job card: arrival and handover condition checks, job opening and
-// closing checklists, the 4 required photos + walk-around video, and belongings.
+// Vehicle checks for a job card: pre-inspection (arrival) and post-inspection (handover),
+// job opening and closing checklists, the 4 required photos + walk-around video, photos and
+// videos on any inspection item, belongings, and the customer's approval of each inspection report.
 // `jobCheckStatus` says what is still missing; `gateError` blocks status changes until it is done.
 const db = require('../config/db');
 const { getSettings, bool } = require('./appSettings');
@@ -10,16 +11,23 @@ const TEMPLATE_STAGES = [...STAGES, 'belongings'];
 const PHOTO_SLOTS = ['front', 'back', 'left', 'right'];
 const VIDEO_SLOT = 'walkaround';
 const SLOTS = [...PHOTO_SLOTS, VIDEO_SLOT];
+// Photos / videos on one inspection item: slot 'item_<checklist item id>' (many files allowed)
+const ITEM_SLOT = /^item_(\d{1,12})$/;
+// Inspection reports sent to the customer: pre = arrival, post = handover
+const REPORT_STAGE = { pre: 'arrival', post: 'handover' };
 
 const STAGE_LABEL = {
-  arrival: 'Arrival check',
+  arrival: 'Pre-inspection (vehicle receiving)',
   job_open: 'Job opening checklist',
   job_close: 'Job closing checklist',
-  handover: 'Handover check',
+  handover: 'Post-inspection (before delivery)',
 };
 
-// Condition answers (arrival / handover) and tick answers (job open / close)
+// Inspection answers (arrival / handover): ok = ✓ OK, damaged = Issue, na = N/A.
+// 'missing' is kept only so jobs checked before the tick lists still read correctly.
+// Tick answers (job open / close): done / na.
 const CONDITION_ANSWERS = ['ok', 'damaged', 'missing', 'na'];
+const ISSUE_ANSWERS = ['damaged', 'missing'];
 const TICK_ANSWERS = ['done', 'na'];
 const answersFor = (stage) => (CONDITION_STAGES.includes(stage) ? CONDITION_ANSWERS : TICK_ANSWERS);
 
@@ -64,11 +72,15 @@ function cleanAnswers(stage, raw, items) {
   return { answers, complete: unanswered.length === 0, unanswered };
 }
 
-/** Handover lines that are worse than at arrival (were OK, now damaged or missing). */
+/**
+ * Issues found at the post-inspection. A line that is also on the pre-inspection only counts when
+ * it was OK there (damage the car came in with is not new).
+ */
 function newDamage(arrival, handover) {
   const before = new Map(arrival.map((a) => [`${a.group}|${a.label}`, a.answer]));
   return handover
-    .filter((h) => ['damaged', 'missing'].includes(h.answer) && before.get(`${h.group}|${h.label}`) === 'ok')
+    .filter((h) => ISSUE_ANSWERS.includes(h.answer))
+    .filter((h) => { const b = before.get(`${h.group}|${h.label}`); return b === undefined || b === 'ok'; })
     .map((h) => ({ label: h.label, group: h.group, answer: h.answer, note: h.note }));
 }
 
@@ -90,7 +102,7 @@ async function jobCheckStatus(jobId, conn = db) {
   const s = await getSettings('chk_');
   const [lists] = await conn.query('SELECT * FROM job_checklists WHERE job_card_id = ?', [jobId]);
   const [media] = await conn.query(
-    "SELECT id, media_type, stage, slot, file_path, created_at FROM job_card_media WHERE job_card_id = ? AND slot IS NOT NULL",
+    "SELECT id, media_type, stage, slot, file_path, created_at FROM job_card_media WHERE job_card_id = ? AND slot IS NOT NULL ORDER BY id",
     [jobId]
   );
   const [belongings] = await conn.query('SELECT * FROM job_belongings WHERE job_card_id = ? ORDER BY id', [jobId]);
@@ -99,20 +111,31 @@ async function jobCheckStatus(jobId, conn = db) {
   for (const st of STAGES) {
     const row = lists.find((l) => l.stage === st);
     checklists[st] = row
-      ? { answers: parseAnswers(row.answers), note: row.note, complete: !!row.is_complete, completed_at: row.completed_at, completed_by: row.completed_by }
-      : { answers: [], note: null, complete: false, completed_at: null, completed_by: null };
+      ? {
+        answers: parseAnswers(row.answers), note: row.note, complete: !!row.is_complete, completed_at: row.completed_at, completed_by: row.completed_by,
+        approved_at: row.customer_approved_at || null, approved_via: row.customer_approved_via || null,
+      }
+      : { answers: [], note: null, complete: false, completed_at: null, completed_by: null, approved_at: null, approved_via: null };
   }
 
   const slotFile = (stage, slot) => media.find((m) => m.stage === stage && m.slot === slot) || null;
   const arrivalShots = Object.fromEntries(SLOTS.map((sl) => [sl, slotFile('before', sl)]));
   const handoverShots = Object.fromEntries(SLOTS.map((sl) => [sl, slotFile('after', sl)]));
+  // Item photos / videos: { arrival: { <item id>: [files] }, handover: { ... } }
+  const itemMedia = { arrival: {}, handover: {} };
+  for (const m of media) {
+    const hit = ITEM_SLOT.exec(m.slot || '');
+    if (!hit) continue;
+    const list = itemMedia[m.stage === 'after' ? 'handover' : 'arrival'];
+    (list[hit[1]] = list[hit[1]] || []).push(m);
+  }
 
   const needVideo = bool(s.chk_require_video);
   const missingStart = [];
   if (!checklists.arrival.complete) missingStart.push(STAGE_LABEL.arrival);
   if (!checklists.job_open.complete) missingStart.push(STAGE_LABEL.job_open);
   const missingPhotos = PHOTO_SLOTS.filter((sl) => !arrivalShots[sl]);
-  if (missingPhotos.length) missingStart.push(`Arrival photos: ${missingPhotos.join(', ')}`);
+  if (missingPhotos.length) missingStart.push(`Pre-inspection photos: ${missingPhotos.join(', ')}`);
   if (needVideo && !arrivalShots[VIDEO_SLOT]) missingStart.push('Walk-around video');
   if (!job.belongings_saved_at) missingStart.push('Belongings list');
 
@@ -120,6 +143,9 @@ async function jobCheckStatus(jobId, conn = db) {
 
   const missingHandover = [];
   if (!checklists.handover.complete) missingHandover.push(STAGE_LABEL.handover);
+  const missingAfter = PHOTO_SLOTS.filter((sl) => !handoverShots[sl]);
+  if (bool(s.chk_require_after_photos) && missingAfter.length) missingHandover.push(`After-service photos: ${missingAfter.join(', ')}`);
+  if (bool(s.chk_require_post_approval) && !checklists.handover.approved_at) missingHandover.push("Customer's final approval");
   const notReturned = belongings.filter((b) => !b.is_returned);
   if (notReturned.length) missingHandover.push(`Belongings not returned: ${notReturned.map((b) => b.item).join(', ')}`);
 
@@ -134,6 +160,11 @@ async function jobCheckStatus(jobId, conn = db) {
     waived: job.checks_waived_at ? { at: job.checks_waived_at, by: job.checks_waived_by, reason: job.checks_waived_reason } : null,
     checklists,
     shots: { arrival: arrivalShots, handover: handoverShots },
+    item_media: itemMedia,
+    reports: {
+      pre: { ready: missingPhotos.length === 0 && checklists.arrival.complete && (!needVideo || !!arrivalShots[VIDEO_SLOT]) && !!job.belongings_saved_at },
+      post: { ready: checklists.handover.complete && (!bool(s.chk_require_after_photos) || missingAfter.length === 0) },
+    },
     belongings,
     new_damage: newDamage(checklists.arrival.answers, checklists.handover.answers),
     missing: {
@@ -185,6 +216,6 @@ function gate(target) {
 }
 
 module.exports = {
-  STAGES, CONDITION_STAGES, TEMPLATE_STAGES, PHOTO_SLOTS, VIDEO_SLOT, SLOTS, STAGE_LABEL,
+  STAGES, CONDITION_STAGES, TEMPLATE_STAGES, PHOTO_SLOTS, VIDEO_SLOT, SLOTS, STAGE_LABEL, ITEM_SLOT, REPORT_STAGE, ISSUE_ANSWERS,
   answersFor, templates, parseAnswers, cleanAnswers, newDamage, jobCheckStatus, gateError, gate, stepsFor,
 };
