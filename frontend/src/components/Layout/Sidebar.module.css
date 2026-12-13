@@ -1,8 +1,8 @@
 .sidebar {
   width: 250px;
   min-height: 100vh;
-  background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
-  border-right: 1px solid rgba(99, 102, 241, 0.1);
+  background: linear-gradient(180deg, #1A1A1A 0%, #141414 100%);
+  border-right: 1px solid rgba(249, 115, 22, 0.1);
   display: flex;
   flex-direction: column;
   padding: 0;
@@ -59,15 +59,15 @@
 }
 
 .navItem:hover {
-  background: rgba(99, 102, 241, 0.08);
-  color: #c7d2fe;
+  background: rgba(249, 115, 22, 0.08);
+  color: #FFFFFF;
 }
 
 .navItemActive {
-  background: rgba(99, 102, 241, 0.15);
-  color: #DFB393;
+  background: rgba(249, 115, 22, 0.15);
+  color: #FDBA74;
   font-weight: 600;
-  box-shadow: inset 3px 0 0 #6366f1;
+  box-shadow: inset 3px 0 0 #F97316;
 }
 
 .navIcon {

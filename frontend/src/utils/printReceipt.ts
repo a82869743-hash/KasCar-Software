@@ -56,7 +56,7 @@ export function printPaymentReceipt(payment: any, bizGstin?: string): void {
               <img src="${primaryLogoUrl}" alt="Logo" onError="if(this.src!=='${fallbackLogoUrl}'){this.src='${fallbackLogoUrl}';}else{this.style.display='none';this.nextElementSibling.style.display='flex';}" />
               <div style="display:none; flex-direction:column; align-items:flex-start;">
                 <svg width="100" height="36" viewBox="0 0 200 60" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M10 30L40 10L30 30L60 10L45 50L10 30Z" fill="#BF6E43"/>
+                  <path d="M10 30L40 10L30 30L60 10L45 50L10 30Z" fill="#F97316"/>
                   <text x="70" y="40" font-family="Arial" font-size="32" font-weight="900" fill="#0A0A0A">${esc(BRAND.name.split(' ')[0].toLowerCase())}</text>
                 </svg>
               </div>

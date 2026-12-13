@@ -168,7 +168,7 @@ export default function InvoiceTemplate() {
   };
 
   const brandBar: React.CSSProperties = {
-    background: 'linear-gradient(135deg, #A85631 0%, #BF6E43 100%)',
+    background: 'linear-gradient(135deg, #EA580C 0%, #F97316 100%)',
     color: '#fff',
     padding: '20px 28px',
     borderRadius: '12px 12px 0 0',
@@ -183,9 +183,9 @@ export default function InvoiceTemplate() {
     fontSize: 10,
     textTransform: 'uppercase' as const,
     letterSpacing: 0.5,
-    color: '#A85631',
-    background: '#FBF6F1',
-    borderBottom: '2px solid #A85631',
+    color: '#EA580C',
+    background: '#FFF7ED',
+    borderBottom: '2px solid #EA580C',
   };
 
   const tdStyle: React.CSSProperties = {
@@ -226,7 +226,7 @@ export default function InvoiceTemplate() {
             padding: '8px 24px',
             border: 'none',
             borderRadius: 8,
-            background: '#A85631',
+            background: '#EA580C',
             color: '#fff',
             fontWeight: 700,
             fontSize: 13,
@@ -262,14 +262,14 @@ export default function InvoiceTemplate() {
       {/* ── Document Title ── */}
       <div className="invoice-title-bar" style={{
         background: '#F8FAFC',
-        borderLeft: '4px solid #A85631',
+        borderLeft: '4px solid #EA580C',
         padding: '12px 20px',
         marginBottom: 20,
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
       }}>
-        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#A85631', letterSpacing: 2 }}>
+        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#EA580C', letterSpacing: 2 }}>
           {isNonGst && printType === 'tax_invoice' ? 'ESTIMATE' : (TITLES[printType] || 'PROFORMA INVOICE')}
         </h2>
         <div style={{ textAlign: 'right', fontSize: 11 }}>
@@ -347,7 +347,7 @@ export default function InvoiceTemplate() {
             </p>
           )}
           <p style={{ fontSize: 11, color: '#666', margin: 0 }}>
-            Reg: <strong style={{ fontFamily: 'monospace', color: '#A85631' }}>{job.reg_no}</strong>
+            Reg: <strong style={{ fontFamily: 'monospace', color: '#EA580C' }}>{job.reg_no}</strong>
             {job.odometer && <> &nbsp;|&nbsp; KM: {job.odometer}</>}
           </p>
         </div>
@@ -427,8 +427,8 @@ export default function InvoiceTemplate() {
                     <td style={{ ...tdStyle, textAlign: 'center' }}>
                       <span style={{
                         fontSize: 9, fontWeight: 700, padding: '2px 8px', borderRadius: 4,
-                        background: s.item_type === 'part' ? '#FEF3C7' : '#F6EADF',
-                        color: s.item_type === 'part' ? '#92400E' : '#8C4428',
+                        background: s.item_type === 'part' ? '#FEF3C7' : '#FFEDD5',
+                        color: s.item_type === 'part' ? '#92400E' : '#C2410C',
                         textTransform: 'uppercase' as const,
                       }}>
                         {s.description || (s.item_type === 'part' ? 'Part' : 'Labour')}
@@ -504,31 +504,31 @@ export default function InvoiceTemplate() {
                   )}
                   {labours.length > 0 && (
                     <>
-                      <tr key="labour-hdr" style={{ background: '#FBF6F1' }}>
-                        <td colSpan={colCount} style={{ padding: '7px 10px', fontSize: 10, fontWeight: 800, color: '#8C4428', letterSpacing: 1, textTransform: 'uppercase' as const, borderBottom: '2px solid #CF8D63' }}>
+                      <tr key="labour-hdr" style={{ background: '#FFF7ED' }}>
+                        <td colSpan={colCount} style={{ padding: '7px 10px', fontSize: 10, fontWeight: 800, color: '#C2410C', letterSpacing: 1, textTransform: 'uppercase' as const, borderBottom: '2px solid #FB923C' }}>
                           🔧 Labour / Services
                         </td>
                       </tr>
                       {labours.map((s: any) => renderRow(s))}
                       {!isNonGst && (
                         <tr key="labour-taxable" style={{ background: '#fff' }}>
-                          <td colSpan={colCount - 1} style={{ ...tdStyle, textAlign: 'right', fontSize: 9, color: '#8C4428' }}>Labour Taxable Value</td>
-                          <td style={{ ...tdStyle, textAlign: 'right', fontFamily: 'monospace', color: '#8C4428', fontSize: 9.5 }}>{fmt(laboursTaxableVal)}</td>
+                          <td colSpan={colCount - 1} style={{ ...tdStyle, textAlign: 'right', fontSize: 9, color: '#C2410C' }}>Labour Taxable Value</td>
+                          <td style={{ ...tdStyle, textAlign: 'right', fontFamily: 'monospace', color: '#C2410C', fontSize: 9.5 }}>{fmt(laboursTaxableVal)}</td>
                         </tr>
                       )}
                       {!isNonGst && (
                         <tr key="labour-gst" style={{ background: '#fff' }}>
-                          <td colSpan={colCount - 1} style={{ ...tdStyle, textAlign: 'right', fontSize: 9, color: '#8C4428' }}>Labour GST Total</td>
-                          <td style={{ ...tdStyle, textAlign: 'right', fontFamily: 'monospace', color: '#8C4428', fontSize: 9.5 }}>{fmt(laboursGstVal)}</td>
+                          <td colSpan={colCount - 1} style={{ ...tdStyle, textAlign: 'right', fontSize: 9, color: '#C2410C' }}>Labour GST Total</td>
+                          <td style={{ ...tdStyle, textAlign: 'right', fontFamily: 'monospace', color: '#C2410C', fontSize: 9.5 }}>{fmt(laboursGstVal)}</td>
                         </tr>
                       )}
                       <tr key="labour-disc" style={{ background: '#fff' }}>
-                        <td colSpan={colCount - 1} style={{ ...tdStyle, textAlign: 'right', fontSize: 9, color: '#8C4428' }}>Labour Discount Total</td>
-                        <td style={{ ...tdStyle, textAlign: 'right', fontFamily: 'monospace', color: '#8C4428', fontSize: 9.5 }}>{fmt(laboursDiscVal)}</td>
+                        <td colSpan={colCount - 1} style={{ ...tdStyle, textAlign: 'right', fontSize: 9, color: '#C2410C' }}>Labour Discount Total</td>
+                        <td style={{ ...tdStyle, textAlign: 'right', fontFamily: 'monospace', color: '#C2410C', fontSize: 9.5 }}>{fmt(laboursDiscVal)}</td>
                       </tr>
                       <tr key="labour-sub" style={{ background: '#fff' }}>
-                        <td colSpan={colCount - 1} style={{ ...tdStyle, textAlign: 'right', fontWeight: 800, fontSize: 10, color: '#8C4428' }}>Labour Subtotal {isNonGst ? '' : '(Incl. GST)'}</td>
-                        <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 800, fontFamily: 'monospace', color: '#8C4428', borderBottom: '2px solid #CF8D63' }}>{fmt(labourLineTotal)}</td>
+                        <td colSpan={colCount - 1} style={{ ...tdStyle, textAlign: 'right', fontWeight: 800, fontSize: 10, color: '#C2410C' }}>Labour Subtotal {isNonGst ? '' : '(Incl. GST)'}</td>
+                        <td style={{ ...tdStyle, textAlign: 'right', fontWeight: 800, fontFamily: 'monospace', color: '#C2410C', borderBottom: '2px solid #FB923C' }}>{fmt(labourLineTotal)}</td>
                       </tr>
                     </>
                   )}
@@ -551,7 +551,7 @@ export default function InvoiceTemplate() {
         {/* Left Side: Bank Account & UPI Details */}
         <div style={{ flex: 1, border: '1px solid #E5E7EB', borderRadius: 8, padding: '12px 14px', background: '#FAFAFA', minHeight: 120, display: 'flex', gap: 15, boxSizing: 'border-box' }}>
           <div style={{ flex: 1, fontSize: 10, lineHeight: 1.4, color: '#334155' }}>
-            <p style={{ fontSize: 9, fontWeight: 800, color: '#A85631', letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 8, borderBottom: '1px solid #E5E7EB', paddingBottom: 4, marginTop: 0 }}>
+            <p style={{ fontSize: 9, fontWeight: 800, color: '#EA580C', letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 8, borderBottom: '1px solid #E5E7EB', paddingBottom: 4, marginTop: 0 }}>
               🏦 Bank Account Details
             </p>
             <strong>A/C Name:</strong> {BRAND.name}<br />
@@ -595,9 +595,9 @@ export default function InvoiceTemplate() {
                 <td style={{ padding: '5px 10px', textAlign: 'right', fontFamily: 'monospace' }}>₹{fmt(taxTotal)}</td>
               </tr>
             )}
-            <tr style={{ borderTop: '3px solid #A85631' }}>
-              <td style={{ padding: '10px 10px 5px', fontWeight: 800, fontSize: 14, color: '#A85631' }}>Grand Total</td>
-              <td style={{ padding: '10px 10px 5px', textAlign: 'right', fontWeight: 900, fontSize: 16, fontFamily: 'monospace', color: '#A85631' }}>
+            <tr style={{ borderTop: '3px solid #EA580C' }}>
+              <td style={{ padding: '10px 10px 5px', fontWeight: 800, fontSize: 14, color: '#EA580C' }}>Grand Total</td>
+              <td style={{ padding: '10px 10px 5px', textAlign: 'right', fontWeight: 900, fontSize: 16, fontFamily: 'monospace', color: '#EA580C' }}>
                 ₹{fmt(grandTotal)}
               </td>
             </tr>
@@ -700,14 +700,14 @@ export default function InvoiceTemplate() {
 
       {/* ── Amount in Words ── */}
       <div style={{
-        background: '#FBF6F1',
-        border: '1px solid #ECD3BE',
+        background: '#FFF7ED',
+        border: '1px solid #FED7AA',
         borderRadius: 8,
         padding: '10px 16px',
         marginBottom: 24,
         fontSize: 11,
       }}>
-        <strong style={{ color: '#A85631' }}>Amount in Words:</strong>{' '}
+        <strong style={{ color: '#EA580C' }}>Amount in Words:</strong>{' '}
         <span style={{ color: '#333' }}>{amountInWords}</span>
       </div>
 

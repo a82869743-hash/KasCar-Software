@@ -39,8 +39,8 @@
 }
 
 .info {
-  background: rgba(99, 102, 241, 0.15);
-  border: 1px solid rgba(99, 102, 241, 0.3);
+  background: rgba(249, 115, 22, 0.15);
+  border: 1px solid rgba(249, 115, 22, 0.3);
   backdrop-filter: blur(12px);
 }
 

@@ -141,14 +141,14 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
               <span className="material-symbols-outlined text-white text-xl">directions_car</span>
             </div>
             <div>
-              <h1 className="text-white text-base font-extrabold tracking-wide font-headline">{BRAND.name.toUpperCase()}</h1>
-              <p className="text-blue-300/60 text-[10px] font-bold tracking-widest uppercase font-label">{BRAND.city}</p>
+              <h1 className="text-white text-[17px] font-bold leading-tight font-display">{BRAND.name}</h1>
+              <p className="text-orange-400/90 text-[10px] font-bold tracking-widest uppercase font-label">{BRAND.city}</p>
             </div>
           </div>
           {/* Mobile close button */}
           <button
             onClick={onClose}
-            className="lg:hidden p-1.5 text-blue-200 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
+            className="lg:hidden p-1.5 text-stone-300 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
             title="Close Menu"
           >
             <span className="material-symbols-outlined text-xl">close</span>
@@ -177,7 +177,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.3, delay: sIdx * 0.1 }}
             >
-              <p className="text-blue-300/40 text-[10px] font-bold uppercase tracking-[0.15em] px-3 mb-2 font-label">
+              <p className="text-stone-500 text-[10px] font-bold uppercase tracking-[0.15em] px-3 mb-2 font-label">
                 {section.label}
               </p>
               <div className="space-y-1">
@@ -194,7 +194,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                       const active = isActive && (query ? location.search.includes(query) : !(item.path === '/job-cards' && isQuick));
                       return active
                         ? 'sidebar-link active'
-                        : 'sidebar-link text-blue-200/70 hover:text-white hover:bg-white/8';
+                        : 'sidebar-link text-stone-300/80 hover:text-white hover:bg-white/5';
                     }}
                   >
                     <span className="material-symbols-outlined text-[20px]">{item.icon}</span>
@@ -230,13 +230,13 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-white text-xs font-bold truncate">{cleanName}</p>
-            <p className="text-blue-300/50 text-[10px] font-semibold uppercase tracking-wider">
+            <p className="text-stone-400 text-[10px] font-semibold uppercase tracking-wider">
               {user?.role?.replace('_', ' ') || 'Administrator'}
             </p>
           </div>
           <button
             onClick={logout}
-            className="p-2 text-blue-300/40 hover:text-red-400 transition-colors rounded-lg hover:bg-white/5"
+            className="p-2 text-stone-500 hover:text-red-400 transition-colors rounded-lg hover:bg-white/5"
             title="Logout"
           >
             <span className="material-symbols-outlined text-lg">logout</span>
