@@ -28,8 +28,15 @@ router.get('/tabs', async (req, res) => {
       'SELECT id, staff_code, full_name, role FROM staff WHERE is_active = 1 ORDER BY id ASC'
     );
     
-    // Default tabs: Registered staff + Partners + Total balance
-    const tabs = staffRows.map(s => ({
+    // Default tabs: Registered staff + Partners + Total balance.
+    // Ledger entries are kept by staff name, so two staff with the same name share one tab.
+    const seen = new Set();
+    const tabs = staffRows.filter((s) => {
+      const k = String(s.full_name || '').trim().toLowerCase();
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    }).map(s => ({
       id: s.id,
       name: s.full_name,
       code: s.staff_code,
