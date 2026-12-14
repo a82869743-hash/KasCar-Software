@@ -143,6 +143,28 @@ async function initDb(retries = 5, delayMs = 2000) {
   }
 }
 
+// A bad number in a request (e.g. /job-cards/abc → NaN) must not reach MySQL: mysql2 writes NaN as a bare
+// word and the query fails with a 500. NaN / Infinity become NULL, so "WHERE id = ?" finds nothing and the
+// route answers "not found" as usual.
+function cleanParams(v) {
+  if (Array.isArray(v)) return v.map(cleanParams);
+  return typeof v === 'number' && !Number.isFinite(v) ? null : v;
+}
+function guard(target) {
+  for (const m of ['query', 'execute']) {
+    const orig = target[m].bind(target);
+    target[m] = (sql, values, ...rest) => orig(sql, Array.isArray(values) ? cleanParams(values) : values, ...rest);
+  }
+  return target;
+}
+guard(pool);
+const origGetConnection = pool.getConnection.bind(pool);
+pool.getConnection = async (...args) => {
+  const conn = await origGetConnection(...args);
+  if (!conn.__nanGuard) { guard(conn); conn.__nanGuard = true; }
+  return conn;
+};
+
 initDb();
 
 // Periodic heartbeat to prevent MySQL wait_timeout drops

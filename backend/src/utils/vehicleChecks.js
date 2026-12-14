@@ -233,12 +233,15 @@ async function approvalError(jobId, conn = db) {
 function approvalGate() {
   return async (req, res, next) => {
     try {
-      const e = await approvalError(Number(req.params.id));
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return next(); // the route answers "not found"
+      const e = await approvalError(id);
       if (e) return res.status(409).json(e);
       next();
     } catch (err) {
+      // A bill must never go out unapproved because the check itself failed: refuse and ask to retry
       console.error('invoice approval gate error:', err.message);
-      next(); // never lock people out because of a check failure
+      res.status(503).json({ error: 'Could not check the invoice approval. Please try again.', code: 'approval_check_failed' });
     }
   };
 }
@@ -247,13 +250,15 @@ function approvalGate() {
 function gate(target) {
   return async (req, res, next) => {
     try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) return next(); // the route answers "not found"
       const t = typeof target === 'function' ? target(req) : target;
-      const e = await gateError(Number(req.params.id), t);
+      const e = await gateError(id, t);
       if (e) return res.status(409).json(e);
       next();
     } catch (err) {
       console.error('vehicle check gate error:', err.message);
-      next(); // never lock people out because of a check failure
+      res.status(503).json({ error: 'Could not check the vehicle checks. Please try again.', code: 'checks_check_failed' });
     }
   };
 }

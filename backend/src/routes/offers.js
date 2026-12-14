@@ -273,7 +273,8 @@ router.post('/apply', wrap('POST /offers/apply', async (req, res) => {
 
 // Take the offer off. Returns the lines with the discount they had before, for the page to put back.
 router.post('/remove', wrap('POST /offers/remove', async (req, res) => {
-  const jobId = Number(req.body.job_card_id);
+  const jobId = Number(req.body?.job_card_id);
+  if (!Number.isInteger(jobId) || jobId <= 0) throw fail(400, 'job_card_id is required');
   const [[job]] = await db.query('SELECT status FROM job_cards WHERE id = ?', [jobId]);
   if (!job) throw fail(404, 'Job card not found');
   if (CLOSED.includes(job.status)) throw fail(400, 'The bill for this job is already made');

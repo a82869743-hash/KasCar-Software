@@ -18,6 +18,7 @@ router.get('/', async (req, res) => {
   try {
     const search = req.query.search || req.query.q;
     const { category, item_type, limit = 50 } = req.query;
+    const lim = Math.min(5000, Math.max(1, parseInt(limit, 10) || 50));
     
     // Unified query from service_catalog (labour/parts) and parts (inventory with stock)
     let query = `
@@ -81,7 +82,7 @@ router.get('/', async (req, res) => {
     }
 
     query += ' ORDER BY category, item_name LIMIT ?';
-    params.push(parseInt(limit));
+    params.push(lim);
 
     const [rows] = await db.query(query, params);
     res.json({ data: rows });
@@ -345,6 +346,17 @@ router.put('/concern-presets/:id', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // DELETE /api/service-catalog/concern-presets/:id — Soft delete concern preset
 // ═══════════════════════════════════════════════════════════════
+router.delete('/concern-presets/:id', async (req, res) => {
+  try {
+    const [r] = await db.execute('UPDATE concern_presets SET is_active = 0 WHERE id = ?', [Number(req.params.id) || 0]);
+    if (!r.affectedRows) return res.status(404).json({ error: 'Concern preset not found' });
+    res.json({ message: 'Concern preset removed' });
+  } catch (err) {
+    console.error('DELETE /concern-presets/:id error:', err);
+    res.status(500).json({ error: 'Failed to delete concern preset' });
+  }
+});
+
 // ═══════════════════════════════════════════════════════════════
 // Package Presets Schema Initialization & Seeder
 // ═══════════════════════════════════════════════════════════════

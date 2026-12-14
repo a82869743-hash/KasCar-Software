@@ -41,6 +41,8 @@ async function logAudit(conn, estimateId, action, user, details = null) {
 router.get('/', async (req, res) => {
   try {
     const { filter, search, page = 1, limit = 50 } = req.query;
+    const pg = Math.max(1, parseInt(page, 10) || 1);
+    const lim = Math.min(5000, Math.max(1, parseInt(limit, 10) || 50));
     const searchVal = search ? `%${search}%` : null;
 
     let baseQuery = `
@@ -144,11 +146,11 @@ router.get('/', async (req, res) => {
       queryParams.push(searchVal, searchVal, searchVal, searchVal);
     }
 
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const offset = (pg - 1) * lim;
     const [countRows] = await db.query(`SELECT COUNT(*) as total ${baseQuery}`, queryParams);
     const [rows] = await db.query(
       `SELECT * ${baseQuery} ORDER BY created_at DESC LIMIT ? OFFSET ?`,
-      [...queryParams, parseInt(limit), offset]
+      [...queryParams, lim, offset]
     );
 
     // Attach services if any
@@ -162,7 +164,7 @@ router.get('/', async (req, res) => {
       }
     }
 
-    res.json({ data: rows, total: countRows[0].total, page: parseInt(page) });
+    res.json({ data: rows, total: countRows[0].total, page: pg });
   } catch (err) {
     console.error('GET /estimate-jobs error:', err);
     res.status(500).json({ error: 'Failed to fetch estimates' });

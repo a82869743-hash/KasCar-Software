@@ -303,8 +303,8 @@ router.get('/movements', async (req, res) => {
   try {
     const where = ['1=1'];
     const params = [];
-    if (req.query.part_id) { where.push('m.part_id = ?'); params.push(Number(req.query.part_id)); }
-    if (req.query.job_card_id) { where.push('m.job_card_id = ?'); params.push(Number(req.query.job_card_id)); }
+    if (req.query.part_id) { where.push('m.part_id = ?'); params.push(Number(req.query.part_id) || 0); }
+    if (req.query.job_card_id) { where.push('m.job_card_id = ?'); params.push(Number(req.query.job_card_id) || 0); }
     if (req.query.job_no) { where.push('jc.job_no LIKE ?'); params.push(`%${String(req.query.job_no).trim()}%`); }
     if (req.query.type) { where.push('m.move_type = ?'); params.push(String(req.query.type)); }
     if (/^\d{4}-\d{2}-\d{2}$/.test(req.query.from || '')) { where.push('m.created_at >= ?'); params.push(`${req.query.from} 00:00:00`); }

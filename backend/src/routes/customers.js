@@ -11,6 +11,8 @@ router.use(require('../middleware/permissions').requirePerm('perm_customer', { w
 router.get('/', async (req, res) => {
   try {
     const { search, type, page = 1, limit = 50 } = req.query;
+    const pg = Math.max(1, parseInt(page, 10) || 1);
+    const lim = Math.min(5000, Math.max(1, parseInt(limit, 10) || 50));
     let where = 'WHERE 1=1';
     const params = [];
 
@@ -24,7 +26,7 @@ router.get('/', async (req, res) => {
       params.push(type);
     }
 
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const offset = (pg - 1) * lim;
 
     const [countRows] = await db.query(`SELECT COUNT(*) as total FROM customers c ${where}`, params);
     const [rows] = await db.query(
@@ -33,10 +35,10 @@ router.get('/', async (req, res) => {
         (SELECT COUNT(*) FROM job_cards WHERE customer_id = c.id) as job_count
        FROM customers c ${where}
        ORDER BY c.created_at DESC LIMIT ? OFFSET ?`,
-      [...params, parseInt(limit), offset]
+      [...params, lim, offset]
     );
 
-    res.json({ data: rows, total: countRows[0].total, page: parseInt(page) });
+    res.json({ data: rows, total: countRows[0].total, page: pg });
   } catch (err) {
     console.error('GET /customers error:', err);
     res.status(500).json({ error: 'Failed to fetch customers' });

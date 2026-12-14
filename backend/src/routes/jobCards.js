@@ -410,6 +410,8 @@ async function recalculateJobCardTotals(jobCardId, conn = db) {
 router.get('/', async (req, res) => {
   try {
     const { status, completion_type, date, search, page = 1, limit = 50 } = req.query;
+    const pg = Math.max(1, parseInt(page, 10) || 1);
+    const lim = Math.min(5000, Math.max(1, parseInt(limit, 10) || 50));
     let where = 'WHERE jc.id NOT IN (SELECT job_card_id FROM invoices_non_gst WHERE deleted_at IS NULL) AND jc.is_deleted = 0';
     const params = [];
 
@@ -435,7 +437,7 @@ router.get('/', async (req, res) => {
       params.push(q, q, q, q, q, q, q, q);
     }
 
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const offset = (pg - 1) * lim;
 
     const [countRows] = await db.query(
       `SELECT COUNT(*) as total FROM job_cards jc LEFT JOIN customers c ON jc.customer_id = c.id ${where}`,
@@ -457,7 +459,7 @@ router.get('/', async (req, res) => {
        ${where}
        ORDER BY jc.created_at DESC
        LIMIT ? OFFSET ?`,
-      [...params, parseInt(limit), offset]
+      [...params, lim, offset]
     );
 
     // Attach services for each job card
@@ -483,7 +485,7 @@ router.get('/', async (req, res) => {
       }
     }
 
-    res.json({ data: rows, total: countRows[0].total, page: parseInt(page) });
+    res.json({ data: rows, total: countRows[0].total, page: pg });
   } catch (err) {
     console.error('GET /job-cards error:', err);
     res.status(500).json({ error: 'Failed to fetch job cards' });
@@ -641,6 +643,8 @@ router.get('/export/estimates', async (req, res) => {
 router.get('/non-gst-list', async (req, res) => {
   try {
     const { search, page = 1, limit = 50 } = req.query;
+    const pg = Math.max(1, parseInt(page, 10) || 1);
+    const lim = Math.min(5000, Math.max(1, parseInt(limit, 10) || 50));
     let where = 'WHERE ngst.deleted_at IS NULL AND jc.is_deleted = 0';
     const params = [];
 
@@ -650,7 +654,7 @@ router.get('/non-gst-list', async (req, res) => {
       params.push(q, q, q, q);
     }
 
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const offset = (pg - 1) * lim;
     const [countRows] = await db.query(`SELECT COUNT(*) as total FROM invoices_non_gst ngst JOIN job_cards jc ON ngst.job_card_id = jc.id ${where}`, params);
     const [rows] = await db.query(
       `SELECT ngst.*, jc.job_no, jc.reg_no, jc.car_name, jc.owner_name, jc.mobile_no, jc.job_date, jc.service_type, jc.status,
@@ -661,7 +665,7 @@ router.get('/non-gst-list', async (req, res) => {
        JOIN job_cards jc ON ngst.job_card_id = jc.id
        ${where}
        ORDER BY ngst.created_at DESC LIMIT ? OFFSET ?`,
-      [...params, parseInt(limit), offset]
+      [...params, lim, offset]
     );
 
     const mappedRows = rows.map(r => {
@@ -681,7 +685,7 @@ router.get('/non-gst-list', async (req, res) => {
       };
     });
 
-    res.json({ data: mappedRows, total: countRows[0].total, page: parseInt(page) });
+    res.json({ data: mappedRows, total: countRows[0].total, page: pg });
   } catch (err) {
     console.error('GET /non-gst-list error:', err);
     res.status(500).json({ error: 'Failed to fetch non-GST job cards' });

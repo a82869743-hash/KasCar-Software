@@ -24,6 +24,8 @@ async function generateBookingNo() {
 router.get('/', async (req, res) => {
   try {
     const { status, date, search, page = 1, limit = 50 } = req.query;
+    const pg = Math.max(1, parseInt(page, 10) || 1);
+    const lim = Math.min(5000, Math.max(1, parseInt(limit, 10) || 50));
     let where = 'WHERE 1=1';
     const params = [];
 
@@ -41,7 +43,7 @@ router.get('/', async (req, res) => {
       params.push(q, q, q, q);
     }
 
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const offset = (pg - 1) * lim;
 
     const [countRows] = await db.query(
       `SELECT COUNT(*) as total FROM advance_bookings ab ${where}`,
@@ -55,10 +57,10 @@ router.get('/', async (req, res) => {
        ${where}
        ORDER BY ab.booking_date ASC, ab.booking_time ASC
        LIMIT ? OFFSET ?`,
-      [...params, parseInt(limit), offset]
+      [...params, lim, offset]
     );
 
-    res.json({ data: rows, total: countRows[0].total, page: parseInt(page) });
+    res.json({ data: rows, total: countRows[0].total, page: pg });
   } catch (err) {
     if (err.code === 'ER_NO_SUCH_TABLE') {
       return res.json({ data: [], total: 0, page: 1 });
@@ -200,9 +202,12 @@ router.put('/:id', async (req, res) => {
     const {
       customer_name, mobile_no, reg_no, car_name,
       service_type, booking_date, booking_time, notes
-    } = req.body;
+    } = req.body || {};
+    if (!customer_name || !mobile_no || !booking_date) {
+      return res.status(400).json({ error: 'customer_name, mobile_no and booking_date are required' });
+    }
 
-    await db.execute(
+    const [r] = await db.execute(
       `UPDATE advance_bookings SET
         customer_name = ?, mobile_no = ?, reg_no = ?, car_name = ?,
         service_type = ?, booking_date = ?, booking_time = ?, notes = ?
@@ -213,6 +218,7 @@ router.put('/:id', async (req, res) => {
         notes || null, req.params.id
       ]
     );
+    if (!r.affectedRows) return res.status(404).json({ error: 'Booking not found' });
 
     res.json({ message: 'Booking updated' });
   } catch (err) {

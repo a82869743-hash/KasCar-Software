@@ -129,8 +129,10 @@ async function executeEstimatePurge(conn, plan) {
   await del('customer_payments', 'DELETE FROM customer_payments WHERE id IN (?)', [inList(plan.paymentIds)]);
   await del('invoices_non_gst', 'DELETE FROM invoices_non_gst WHERE id IN (?)', [inList(plan.ngstIds)]);
 
+  // Only rows that belong to an estimate: some tables (e.g. the cancelled-payments log) also hold
+  // rows for GST jobs with no estimate, and those must stay.
   for (const t of plan.estimateChildTables) {
-    await del(t, `DELETE FROM \`${t}\``);
+    await del(t, `DELETE FROM \`${t}\` WHERE estimate_id IS NOT NULL`);
   }
   await del('estimates', 'DELETE FROM estimates');
 
@@ -152,7 +154,13 @@ module.exports = { planEstimatePurge, executeEstimatePurge };
  * Express handler shared by the Job Cards "Delete" and Estimate Jobs "Killswitch" buttons.
  * 1) full backup to disk (aborts if it fails)  2) purge in one transaction  3) log + manifest
  */
+const CONFIRM_WORD = 'DELETE ALL ESTIMATES';
+
 async function estimateKillSwitchHandler(req, res) {
+  // Wipes every estimate: the page must send the confirmation word, so a stray or replayed request does nothing
+  if (String(req.body?.confirm || '') !== CONFIRM_WORD) {
+    return res.status(400).json({ error: `Confirmation missing: send confirm = "${CONFIRM_WORD}"`, code: 'confirm_required' });
+  }
   const db = require('../config/db');
   const fs = require('fs');
   const path = require('path');
@@ -207,3 +215,4 @@ async function estimateKillSwitchHandler(req, res) {
 }
 
 module.exports.estimateKillSwitchHandler = estimateKillSwitchHandler;
+module.exports.KILL_SWITCH_CONFIRM = CONFIRM_WORD;

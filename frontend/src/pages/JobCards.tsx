@@ -860,7 +860,7 @@ export default function JobCards() {
                   onClick={async () => {
                     setIsKillSwitching(true);
                     try {
-                      const res = await api.delete('/job-cards/non-gst/kill-switch');
+                      const res = await api.delete('/job-cards/non-gst/kill-switch', { data: { confirm: 'DELETE ALL ESTIMATES' } });
                       if (res.data.backup_file) {
                         await downloadFile(api, `/exports/backups/${res.data.backup_file}`, res.data.backup_file)
                           .catch(() => showToast(`Backup saved on server as ${res.data.backup_file} (download failed)`, 'warning'));

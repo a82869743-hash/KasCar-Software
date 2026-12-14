@@ -13,6 +13,8 @@ r.use(require('../middleware/roles').readOnlyForTechnician);
 r.get('/', async (req, res) => {
   try {
     const { status, search, date, page = 1, limit = 50 } = req.query;
+    const pg = Math.max(1, parseInt(page, 10) || 1);
+    const lim = Math.min(5000, Math.max(1, parseInt(limit, 10) || 50));
     let where = '1=1';
     const params = [];
 
@@ -39,8 +41,8 @@ r.get('/', async (req, res) => {
       params.push(date);
     }
 
-    const offset = (parseInt(page) - 1) * parseInt(limit);
-    params.push(parseInt(limit), offset);
+    const offset = (pg - 1) * lim;
+    params.push(lim, offset);
 
     const [rows] = await db.query(
       `SELECT sr.* FROM service_reminders sr
@@ -158,9 +160,12 @@ r.put('/:id', async (req, res) => {
     const {
       reminder_type, reminder_date, notes,
       km_at_next, notify_via
-    } = req.body;
+    } = req.body || {};
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(reminder_date || ''))) {
+      return res.status(400).json({ error: 'Reminder date is required (YYYY-MM-DD)' });
+    }
 
-    await db.execute(
+    const [r] = await db.execute(
       `UPDATE service_reminders SET
         reminder_type = ?, reminder_date = ?, notes = ?,
         km_at_next = ?, notify_via = ?
@@ -174,6 +179,7 @@ r.put('/:id', async (req, res) => {
         req.params.id
       ]
     );
+    if (!r.affectedRows) return res.status(404).json({ error: 'Reminder not found' });
 
     res.json({ message: 'Reminder updated' });
   } catch (err) {

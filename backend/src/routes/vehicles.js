@@ -10,6 +10,8 @@ router.use(require('../middleware/roles').readOnlyForTechnician);
 router.get('/', async (req, res) => {
   try {
     const { search, customer_id, page = 1, limit = 50 } = req.query;
+    const pg = Math.max(1, parseInt(page, 10) || 1);
+    const lim = Math.min(5000, Math.max(1, parseInt(limit, 10) || 50));
     let where = 'WHERE 1=1';
     const params = [];
 
@@ -23,14 +25,14 @@ router.get('/', async (req, res) => {
       params.push(customer_id);
     }
 
-    const offset = (parseInt(page) - 1) * parseInt(limit);
+    const offset = (pg - 1) * lim;
     const [rows] = await db.query(
       `SELECT v.*, c.customer_name, c.mobile_no as customer_mobile
        FROM vehicles v
        LEFT JOIN customers c ON v.customer_id = c.id
        ${where}
        ORDER BY v.created_at DESC LIMIT ? OFFSET ?`,
-      [...params, parseInt(limit), offset]
+      [...params, lim, offset]
     );
 
     res.json({ data: rows });

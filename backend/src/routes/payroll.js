@@ -98,7 +98,7 @@ router.get('/advances', async (req, res) => {
   try {
     const where = [];
     const params = [];
-    if (req.query.staff_id) { where.push('a.staff_id = ?'); params.push(Number(req.query.staff_id)); }
+    if (req.query.staff_id) { where.push('a.staff_id = ?'); params.push(Number(req.query.staff_id) || 0); }
     if (['open', 'closed'].includes(req.query.status)) { where.push('a.status = ?'); params.push(req.query.status); }
     const [rows] = await db.query(
       `SELECT a.*, a.amount - a.recovered AS balance, s.full_name AS staff_name, s.staff_code
@@ -504,7 +504,7 @@ router.get('/history', async (req, res) => {
   try {
     const params = [];
     let where = '';
-    if (req.query.staff_id) { where = 'WHERE sp.staff_id = ?'; params.push(Number(req.query.staff_id)); }
+    if (req.query.staff_id) { where = 'WHERE sp.staff_id = ?'; params.push(Number(req.query.staff_id) || 0); }
     const [rows] = await db.query(
       `SELECT sp.*, s.full_name AS staff_name FROM staff_payments sp JOIN staff s ON s.id = sp.staff_id ${where}
        ORDER BY sp.payment_date DESC, sp.id DESC LIMIT 300`, params);

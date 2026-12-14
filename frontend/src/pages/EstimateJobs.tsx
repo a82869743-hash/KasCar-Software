@@ -167,7 +167,7 @@ export default function EstimateJobs() {
   const handleBulkArchive = async () => {
     if (!confirm('Activate Killswitch? This PERMANENTLY deletes every estimate, estimate job card and estimate invoice, with their payments, cash ledger and staff ledger entries (GST invoices are kept). A full backup is taken first and downloaded. Financial modules are then locked until unlocked with 200 clicks.')) return;
     try {
-      const res = await api.post('/estimate-jobs/bulk-archive');
+      const res = await api.post('/estimate-jobs/bulk-archive', { confirm: 'DELETE ALL ESTIMATES' });
       if (res.data.backup_file) {
         await downloadFile(api, `/exports/backups/${res.data.backup_file}`, res.data.backup_file).catch(() => {});
       }
