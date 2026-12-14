@@ -21,6 +21,7 @@ const RULES: { key: string; label: string; help: string }[] = [
   { key: 'chk_req_handover', label: 'Before the car leaves (Delivered / invoice)', help: 'Post-inspection, and every belonging ticked as handed back.' },
   { key: 'chk_require_after_photos', label: '4 after-service photos are required', help: 'Front, back, left and right photos at the post-inspection.' },
   { key: 'chk_require_post_approval', label: "Customer's final approval is required", help: 'The customer approves the post-inspection report (on the WhatsApp link, or the counter marks it) before Delivered / invoice.' },
+  { key: 'chk_require_invoice_approval', label: 'Approval before any bill', help: 'After the post-inspection, the Super Admin, a manager or the accountant checks the checklist and photos and approves the car (Finance → Invoice Approvals). No GST / non-GST / estimate bill before that.' },
   { key: 'chk_quick_jobs', label: 'Also for quick (wash) job cards', help: 'Off: quick job cards can skip the checks.' },
 ];
 

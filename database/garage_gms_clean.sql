@@ -605,5 +605,23 @@ UPDATE roles SET perm_edit_job_card = IF(perm_create_job_card OR perm_edit_estim
 INSERT IGNORE INTO roles (role_name, perm_create_job_card, perm_delete_invoice, perm_view_accounts, perm_view_payments, perm_edit_estimate, perm_inventory, perm_customer, perm_reports, perm_settings, perm_attendance, perm_payroll, perm_expenses, perm_vendors, perm_leads, perm_edit_job_card)
   VALUES ('accountant', 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0);
 INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('role_accountant_added', '1');
+-- Approval for invoicing: admin / manager / accountant approve the car after the post-inspection, then it can be billed
+ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `invoice_approved_at` DATETIME NULL;
+ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `invoice_approved_by` VARCHAR(100) NULL;
+ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `invoice_approval_note` VARCHAR(300) NULL;
+ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `invoice_returned_at` DATETIME NULL;
+ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `invoice_returned_by` VARCHAR(100) NULL;
+ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `invoice_returned_note` VARCHAR(300) NULL;
+ALTER TABLE roles ADD COLUMN IF NOT EXISTS `perm_approve_invoice` TINYINT(1) NOT NULL DEFAULT 0;
+UPDATE roles SET perm_approve_invoice = 1 WHERE role_name IN ('admin', 'accountant', 'manager');
+-- Manager login: runs the workshop and approves cars for invoicing; no system settings, payroll or deleting bills
+INSERT IGNORE INTO roles (role_name, perm_create_job_card, perm_delete_invoice, perm_view_accounts, perm_view_payments, perm_edit_estimate, perm_inventory, perm_customer, perm_reports, perm_settings, perm_attendance, perm_payroll, perm_expenses, perm_vendors, perm_leads, perm_edit_job_card, perm_approve_invoice)
+  VALUES ('manager', 1, 0, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1);
+INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('role_manager_added', '1');
+-- Staff link: job cards on the staff member's phone (per person on / off), and who ticked a checklist there
+ALTER TABLE `staff` ADD COLUMN IF NOT EXISTS `app_jobs` TINYINT(1) NOT NULL DEFAULT 1;
+ALTER TABLE `job_checklists` ADD COLUMN IF NOT EXISTS `completed_by_staff` INT NULL;
+-- Attendance: 50 m from the studio and a 60% face match are the defaults now
+INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('att_rules_v2', '1');
 
 SET FOREIGN_KEY_CHECKS = 1;

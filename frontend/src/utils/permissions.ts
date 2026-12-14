@@ -3,7 +3,7 @@ export type PermKey =
   | 'perm_create_job_card' | 'perm_delete_invoice' | 'perm_view_accounts' | 'perm_view_payments'
   | 'perm_edit_estimate' | 'perm_inventory' | 'perm_customer' | 'perm_reports' | 'perm_settings'
   | 'perm_attendance' | 'perm_payroll' | 'perm_expenses' | 'perm_vendors' | 'perm_leads'
-  | 'perm_edit_job_card';
+  | 'perm_edit_job_card' | 'perm_approve_invoice';
 
 export type Permissions = Partial<Record<PermKey, number | boolean>>;
 
@@ -14,6 +14,7 @@ const PAGE_PERMS: [string, PermKey][] = [
   ['/cash-ledger', 'perm_view_accounts'],
   ['/daily-report', 'perm_reports'],
   ['/cars-earnings', 'perm_reports'],
+  ['/invoice-approvals', 'perm_approve_invoice'],
   ['/exports', 'perm_reports'],
   ['/customer-payments', 'perm_view_payments'],
   ['/client-billing', 'perm_view_payments'],
@@ -51,7 +52,7 @@ export function canOpen(user: Parameters<typeof can>[0], path: string): boolean 
 }
 
 /** The accountant login sees only money pages; anything else sends it to the first of these it may open. */
-const ACCOUNTANT_HOMES = ['/cars-earnings', '/daily-report', '/accounts', '/customer-payments', '/cash-ledger',
+const ACCOUNTANT_HOMES = ['/cars-earnings', '/invoice-approvals', '/daily-report', '/accounts', '/customer-payments', '/cash-ledger',
   '/client-billing', '/expenses', '/vendors', '/exports'];
 export function accountantMayOpen(path: string): boolean {
   return path.startsWith('/print/') || path.startsWith('/invoice/')

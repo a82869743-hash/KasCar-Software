@@ -38,8 +38,19 @@ async function auth(req, res, next) {
   } catch {
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
-  // Staff-app tokens (attendance link) only open /api/staff-app, never the admin side
-  if (!decoded || decoded.kind === 'staff' || !decoded.id) {
+  // Staff-link tokens open only a few workshop endpoints (vehicle checks, start work / work done)
+  // for the job cards the staff member may see; see utils/staffAccess.js
+  if (decoded && decoded.kind === 'staff') {
+    try {
+      const r = await require('../utils/staffAccess').staffRequestUser(req, decoded);
+      if (r.error) return res.status(r.status).json({ error: r.error });
+      req.user = r.user;
+      return next();
+    } catch (err) {
+      return next(err);
+    }
+  }
+  if (!decoded || !decoded.id) {
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
   try {

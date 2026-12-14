@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import api from '../api/axios';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { AxiosInstance } from 'axios';
+import defaultApi from '../api/axios';
 import Modal from './shared/Modal';
 import { showToast } from './shared/Toast';
 import { uploadUrl } from '../utils/serverUrl';
@@ -38,6 +39,10 @@ interface ChecksData {
   templates: Record<Stage | 'belongings', Template[]>;
   labels: Record<Stage, string>;
   settings: Record<string, string>;
+  invoice_approval?: {
+    required: boolean; can_approve: boolean; approved_at: string | null; approved_by: string | null; note: string | null;
+    returned_at: string | null; returned_by: string | null; returned_note: string | null;
+  };
 }
 
 const PHOTO_SLOTS = [
@@ -61,6 +66,11 @@ const ANSWER_TEXT: Record<string, string> = { ok: 'OK', damaged: 'Issue', missin
 const isIssue = (a?: string | null) => a === 'damaged' || a === 'missing';
 
 const errText = (err: unknown, fallback: string) => apiError(err, fallback);
+
+// Which API client the panel uses (the staff link has its own login), and whether it runs on the
+// staff link, where counter-only actions (WhatsApp, customer approval, skipping checks, deleting) are hidden.
+const ChecksCtx = createContext<{ api: AxiosInstance; staff: boolean }>({ api: defaultApi, staff: false });
+const useChecks = () => useContext(ChecksCtx);
 
 const fmtTime = (s: string | null) => (s ? new Date(s.replace(' ', 'T')).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 
@@ -101,6 +111,7 @@ function ChecklistEditor({ jobId, stage, condition, templates, saved, compareWit
   compareWith?: Answer[]; onSaved: (d: ChecksData) => void;
   itemMedia?: Record<string, Shot[]>; onMediaChanged?: () => void;
 }) {
+  const { api } = useChecks();
   // Items: today's list, plus answered items that were later removed from the list
   const items = useMemo(() => {
     const list = templates.map((t) => ({ id: t.id, group: t.group_name || '', label: t.label }));
@@ -377,6 +388,7 @@ function ShotsGrid({ jobId, stage, shots, compare, requireVideo, requirePhotos =
   jobId: number; stage: 'before' | 'after'; shots: Record<string, Shot | null>; compare?: Record<string, Shot | null>;
   requireVideo: boolean; requirePhotos?: boolean; onChanged: () => void;
 }) {
+  const { api } = useChecks();
   const inputRef = useRef<HTMLInputElement>(null);
   const [target, setTarget] = useState<string | null>(null);
   const [busySlot, setBusySlot] = useState<string | null>(null);
@@ -438,6 +450,7 @@ function ShotsGrid({ jobId, stage, shots, compare, requireVideo, requirePhotos =
 function ItemMedia({ jobId, itemId, stage, files, onChanged }: {
   jobId: number; itemId: number; stage: 'before' | 'after'; files: Shot[]; onChanged: () => void;
 }) {
+  const { api, staff } = useChecks();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -493,10 +506,12 @@ function ItemMedia({ jobId, itemId, stage, files, onChanged }: {
               : <img src={uploadUrl(f.file_path)} alt="" className="w-full h-full object-cover" />}
             {f.media_type === 'video' && <span className="material-symbols-outlined absolute inset-0 m-auto w-fit h-fit text-white text-[20px] drop-shadow pointer-events-none">play_circle</span>}
           </a>
-          <button type="button" onClick={() => remove(f)} aria-label="Delete file"
-            className="absolute top-0 right-0 bg-black/60 text-white rounded-bl-md leading-none p-0.5">
-            <span className="material-symbols-outlined text-[13px]">close</span>
-          </button>
+          {!staff && (
+            <button type="button" onClick={() => remove(f)} aria-label="Delete file"
+              className="absolute top-0 right-0 bg-black/60 text-white rounded-bl-md leading-none p-0.5">
+              <span className="material-symbols-outlined text-[13px]">close</span>
+            </button>
+          )}
         </div>
       ))}
       <button type="button" disabled={busy} onClick={() => pick('image')}
@@ -539,6 +554,7 @@ function VehicleStrip({ job }: { job: ChecksData['job'] }) {
 function ReportBar({ data, which, missing, onSaved }: {
   data: ChecksData; which: 'pre' | 'post'; missing: string[]; onSaved: (d: ChecksData) => void;
 }) {
+  const { api, staff } = useChecks();
   const [busy, setBusy] = useState(false);
   const rep = data.reports[which];
   const list = data.checklists[which === 'pre' ? 'arrival' : 'handover'];
@@ -578,7 +594,7 @@ function ReportBar({ data, which, missing, onSaved }: {
             <span className="material-symbols-outlined text-[15px]">open_in_new</span>Open report
           </a>
         )}
-        {rep.ready && (
+        {rep.ready && !staff && (
           <button type="button" disabled={busy} onClick={send} className="btn-primary text-xs inline-flex items-center gap-1">
             <span className="material-symbols-outlined text-[15px]">send</span>{sent && sent.status !== 'failed' ? 'Send again' : 'Send on WhatsApp'}
           </button>
@@ -607,7 +623,7 @@ function ReportBar({ data, which, missing, onSaved }: {
           ) : (
             <>
               <span className="text-amber-700">Waiting for the customer's {which === 'post' ? 'final ' : ''}approval</span>
-              <button type="button" onClick={approve} className="font-bold text-primary">Customer approved in person</button>
+              {!staff && <button type="button" onClick={approve} className="font-bold text-primary">Customer approved in person</button>}
             </>
           )}
         </div>
@@ -616,8 +632,64 @@ function ReportBar({ data, which, missing, onSaved }: {
   );
 }
 
+// ─── Approval for invoicing (admin / manager / accountant) ───
+function InvoiceApprovalBar({ data, onSaved }: { data: ChecksData; onSaved: (d: ChecksData) => void }) {
+  const { api, staff } = useChecks();
+  const { user } = useAuth();
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const a = data.invoice_approval;
+  if (!a || !a.required) return null;
+  const mayApprove = !staff && ((user?.role || 'admin') === 'admin' || !!user?.permissions?.perm_approve_invoice);
+  const fixed = a.returned_at && data.checklists.handover.completed_at && new Date(data.checklists.handover.completed_at) > new Date(a.returned_at);
+  const act = async (action: 'approve' | 'send_back') => {
+    if (action === 'send_back' && note.trim().length < 3) { showToast('Write what has to be fixed', 'warning'); return; }
+    setBusy(true);
+    try {
+      const r = await api.post(`/vehicle-checks/job/${data.job.id}/invoice-approval`, { action, note });
+      showToast(r.data.message, 'success');
+      setNote('');
+      onSaved(r.data.status);
+    } catch (err) {
+      showToast(errText(err, 'Could not save'), 'error');
+    } finally { setBusy(false); }
+  };
+  return (
+    <div className={`rounded-xl border p-3 space-y-2 ${a.approved_at ? 'border-emerald-300 bg-emerald-50/60 dark:bg-emerald-900/10' : 'border-amber-300 bg-amber-50/60 dark:bg-amber-900/10'}`}>
+      <div className="flex items-center gap-2">
+        <span className={`material-symbols-outlined text-[20px] ${a.approved_at ? 'text-emerald-600' : 'text-amber-600'}`}>{a.approved_at ? 'task_alt' : 'pending_actions'}</span>
+        <span className="text-sm font-bold text-on-surface">Approval for invoicing</span>
+      </div>
+      {a.approved_at ? (
+        <p className="text-xs text-emerald-800 dark:text-emerald-300">Approved by <b>{a.approved_by}</b> on {fmtTime(a.approved_at)}{a.note ? ` — ${a.note}` : ''}. The bill can be made now.</p>
+      ) : a.returned_at && !fixed ? (
+        <p className="text-xs text-red-700">Sent back by <b>{a.returned_by}</b> on {fmtTime(a.returned_at)}: {a.returned_note}. Fix it and save the post-inspection again.</p>
+      ) : a.can_approve ? (
+        <p className="text-xs text-amber-800 dark:text-amber-300">Waiting for an admin, manager or accountant to check this post-inspection and approve the car. No bill can be made before.</p>
+      ) : (
+        <p className="text-xs text-on-surface-variant">After the post-inspection is finished, an admin, manager or accountant must approve the car before any bill.</p>
+      )}
+      {mayApprove && a.can_approve && (
+        <div className="flex flex-wrap items-center gap-2">
+          <input className="input-field flex-1 min-w-[180px] py-1.5 text-xs" placeholder={a.approved_at ? 'What has to be fixed' : 'Note (needed to send back)'}
+            value={note} onChange={(e) => setNote(e.target.value)} aria-label="Approval note" />
+          {!a.approved_at && (
+            <button type="button" disabled={busy} onClick={() => act('approve')} className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50">
+              Approve for invoicing
+            </button>
+          )}
+          <button type="button" disabled={busy} onClick={() => act('send_back')} className="px-3 py-1.5 rounded-lg text-xs font-bold border border-red-300 text-red-700 hover:bg-red-50 disabled:opacity-50">
+            Send back
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ─── Belongings ───
 function BelongingsEditor({ data, onSaved }: { data: ChecksData; onSaved: (d: ChecksData) => void }) {
+  const { api, staff } = useChecks();
   const jobId = data.job.id;
   const [items, setItems] = useState(() => data.belongings.map((b) => ({ id: b.id as number | undefined, item: b.item, qty: b.qty, note: b.note || '' })));
   const [none, setNone] = useState(!!data.job.belongings_saved_at && data.belongings.length === 0);
@@ -702,7 +774,7 @@ function BelongingsEditor({ data, onSaved }: { data: ChecksData; onSaved: (d: Ch
           ) : (
             <>
               <span className="text-xs text-amber-700">Not confirmed by the customer yet</span>
-              <button type="button" onClick={confirmCounter} className="text-xs font-bold text-primary">Customer confirmed at the counter</button>
+              {!staff && <button type="button" onClick={confirmCounter} className="text-xs font-bold text-primary">Customer confirmed at the counter</button>}
             </>
           )
         )}
@@ -714,6 +786,7 @@ function BelongingsEditor({ data, onSaved }: { data: ChecksData; onSaved: (d: Ch
 }
 
 function ReturnBelongings({ data, onSaved }: { data: ChecksData; onSaved: (d: ChecksData) => void }) {
+  const { api } = useChecks();
   const mark = async (body: object) => {
     try {
       const r = await api.post(`/vehicle-checks/job/${data.job.id}/belongings/returned`, body);
@@ -752,8 +825,13 @@ function firstOpenStep(data: ChecksData): string {
 }
 
 // ─── Panel ───
-export default function VehicleChecksPanel({ jobId, refreshKey = 0 }: { jobId: number; refreshKey?: number }) {
+export default function VehicleChecksPanel({ jobId, refreshKey = 0, client, staffMode = false, onChange }: {
+  jobId: number; refreshKey?: number; client?: AxiosInstance; staffMode?: boolean;
+  /** Called after the checks load or change (the staff link re-reads what is still missing) */
+  onChange?: () => void;
+}) {
   const { user } = useAuth();
+  const api = client || defaultApi;
   const [data, setData] = useState<ChecksData | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -768,9 +846,13 @@ export default function VehicleChecksPanel({ jobId, refreshKey = 0 }: { jobId: n
         setFailed(false);
       })
       .catch(() => setFailed(true));
-  }, [jobId]);
+  }, [jobId, api]);
 
   useEffect(() => { load(); }, [load, refreshKey]);
+
+  const onChangeRef = useRef(onChange);
+  useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
+  useEffect(() => { if (data) onChangeRef.current?.(); }, [data]);
 
   if (failed) return null;
   if (!data) return <div className="glass-card-solid p-6 mb-6 animate-pulse h-24" />;
@@ -795,7 +877,7 @@ export default function VehicleChecksPanel({ jobId, refreshKey = 0 }: { jobId: n
   const reqVideo = data.settings.chk_require_video === 'true';
   const arrivalShotsDone = PHOTO_SLOTS.filter((s) => data.shots.arrival[s.key]).length + (data.shots.arrival.walkaround ? 1 : 0);
   const arrivalShotsNeeded = 4 + (reqVideo ? 1 : 0);
-  const isAdmin = (user?.role || 'admin') === 'admin';
+  const isAdmin = !staffMode && (user?.role || 'admin') === 'admin';
   const optional = !data.enforced;
   const m = data.enforced ? data.missing : data.all_missing;
 
@@ -836,6 +918,7 @@ export default function VehicleChecksPanel({ jobId, refreshKey = 0 }: { jobId: n
   const listBadge = (st: Stage) => (data.checklists[st].complete ? 'Done' : `${countDone(st)} / ${data.templates[st].length}`);
 
   return (
+    <ChecksCtx.Provider value={{ api, staff: staffMode }}>
     <div id="vehicle-checks" className="glass-card-solid p-5 md:p-6 mb-6 space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -909,6 +992,7 @@ export default function VehicleChecksPanel({ jobId, refreshKey = 0 }: { jobId: n
         </div>
         <ReturnBelongings data={data} onSaved={updated} />
         <ReportBar data={data} which="post" missing={postMissing} onSaved={updated} />
+        <InvoiceApprovalBar data={data} onSaved={updated} />
       </Section>
 
       {waiving && (
@@ -924,5 +1008,6 @@ export default function VehicleChecksPanel({ jobId, refreshKey = 0 }: { jobId: n
         </Modal>
       )}
     </div>
+    </ChecksCtx.Provider>
   );
 }

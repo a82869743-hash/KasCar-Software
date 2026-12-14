@@ -88,7 +88,9 @@ async function jobRow(jobId, conn = db) {
   const [[job]] = await conn.query(
     `SELECT id, job_no, reg_no, car_name, owner_name, mobile_no, status, is_quick_job, checks_required,
             checks_waived_by, checks_waived_reason, checks_waived_at, belongings_saved_at,
-            belongings_confirmed_at, belongings_confirmed_via, public_token, odometer, fuel_level
+            belongings_confirmed_at, belongings_confirmed_via, public_token, odometer, fuel_level,
+            invoice_approved_at, invoice_approved_by, invoice_approval_note,
+            invoice_returned_at, invoice_returned_by, invoice_returned_note
      FROM job_cards WHERE id = ?`,
     [jobId]
   );
@@ -112,7 +114,7 @@ async function jobCheckStatus(jobId, conn = db) {
     const row = lists.find((l) => l.stage === st);
     checklists[st] = row
       ? {
-        answers: parseAnswers(row.answers), note: row.note, complete: !!row.is_complete, completed_at: row.completed_at, completed_by: row.completed_by,
+        answers: parseAnswers(row.answers), note: row.note, complete: !!row.is_complete, completed_at: row.completed_at, completed_by: row.completed_by, completed_by_staff: row.completed_by_staff || null,
         approved_at: row.customer_approved_at || null, approved_via: row.customer_approved_via || null,
       }
       : { answers: [], note: null, complete: false, completed_at: null, completed_by: null, approved_at: null, approved_via: null };
@@ -151,6 +153,7 @@ async function jobCheckStatus(jobId, conn = db) {
 
   const applies = !!job.checks_required && (!job.is_quick_job || bool(s.chk_quick_jobs));
   const enforced = applies && !job.checks_waived_at;
+  const postReady = checklists.handover.complete && (!bool(s.chk_require_after_photos) || missingAfter.length === 0);
 
   return {
     job,
@@ -163,7 +166,19 @@ async function jobCheckStatus(jobId, conn = db) {
     item_media: itemMedia,
     reports: {
       pre: { ready: missingPhotos.length === 0 && checklists.arrival.complete && (!needVideo || !!arrivalShots[VIDEO_SLOT]) && !!job.belongings_saved_at },
-      post: { ready: checklists.handover.complete && (!bool(s.chk_require_after_photos) || missingAfter.length === 0) },
+      post: { ready: postReady },
+    },
+    // Approval for invoicing (admin / manager / accountant), after the post-inspection
+    invoice_approval: {
+      required: bool(s.chk_require_invoice_approval) && applies,
+      approved_at: job.invoice_approved_at || null,
+      approved_by: job.invoice_approved_by || null,
+      note: job.invoice_approval_note || null,
+      returned_at: job.invoice_returned_at || null,
+      returned_by: job.invoice_returned_by || null,
+      returned_note: job.invoice_returned_note || null,
+      // It can be approved once the post-inspection is done (or the checks were waived)
+      can_approve: postReady || !enforced,
     },
     belongings,
     new_damage: newDamage(checklists.arrival.answers, checklists.handover.answers),
@@ -200,6 +215,34 @@ async function gateError(jobId, target, conn = db) {
   return { error: `Finish the vehicle checks first: ${missing.join('; ')}.`, code: 'checks_missing', missing };
 }
 
+/** Error when a job may not be billed yet because no admin / manager / accountant approved it, else null. */
+async function approvalError(jobId, conn = db) {
+  const st = await jobCheckStatus(jobId, conn);
+  if (!st || !st.invoice_approval.required || st.invoice_approval.approved_at) return null;
+  const a = st.invoice_approval;
+  const fixedAfter = a.returned_at && st.checklists.handover.completed_at && new Date(st.checklists.handover.completed_at) > new Date(a.returned_at);
+  const msg = a.returned_at && !fixedAfter
+    ? `Sent back by ${a.returned_by || 'the approver'}: ${a.returned_note || 'see the job card'}. Fix it, then ask for approval again.`
+    : a.can_approve
+      ? 'Waiting for approval: an admin, manager or accountant must check the post-inspection and approve this car for invoicing.'
+      : 'Finish the post-inspection first, then an admin, manager or accountant approves the car for invoicing.';
+  return { error: msg, code: 'approval_needed' };
+}
+
+/** Express middleware: block a bill until the car is approved for invoicing. */
+function approvalGate() {
+  return async (req, res, next) => {
+    try {
+      const e = await approvalError(Number(req.params.id));
+      if (e) return res.status(409).json(e);
+      next();
+    } catch (err) {
+      console.error('invoice approval gate error:', err.message);
+      next(); // never lock people out because of a check failure
+    }
+  };
+}
+
 /** Express middleware for routes with :id that close or move a job. */
 function gate(target) {
   return async (req, res, next) => {
@@ -218,4 +261,5 @@ function gate(target) {
 module.exports = {
   STAGES, CONDITION_STAGES, TEMPLATE_STAGES, PHOTO_SLOTS, VIDEO_SLOT, SLOTS, STAGE_LABEL, ITEM_SLOT, REPORT_STAGE, ISSUE_ANSWERS,
   answersFor, templates, parseAnswers, cleanAnswers, newDamage, jobCheckStatus, gateError, gate, stepsFor,
+  approvalError, approvalGate,
 };

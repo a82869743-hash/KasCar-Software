@@ -39,6 +39,7 @@ const navSections = [
       { path: '/expenses', icon: 'trending_down', label: 'Expenses' },
       { path: '/vendors', icon: 'local_shipping', label: 'Vendors' },
       { path: '/accounts', icon: 'account_balance', label: 'Accounts' },
+      { path: '/invoice-approvals', icon: 'task_alt', label: 'Invoice Approvals' },
       { path: '/cars-earnings', icon: 'directions_car', label: 'Cars & Earnings' },
       { path: '/daily-report', icon: 'assessment', label: 'Daily Report' },
       { path: '/customer-payments', icon: 'payments', label: 'Payments' },

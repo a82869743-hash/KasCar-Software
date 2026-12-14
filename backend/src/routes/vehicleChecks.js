@@ -134,13 +134,19 @@ router.put('/job/:id(\\d+)/checklist/:stage', async (req, res) => {
     const sig = (list, n) => JSON.stringify([list.map((a) => [a.item_id, a.answer, a.note || null]), n || null]);
     const changed = sig(before.answers, before.note) !== sig(answers, note) || before.complete !== wantComplete;
     await db.query(
-      `INSERT INTO job_checklists (job_card_id, stage, answers, note, is_complete, completed_by, completed_at, updated_by)
-       VALUES (?, ?, ?, ?, ?, ?, ${wantComplete ? 'NOW()' : 'NULL'}, ?)
+      `INSERT INTO job_checklists (job_card_id, stage, answers, note, is_complete, completed_by, completed_by_staff, completed_at, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ${wantComplete ? 'NOW()' : 'NULL'}, ?)
        ON DUPLICATE KEY UPDATE answers = VALUES(answers), note = VALUES(note), is_complete = VALUES(is_complete),
-         completed_by = VALUES(completed_by), completed_at = VALUES(completed_at), updated_by = VALUES(updated_by)
+         completed_by = VALUES(completed_by), completed_by_staff = VALUES(completed_by_staff), completed_at = VALUES(completed_at), updated_by = VALUES(updated_by)
          ${changed ? ', customer_approved_at = NULL, customer_approved_via = NULL' : ''}`,
-      [id, stage, JSON.stringify(answers), note, wantComplete ? 1 : 0, wantComplete ? req.user.id : null, req.user.id]
+      [id, stage, JSON.stringify(answers), note, wantComplete ? 1 : 0, wantComplete ? req.user.id : null,
+        wantComplete ? req.user.staff_id || null : null, req.user.id]
     );
+    // A changed post-inspection must be approved for invoicing again
+    if (stage === 'handover' && changed && st.invoice_approval.approved_at) {
+      await db.query('UPDATE job_cards SET invoice_approved_at = NULL, invoice_approved_by = NULL, invoice_approval_note = NULL WHERE id = ?', [id]);
+      await logEdit(req, id, 'invoice_approval_cleared', 'Post-inspection changed after approval');
+    }
     if (wantComplete) reports.queueReports(id, req.user.id);
     res.json({ message: wantComplete ? `${vc.STAGE_LABEL[stage]} done` : 'Saved', status: await vc.jobCheckStatus(id) });
   } catch (err) { sendErr(res, err, 'PUT /vehicle-checks/checklist'); }
@@ -247,6 +253,77 @@ router.post('/job/:id(\\d+)/report/:which/send', async (req, res) => {
     if (r.sent) return res.json({ message: 'Report sent on WhatsApp' });
     throw fail(502, `Could not send on WhatsApp: ${r.error || r.skipped || 'unknown error'}`);
   } catch (err) { sendErr(res, err, 'POST /vehicle-checks/report/send'); }
+});
+
+// ───── Approval for invoicing (admin / manager / accountant) ─────
+async function logEdit(req, jobId, action, details) {
+  try {
+    await db.execute('INSERT INTO job_edit_log (job_card_id, user_id, user_name, action, details) VALUES (?, ?, ?, ?, ?)',
+      [jobId, req.user?.id || null, req.user?.username || null, action, String(details || '').slice(0, 4000)]);
+  } catch (e) { console.error('job_edit_log:', e.message); }
+}
+
+// Approve the car for invoicing, or send it back with what to fix
+router.post('/job/:id(\\d+)/invoice-approval', requirePerm('perm_approve_invoice'), async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const st = await loadJob(id);
+    const action = req.body?.action;
+    const note = String(req.body?.note || '').trim().slice(0, 300) || null;
+    const who = req.user.username || `user ${req.user.id}`;
+    if (action === 'approve') {
+      if (!st.invoice_approval.can_approve) throw fail(400, 'Finish the post-inspection first');
+      await db.query(
+        `UPDATE job_cards SET invoice_approved_at = NOW(), invoice_approved_by = ?, invoice_approval_note = ?,
+           invoice_returned_at = NULL, invoice_returned_by = NULL, invoice_returned_note = NULL WHERE id = ?`, [who, note, id]);
+      await logEdit(req, id, 'invoice_approved', note ? `Approved for invoicing: ${note}` : 'Approved for invoicing');
+      return res.json({ message: 'Approved for invoicing', status: await vc.jobCheckStatus(id) });
+    }
+    if (action === 'send_back') {
+      if (!note || note.length < 3) throw fail(400, 'Write what has to be fixed');
+      await db.query(
+        `UPDATE job_cards SET invoice_approved_at = NULL, invoice_approved_by = NULL, invoice_approval_note = NULL,
+           invoice_returned_at = NOW(), invoice_returned_by = ?, invoice_returned_note = ? WHERE id = ?`, [who, note, id]);
+      await logEdit(req, id, 'invoice_sent_back', `Sent back: ${note}`);
+      return res.json({ message: 'Sent back to the workshop', status: await vc.jobCheckStatus(id) });
+    }
+    throw fail(400, 'Unknown action');
+  } catch (err) { sendErr(res, err, 'POST /vehicle-checks/invoice-approval'); }
+});
+
+// Jobs waiting for approval (post-inspection done, not billed yet) and approved ones not billed yet
+router.get('/invoice-approvals', requirePerm('perm_approve_invoice'), async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT jc.id FROM job_cards jc
+       WHERE jc.is_deleted = 0 AND jc.status NOT IN ('invoiced', 'cancelled')
+         AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.job_card_id = jc.id)
+         AND NOT EXISTS (SELECT 1 FROM invoices_non_gst n WHERE n.job_card_id = jc.id AND n.deleted_at IS NULL)
+         AND (EXISTS (SELECT 1 FROM job_checklists c WHERE c.job_card_id = jc.id AND c.stage = 'handover' AND c.is_complete = 1)
+              OR jc.invoice_approved_at IS NOT NULL OR jc.invoice_returned_at IS NOT NULL)
+       ORDER BY jc.id DESC LIMIT 200`);
+    const out = { waiting: [], approved: [], sent_back: [] };
+    for (const { id } of rows) {
+      const st = await vc.jobCheckStatus(id);
+      if (!st || !st.invoice_approval.required) continue;
+      const j = st.job;
+      const [[sum]] = await db.query(
+        'SELECT COALESCE(SUM(amount), 0) v FROM job_card_services WHERE job_card_id = ? AND (is_selected IS NULL OR is_selected = 1)', [id]);
+      const issues = st.checklists.handover.answers.filter((a) => vc.ISSUE_ANSWERS.includes(a.answer))
+        .map((a) => ({ label: a.label, answer: a.answer, note: a.note || null }));
+      const row = {
+        id, job_no: j.job_no, reg_no: j.reg_no, car_name: j.car_name, owner_name: j.owner_name, status: j.status,
+        value: Number(sum.v), public_token: j.public_token,
+        post_done_at: st.checklists.handover.completed_at, post_ready: st.reports.post.ready,
+        issues, new_damage: st.new_damage, waived: !!st.waived,
+        approval: st.invoice_approval,
+      };
+      if (st.invoice_approval.approved_at) out.approved.push(row);
+      else if (st.invoice_approval.returned_at && !(st.checklists.handover.completed_at > st.invoice_approval.returned_at)) out.sent_back.push(row);
+      else if (st.invoice_approval.can_approve) out.waiting.push(row);
+    }
+    res.json(out);
+  } catch (err) { sendErr(res, err, 'GET /vehicle-checks/invoice-approvals'); }
 });
 
 // Admin can let a job skip the checks (e.g. towing, insurance surveyor job), with a reason

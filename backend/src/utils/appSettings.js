@@ -6,10 +6,15 @@ const DEFAULTS = {
   // Attendance
   att_lat: '',
   att_lng: '',
-  att_radius_m: '30', // must be within this distance of the garage
+  att_radius_m: '50', // must be within this distance of the garage
   att_max_accuracy_m: '30', // phone GPS must be at least this accurate
   att_require_face: 'true',
-  att_face_threshold: '0.5', // max face distance (lower = stricter); 0.6 is the usual loose value
+  att_face_threshold: '0.4', // max face distance (lower = stricter); shown as match % = (1 - distance) × 100, so 0.4 = 60%
+  // Staff link: job cards on the staff member's phone
+  att_jobs_enabled: 'true',
+  att_jobs_scope: 'all', // 'all' open jobs, or only those 'assigned' to the staff member
+  att_jobs_inspect: 'true', // pre / post inspection, job open / close checklists, photos and videos
+  att_jobs_status: 'true', // Start work / Work done
   att_shift_start: '09:30',
   att_shift_end: '19:30',
   att_grace_minutes: '10',
@@ -34,6 +39,7 @@ const DEFAULTS = {
   chk_quick_jobs: 'false', // apply the rules to quick (wash) job cards too
   chk_require_video: 'true',
   chk_require_after_photos: 'true', // post-inspection needs the 4 after-service photos
+  chk_require_invoice_approval: 'true', // admin / manager / accountant approves the post-inspection before any bill
   chk_require_post_approval: 'false', // customer must approve the post-inspection report before Delivered / invoice
   // Inventory
   inv_alert_enabled: 'false', // daily WhatsApp list of low-stock parts

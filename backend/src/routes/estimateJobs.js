@@ -244,6 +244,11 @@ router.post('/', async (req, res) => {
       await conn.rollback(); conn.release();
       return res.status(400).json({ error: 'At least one service is required' });
     }
+    // A bill on a job card needs the job approved for invoicing first
+    if (job_card_id) {
+      const notApproved = await require('../utils/vehicleChecks').approvalError(Number(job_card_id));
+      if (notApproved) { await conn.rollback(); conn.release(); return res.status(409).json(notApproved); }
+    }
 
     const subtotal = services.reduce((s, svc) => s + (parseFloat(svc.amount) || 0) + (estimate_type === 'non_gst_estimate' ? (parseFloat(svc.tax_amount) || 0) : 0), 0);
     const gst_pct = estimate_type === 'gst_estimate' ? (parseFloat(gst_percentage) || 18) : 0;

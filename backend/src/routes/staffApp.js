@@ -8,6 +8,7 @@ const { getSettings, num, bool } = require('../utils/appSettings');
 const { checkPunch, validDescriptor, REASON_TEXT } = require('../utils/attendanceCore');
 const { savePhoto, staffShift, applyPunch } = require('../utils/attendanceStore');
 const { todayLocal, nowLocalDateTime } = require('../utils/dates');
+const BRAND = require('../config/brand');
 
 const router = express.Router();
 const TOKEN_DAYS = 60;
@@ -26,8 +27,8 @@ function failed(mobile) {
   if (fails.size > 5000) fails.delete(fails.keys().next().value);
 }
 
-// A new PIN logs the phone out: tokens carry the time the PIN was set
-const pinVersion = (st) => (st.pin_set_at ? new Date(st.pin_set_at).getTime() : 0);
+const access = require('../utils/staffAccess');
+const { pinVersion } = access;
 
 const last10 = (m) => String(m || '').replace(/\D/g, '').slice(-10);
 
@@ -63,10 +64,8 @@ async function staffAuth(req, res, next) {
   const token = h.startsWith('Bearer ') ? h.slice(7) : null;
   if (!token) return res.status(401).json({ error: 'Please log in' });
   try {
-    const d = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-    if (d.kind !== 'staff' || !d.staff_id) throw new Error('not a staff token');
-    const [[staff]] = await db.query('SELECT * FROM staff WHERE id = ?', [d.staff_id]);
-    if (!staff || !staff.is_active || !staff.app_enabled || !staff.pin_hash || d.pv !== pinVersion(staff)) return res.status(401).json({ error: 'Please log in again' });
+    const staff = await access.staffFromToken(access.verify(token));
+    if (!staff) return res.status(401).json({ error: 'Please log in again' });
     req.staff = staff;
     next();
   } catch {
@@ -108,7 +107,8 @@ router.get('/me', async (req, res) => {
       face: await faceStatus(st.id),
       rules: {
         location_set: s.att_lat !== '' && s.att_lng !== '',
-        radius: num(s.att_radius_m, 30),
+        radius: num(s.att_radius_m, 50),
+        face_match_pct: Math.round((1 - num(s.att_face_threshold, 0.4)) * 100),
         max_accuracy: num(s.att_max_accuracy_m, 30),
         require_face: bool(s.att_require_face),
       },
@@ -120,6 +120,8 @@ router.get('/me', async (req, res) => {
       recent: days.slice(0, 10),
       pending,
       server_time: nowLocalDateTime(),
+      studio: { name: BRAND.name, address: BRAND.address },
+      jobs: await access.jobRights(st),
     });
   } catch (err) {
     console.error('GET /staff-app/me error:', err);
@@ -160,8 +162,8 @@ router.post('/punch', async (req, res) => {
       { lat, lng, accuracy, descriptor, blink: !!blink },
       {
         garageLat: s.att_lat, garageLng: s.att_lng,
-        radius: num(s.att_radius_m, 30), maxAccuracy: num(s.att_max_accuracy_m, 30),
-        requireFace: bool(s.att_require_face), threshold: num(s.att_face_threshold, 0.5), faces,
+        radius: num(s.att_radius_m, 50), maxAccuracy: num(s.att_max_accuracy_m, 30),
+        requireFace: bool(s.att_require_face), threshold: num(s.att_face_threshold, 0.4), faces,
       }
     );
     const at = nowLocalDateTime();
@@ -188,7 +190,7 @@ router.post('/punch', async (req, res) => {
         `INSERT INTO attendance_events (staff_id, event, result, reason, lat, lng, accuracy, distance, face_distance, photo, device, event_at)
          VALUES (?, ?, 'rejected', ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [...base, at]);
       let msg = REASON_TEXT[check.reason] || 'Not allowed';
-      if (check.reason === 'too_far') msg += ` You are about ${check.distance} m away (must be within ${num(s.att_radius_m, 30)} m).`;
+      if (check.reason === 'too_far') msg += ` You are about ${check.distance} m away (must be within ${num(s.att_radius_m, 50)} m of the studio).`;
       if (check.reason === 'gps_weak') msg += ` (accuracy ${Math.round(accuracy || 0)} m, needed ${num(s.att_max_accuracy_m, 30)} m)`;
       return res.status(422).json({ error: msg, reason: check.reason, distance: check.distance, can_request: !['no_location_set', 'no_face_enrolled'].includes(check.reason) });
     }
@@ -208,6 +210,75 @@ router.post('/punch', async (req, res) => {
     res.status(err.status || 500).json({ error: err.status ? err.message : 'Could not save attendance' });
   } finally {
     conn.release();
+  }
+});
+
+// ───── Job cards on the staff link ─────
+const STATUS_TEXT = { rfe: 'Waiting', estimation: 'Not started', spares_pending: 'Waiting for parts', wip: 'In work', ready: 'Work done', active: 'Open', done: 'Done' };
+
+async function jobsOn(req, res, next) {
+  try {
+    req.rights = await access.jobRights(req.staff);
+    if (!req.rights.enabled) return res.status(403).json({ error: 'Job cards are not open on your link. Ask the admin.' });
+    next();
+  } catch (err) { next(err); }
+}
+
+// Open job cards this staff member may see
+router.get('/jobs', jobsOn, async (req, res) => {
+  try {
+    const v = access.visibleWhere(req.staff, req.rights);
+    const [rows] = await db.query(
+      `SELECT jc.id, jc.job_no, jc.reg_no, jc.car_name, jc.owner_name, jc.status, jc.is_quick_job, jc.assigned_staff_id,
+              s.full_name assigned_to, DATE_FORMAT(COALESCE(jc.job_date, jc.created_at), '%Y-%m-%d %H:%i') received,
+              (SELECT GROUP_CONCAT(x.service_name ORDER BY x.id SEPARATOR ', ') FROM job_card_services x
+                WHERE x.job_card_id = jc.id AND (x.is_selected IS NULL OR x.is_selected = 1)) services
+       FROM job_cards jc LEFT JOIN staff s ON s.id = jc.assigned_staff_id
+       WHERE ${v.sql}
+       ORDER BY FIELD(jc.status, 'wip', 'estimation', 'rfe', 'spares_pending', 'ready'), jc.id DESC LIMIT 100`, v.args);
+    res.json({
+      rights: req.rights,
+      jobs: rows.map((r) => ({ ...r, status_text: STATUS_TEXT[r.status] || r.status, mine: r.assigned_staff_id === req.staff.id })),
+    });
+  } catch (err) {
+    console.error('GET /staff-app/jobs error:', err);
+    res.status(500).json({ error: 'Could not load job cards' });
+  }
+});
+
+// One job card: work to do (no prices), concerns, and what is still missing before each step
+router.get('/jobs/:id(\\d+)', jobsOn, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!(await access.canSeeJob(req.staff, req.rights, id))) return res.status(404).json({ error: 'This job card is not open to you' });
+    const vc = require('../utils/vehicleChecks');
+    const st = await vc.jobCheckStatus(id);
+    const [[job]] = await db.query(
+      `SELECT jc.id, jc.job_no, jc.reg_no, jc.car_name, jc.owner_name, jc.status, jc.notes, jc.service_type, jc.odometer, jc.fuel_level,
+              s.full_name assigned_to, DATE_FORMAT(COALESCE(jc.job_date, jc.created_at), '%Y-%m-%d %H:%i') received
+       FROM job_cards jc LEFT JOIN staff s ON s.id = jc.assigned_staff_id WHERE jc.id = ?`, [id]);
+    const [services] = await db.query(
+      `SELECT service_name, qty, item_type FROM job_card_services WHERE job_card_id = ? AND (is_selected IS NULL OR is_selected = 1) ORDER BY id`, [id]);
+    const [concerns] = await db.query('SELECT concern_text, is_completed FROM customer_concerns WHERE job_card_id = ? ORDER BY id', [id]).catch(() => [[]]);
+    const status = String(job.status || '').toLowerCase();
+    const before = ['rfe', 'estimation', 'spares_pending', 'active'].includes(status);
+    const need = (steps) => (st && st.enforced ? steps.flatMap((k) => st.missing[k]) : []);
+    res.json({
+      rights: req.rights,
+      job: { ...job, status_text: STATUS_TEXT[status] || status },
+      services: services.map((x) => ({ name: x.service_name, qty: Number(x.qty) || 1, part: x.item_type === 'part' })),
+      concerns,
+      checks_apply: !!(st && st.applies),
+      // The next step this staff member can take, and what is still missing for it
+      next: before
+        ? { status: 'wip', label: 'Start work', missing: need(vc.stepsFor('wip')) }
+        : status === 'wip'
+          ? { status: 'ready', label: 'Work done', missing: need(vc.stepsFor('ready')) }
+          : null,
+    });
+  } catch (err) {
+    console.error('GET /staff-app/jobs/:id error:', err);
+    res.status(500).json({ error: 'Could not load the job card' });
   }
 });
 

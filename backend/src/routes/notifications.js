@@ -169,6 +169,39 @@ router.get('/', async (req, res) => {
     }
 
     // Sort notifications: newest first
+    // 6. Cars waiting for approval to invoice (only for those who may approve)
+    try {
+      const { hasPerm } = require('../middleware/permissions');
+      if (await hasPerm(req, 'perm_approve_invoice')) {
+        const { getSettings, bool } = require('../utils/appSettings');
+        const s = await getSettings('chk_');
+        if (bool(s.chk_require_invoice_approval)) {
+          const [rows] = await db.query(
+            `SELECT jc.id, jc.job_no, jc.reg_no, jc.car_name, c.completed_at
+             FROM job_cards jc JOIN job_checklists c ON c.job_card_id = jc.id AND c.stage = 'handover' AND c.is_complete = 1
+             WHERE jc.is_deleted = 0 AND jc.checks_required = 1 AND jc.status NOT IN ('invoiced', 'cancelled')
+               AND jc.invoice_approved_at IS NULL
+               AND (jc.invoice_returned_at IS NULL OR c.completed_at > jc.invoice_returned_at)
+               AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.job_card_id = jc.id)
+               AND NOT EXISTS (SELECT 1 FROM invoices_non_gst n WHERE n.job_card_id = jc.id AND n.deleted_at IS NULL)
+             ORDER BY c.completed_at DESC LIMIT 50`);
+          for (const r of rows) {
+            list.push({
+              id: `invoice_approval_${r.id}_${new Date(r.completed_at).getTime()}`,
+              type: 'invoice_approval',
+              title: 'Approve for invoicing',
+              message: `${r.reg_no || r.job_no} ${r.car_name || ''}: post-inspection done, waiting for your approval.`.replace(/\s+/g, ' '),
+              link: '/invoice-approvals',
+              timestamp: new Date(r.completed_at).toISOString(),
+              severity: 'warning',
+            });
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('Notifications: Failed to fetch invoice approvals:', err.message);
+    }
+
     list.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
     res.json({ data: list });

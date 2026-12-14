@@ -17,7 +17,7 @@ const { linkLeadToJob } = require('../utils/leads');
 const { refreshOfferDiscount } = require('../utils/offers');
 const { syncJobStock } = require('../utils/stock');
 const { isInterState } = require('../utils/taxPlace');
-const { gate: checksGate, gateError: checksGateError } = require('../utils/vehicleChecks');
+const { gate: checksGate, gateError: checksGateError, approvalGate } = require('../utils/vehicleChecks');
 
 const router = express.Router();
 router.use(auth);
@@ -1863,7 +1863,7 @@ router.patch('/:id/status', async (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 // POST /api/job-cards/:id/generate-invoice
 // ═══════════════════════════════════════════════════════════════
-router.post('/:id/generate-invoice', checksGate('invoiced'), async (req, res) => {
+router.post('/:id/generate-invoice', checksGate('invoiced'), approvalGate(), async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -1992,7 +1992,7 @@ router.post('/:id/generate-invoice', checksGate('invoiced'), async (req, res) =>
 // ═══════════════════════════════════════════════════════════════
 // POST /api/job-cards/:id/generate-invoice-with-gst — Complete with GST
 // ═══════════════════════════════════════════════════════════════
-router.post('/:id/generate-invoice-with-gst', checksGate('invoiced'), async (req, res) => {
+router.post('/:id/generate-invoice-with-gst', checksGate('invoiced'), approvalGate(), async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -2103,7 +2103,7 @@ router.post('/:id/generate-invoice-with-gst', checksGate('invoiced'), async (req
 // ═══════════════════════════════════════════════════════════════
 // POST /api/job-cards/:id/generate-invoice-without-gst — Complete without GST
 // ═══════════════════════════════════════════════════════════════
-router.post('/:id/generate-invoice-without-gst', checksGate('invoiced'), async (req, res) => {
+router.post('/:id/generate-invoice-without-gst', checksGate('invoiced'), approvalGate(), async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -2223,7 +2223,7 @@ router.post('/:id/generate-invoice-without-gst', checksGate('invoiced'), async (
 // ═══════════════════════════════════════════════════════════════
 // POST /api/job-cards/:id/save-estimate — Save estimate (GST or Non-GST)
 // ═══════════════════════════════════════════════════════════════
-router.post('/:id/save-estimate', requirePerm('perm_edit_estimate'), checksGate('delivered'), async (req, res) => {
+router.post('/:id/save-estimate', requirePerm('perm_edit_estimate'), checksGate('delivered'), approvalGate(), async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();

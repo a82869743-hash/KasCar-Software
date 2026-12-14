@@ -32,6 +32,10 @@ async function buildReport(jobId, which) {
   if (list.completed_by) {
     const [[u]] = await db.query('SELECT full_name, username FROM admin_users WHERE id = ?', [list.completed_by]);
     inspector = u ? u.full_name || u.username : null;
+  } else if (list.completed_by_staff) {
+    // Done on the staff link
+    const [[sm]] = await db.query('SELECT full_name FROM staff WHERE id = ?', [list.completed_by_staff]);
+    inspector = sm ? sm.full_name : null;
   }
   const media = st.item_media[stage] || {};
   const items = list.answers.map((a) => ({

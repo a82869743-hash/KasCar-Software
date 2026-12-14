@@ -1,29 +1,41 @@
-// Staff attendance link (/attend), opened on the staff member's own phone.
-// Login with mobile + PIN, register face once, then check in / check out at the garage:
+// Staff link (/attend), opened on the staff member's own phone.
+// Login with mobile + PIN, register face once, then check in / check out at the studio:
 // location (within the set distance) + live face match with a blink + selfie.
+// When the admin allows it, a second tab shows the open job cards: the work to do (no prices),
+// the pre / post inspection with photos and videos, and Start work / Work done.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { BRAND } from '../config/brand';
 import { BlinkWatcher, loadFaceApi, readFace, snapshot } from '../utils/faceCapture';
-
-const TOKEN_KEY = 'kascar_staff_token';
-const staffApi = axios.create({ baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api' });
-staffApi.interceptors.request.use((config) => {
-  const t = localStorage.getItem(TOKEN_KEY);
-  if (t) config.headers.Authorization = `Bearer ${t}`;
-  return config;
-});
+import staffApi, { STAFF_TOKEN_KEY as TOKEN_KEY } from '../api/staffClient';
+import VehicleChecksPanel from '../components/VehicleChecksPanel';
 
 interface Me {
   staff: { id: number; name: string; code: string; role: string };
   shift: { start: string; end: string; weekly_off: number[]; grace: number };
   face: 'none' | 'pending' | 'approved' | 'rejected';
-  rules: { location_set: boolean; radius: number; max_accuracy: number; require_face: boolean };
+  rules: { location_set: boolean; radius: number; face_match_pct?: number; max_accuracy: number; require_face: boolean };
   today: { status: string; check_in_at: string | null; check_out_at: string | null; late_minutes: number; early_minutes: number; overtime_minutes: number } | null;
   month: { present: number; half: number; absent: number; leave: number; late: number };
   recent: { attendance_date: string; status: string; check_in_at: string | null; check_out_at: string | null; late_minutes: number }[];
   pending: { event: string; event_at: string; reason: string }[];
   server_time: string;
+  studio?: { name: string; address: string };
+  jobs?: Rights;
+}
+
+interface Rights { enabled: boolean; scope: 'all' | 'assigned'; inspect: boolean; status: boolean }
+interface JobRow {
+  id: number; job_no: string; reg_no: string; car_name: string | null; owner_name: string | null; status: string;
+  status_text: string; services: string | null; assigned_to: string | null; mine: boolean; received: string; is_quick_job: number;
+}
+interface JobDetail {
+  rights: Rights;
+  job: JobRow & { notes: string | null; service_type: string | null; odometer: string | number | null; fuel_level: string | null };
+  services: { name: string; qty: number; part: boolean }[];
+  concerns: { concern_text: string; is_completed: number }[];
+  checks_apply: boolean;
+  next: { status: 'wip' | 'ready'; label: string; missing: string[] } | null;
 }
 
 type Mode = 'in' | 'out' | 'enrol';
@@ -40,6 +52,7 @@ export default function StaffAttend() {
   const [mode, setMode] = useState<Mode | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [clock, setClock] = useState(() => new Date());
+  const [tab, setTab] = useState<'att' | 'jobs'>('att');
 
   useEffect(() => {
     const t = setInterval(() => setClock(new Date()), 15000);
@@ -77,9 +90,10 @@ export default function StaffAttend() {
   const next: Mode = t?.check_in_at ? 'out' : 'in';
   const offToday = me.shift.weekly_off.includes(clock.getDay());
   const needFace = me.rules.require_face && me.face !== 'approved';
+  const jobsOn = !!me.jobs?.enabled;
 
   return (
-    <Shell>
+    <Shell wide={jobsOn && tab === 'jobs'}>
       <div className="flex items-center justify-between mb-4">
         <div>
           <p className="text-xs text-on-surface-muted">Hello</p>
@@ -87,6 +101,19 @@ export default function StaffAttend() {
         </div>
         <button onClick={logout} className="text-xs font-semibold text-on-surface-muted px-3 py-2 rounded-lg border border-black/10 dark:border-white/10">Log out</button>
       </div>
+
+      {jobsOn && (
+        <div className="grid grid-cols-2 gap-1 p-1 mb-4 rounded-xl bg-black/5 dark:bg-white/5" role="tablist">
+          {([['att', 'Attendance', 'how_to_reg'], ['jobs', 'Job cards', 'directions_car']] as const).map(([k, label, icon]) => (
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+              className={`flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-sm font-bold ${tab === k ? 'bg-surface shadow text-primary' : 'text-on-surface-muted'}`}>
+              <span className="material-symbols-outlined text-[18px]">{icon}</span>{label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {jobsOn && tab === 'jobs' ? <JobsTab onSignedOut={logout} /> : (<>
 
       <div className="glass-card-solid p-5 mb-4 text-center">
         <p className="text-sm text-on-surface-muted">{clock.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
@@ -123,6 +150,13 @@ export default function StaffAttend() {
         {me.pending.length > 0 && (
           <p className="mt-3 text-xs text-amber-700 dark:text-amber-400">{me.pending.length} request(s) waiting for admin approval.</p>
         )}
+        <p className="mt-4 text-[11px] leading-relaxed text-on-surface-muted">
+          Check in and out only at the studio: within {me.rules.radius} m
+          {me.rules.require_face ? `, live selfie with a face match of at least ${me.rules.face_match_pct ?? 60}%` : ', with a live selfie'}.
+        </p>
+        {me.studio?.address && (
+          <p className="mt-1 text-[11px] leading-relaxed text-on-surface-muted whitespace-pre-line">{me.studio.name}{'\n'}{me.studio.address}</p>
+        )}
       </div>
 
       <div className="glass-card-solid p-4 mb-4">
@@ -148,6 +182,7 @@ export default function StaffAttend() {
           ))}
         </div>
       )}
+      </>)}
 
       {mode && (
         <CaptureSheet
@@ -162,11 +197,11 @@ export default function StaffAttend() {
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, wide = false }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <div className="min-h-screen bg-surface px-4 py-6">
-      <div className="max-w-md mx-auto">
-        <p className="text-center text-xs font-bold uppercase tracking-[0.2em] text-primary mb-5">{BRAND.name} · Attendance</p>
+      <div className={`${wide ? 'max-w-3xl' : 'max-w-md'} mx-auto`}>
+        <p className="text-center text-xs font-bold uppercase tracking-[0.2em] text-primary mb-5">{BRAND.name} · Staff</p>
         {children}
       </div>
     </div>
@@ -387,6 +422,175 @@ function CaptureSheet({ mode, maxAccuracy, requireFace, onClose, onDone }: {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// ───────── job cards tab ─────────
+const STATUS_TONE: Record<string, string> = {
+  wip: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
+  ready: 'bg-green-500/10 text-green-700 dark:text-green-400',
+};
+const AMBER = 'bg-amber-500/10 text-amber-700 dark:text-amber-400';
+
+function JobsTab({ onSignedOut }: { onSignedOut: () => void }) {
+  const [jobs, setJobs] = useState<JobRow[] | null>(null);
+  const [rights, setRights] = useState<Rights | null>(null);
+  const [err, setErr] = useState('');
+  const [openId, setOpenId] = useState<number | null>(null);
+  const [q, setQ] = useState('');
+
+  const [tick, setTick] = useState(0);
+  const load = () => setTick((t) => t + 1);
+
+  useEffect(() => {
+    let gone = false;
+    staffApi.get('/staff-app/jobs')
+      .then((r) => { if (gone) return; setErr(''); setJobs(r.data.jobs); setRights(r.data.rights); })
+      .catch((e) => {
+        if (gone) return;
+        if (axios.isAxiosError(e) && e.response?.status === 401) onSignedOut();
+        else setErr(errText(e, 'Could not load job cards. Check your internet.'));
+      });
+    return () => { gone = true; };
+  }, [tick, onSignedOut]);
+
+  if (openId) return <JobView id={openId} onBack={() => { setOpenId(null); load(); }} onSignedOut={onSignedOut} />;
+
+  const term = q.trim().toLowerCase();
+  const shown = (jobs || []).filter((j) => !term || `${j.reg_no} ${j.car_name || ''} ${j.job_no} ${j.owner_name || ''}`.toLowerCase().includes(term));
+
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        <input className="input-field flex-1" placeholder="Search car number" value={q} onChange={(e) => setQ(e.target.value)} />
+        <button onClick={load} className="btn-secondary px-3" aria-label="Refresh"><span className="material-symbols-outlined text-[20px]">refresh</span></button>
+      </div>
+      {rights?.scope === 'assigned' && <p className="text-xs text-on-surface-muted">Showing the job cards given to you.</p>}
+      {err && <p className="text-sm text-red-600">{err}</p>}
+      {!jobs && !err && <p className="text-center text-on-surface-muted py-10">Loading…</p>}
+      {jobs && shown.length === 0 && <p className="text-center text-on-surface-muted py-10">No open job cards.</p>}
+      {shown.map((j) => (
+        <button key={j.id} onClick={() => setOpenId(j.id)} className="glass-card-solid w-full text-left p-4 block">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="font-extrabold text-on-surface tracking-wide">{j.reg_no}</p>
+              <p className="text-sm text-on-surface-variant truncate">{j.car_name || '—'} · {j.job_no}</p>
+            </div>
+            <div className="flex flex-col items-end gap-1 shrink-0">
+              <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${STATUS_TONE[j.status] || AMBER}`}>{j.status_text}</span>
+              {j.mine && <span className="text-[10px] font-bold text-primary">Your job</span>}
+            </div>
+          </div>
+          {j.services && <p className="text-xs text-on-surface-muted mt-2 line-clamp-2">{j.services}</p>}
+          <p className="text-[11px] text-on-surface-muted mt-1">{j.assigned_to ? `With ${j.assigned_to}` : 'Not given to anyone yet'} · in {j.received}</p>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function JobView({ id, onBack, onSignedOut }: { id: number; onBack: () => void; onSignedOut: () => void }) {
+  const [d, setD] = useState<JobDetail | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [checksKey, setChecksKey] = useState(0);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await staffApi.get(`/staff-app/jobs/${id}`);
+      setD(r.data);
+      setErr('');
+    } catch (e) {
+      if (axios.isAxiosError(e) && e.response?.status === 401) onSignedOut();
+      else setErr(errText(e, 'Could not load the job card.'));
+    }
+  }, [id, onSignedOut]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const move = async () => {
+    if (!d?.next) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      await staffApi.patch(`/job-cards/${id}/status`, { status: d.next.status });
+      setMsg({ ok: true, text: d.next.status === 'wip' ? 'Work started.' : 'Marked as work done.' });
+      await load();
+      setChecksKey((k) => k + 1);
+    } catch (e) {
+      setMsg({ ok: false, text: errText(e, 'Could not update. Check your internet.') });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <button onClick={onBack} className="flex items-center gap-1 text-sm font-bold text-primary">
+        <span className="material-symbols-outlined text-[18px]">arrow_back</span>All job cards
+      </button>
+      {err && <p className="text-sm text-red-600">{err}</p>}
+      {!d && !err && <p className="text-center text-on-surface-muted py-10">Loading…</p>}
+      {d && (
+        <>
+          <div className="glass-card-solid p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-xl font-extrabold text-on-surface tracking-wide">{d.job.reg_no}</p>
+                <p className="text-sm text-on-surface-variant">{d.job.car_name || '—'} · {d.job.job_no}</p>
+                {d.job.owner_name && <p className="text-xs text-on-surface-muted">Owner: {d.job.owner_name}</p>}
+              </div>
+              <span className={`text-xs font-bold px-2 py-1 rounded-full ${STATUS_TONE[d.job.status] || AMBER}`}>{d.job.status_text}</span>
+            </div>
+            <p className="text-xs text-on-surface-muted mt-2">
+              {d.job.assigned_to ? `With ${d.job.assigned_to}` : 'Not given to anyone yet'}
+              {d.job.odometer ? ` · ${d.job.odometer} km` : ''}{d.job.fuel_level ? ` · fuel ${d.job.fuel_level}` : ''}
+            </p>
+
+            <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-muted mt-4 mb-1">Work to do</p>
+            {d.services.length === 0 ? <p className="text-sm text-on-surface-muted">No services added yet.</p> : (
+              <ul className="text-sm text-on-surface space-y-1">
+                {d.services.map((s, i) => (
+                  <li key={i} className="flex gap-2">
+                    <span className="material-symbols-outlined text-[16px] text-primary mt-0.5">{s.part ? 'settings' : 'build'}</span>
+                    <span>{s.name}{s.qty > 1 ? ` × ${s.qty}` : ''}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {d.concerns.length > 0 && (
+              <>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-on-surface-muted mt-4 mb-1">Customer said</p>
+                <ul className="text-sm text-on-surface space-y-1 list-disc pl-5">
+                  {d.concerns.map((c, i) => <li key={i} className={c.is_completed ? 'line-through text-on-surface-muted' : ''}>{c.concern_text}</li>)}
+                </ul>
+              </>
+            )}
+            {d.job.notes && <p className="text-xs text-on-surface-variant mt-3 whitespace-pre-line">Note: {d.job.notes}</p>}
+
+            {d.rights.status && d.next && (
+              <div className="mt-4">
+                {d.next.missing.length > 0 && (
+                  <div className="rounded-xl bg-amber-500/10 text-amber-800 dark:text-amber-300 text-xs p-3 mb-2">
+                    <p className="font-bold mb-1">Before “{d.next.label}”, finish:</p>
+                    <ul className="list-disc pl-4 space-y-0.5">{d.next.missing.map((m, i) => <li key={i}>{m}</li>)}</ul>
+                  </div>
+                )}
+                <button className="btn-primary w-full py-3 text-base" disabled={busy || d.next.missing.length > 0} onClick={move}>
+                  {busy ? 'Saving…' : d.next.label}
+                </button>
+              </div>
+            )}
+            {msg && <p className={`mt-3 text-sm font-semibold ${msg.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>{msg.text}</p>}
+          </div>
+
+          {d.rights.inspect && d.checks_apply && (
+            <VehicleChecksPanel jobId={id} client={staffApi} staffMode refreshKey={checksKey} onChange={load} />
+          )}
+        </>
+      )}
     </div>
   );
 }

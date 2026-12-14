@@ -23,6 +23,7 @@ import CashLedger from './pages/CashLedger';
 import Accounts from './pages/Accounts';
 import DailyReport from './pages/DailyReport';
 import CarsEarnings from './pages/CarsEarnings';
+import InvoiceApprovals from './pages/InvoiceApprovals';
 import Parts from './pages/Parts';
 import Exports from './pages/Exports';
 import PublicJobCardView from './pages/PublicJobCardView';
@@ -154,6 +155,7 @@ export default function App() {
             <Route path="/accounts" element={<Accounts />} />
             <Route path="/daily-report" element={<DailyReport />} />
             <Route path="/cars-earnings" element={<CarsEarnings />} />
+            <Route path="/invoice-approvals" element={<InvoiceApprovals />} />
             <Route path="/parts-sales" element={<PartsSales />} />
             <Route path="/parts" element={<Parts />} />
             <Route path="/exports" element={<Exports />} />

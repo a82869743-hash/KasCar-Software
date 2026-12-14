@@ -334,7 +334,7 @@ router.get('/staff', async (req, res) => {
           : f.find((x) => x.status === 'rejected') ? 'rejected' : 'none';
         return {
           id: st.id, name: st.full_name, code: st.staff_code, role: st.role, mobile: st.mobile_no,
-          pin_set: !!st.pin_hash, pin_set_at: st.pin_set_at, app_enabled: !!st.app_enabled,
+          pin_set: !!st.pin_hash, pin_set_at: st.pin_set_at, app_enabled: !!st.app_enabled, app_jobs: st.app_jobs !== 0,
           shift_start: st.shift_start ? String(st.shift_start).slice(0, 5) : null,
           shift_end: st.shift_end ? String(st.shift_end).slice(0, 5) : null,
           weekly_off: st.weekly_off, face, face_photo: (f.find((x) => x.status === face) || {}).photo || null,
@@ -355,6 +355,7 @@ router.put('/staff/:id(\\d+)', async (req, res) => {
     const sets = [];
     const vals = [];
     if (b.app_enabled !== undefined) { sets.push('app_enabled = ?'); vals.push(b.app_enabled ? 1 : 0); }
+    if (b.app_jobs !== undefined) { sets.push('app_jobs = ?'); vals.push(b.app_jobs ? 1 : 0); }
     for (const k of ['shift_start', 'shift_end']) {
       if (b[k] === undefined) continue;
       if (b[k] && !isTime(b[k])) return res.status(400).json({ error: 'Shift times must be HH:MM' });
@@ -410,7 +411,8 @@ router.put('/settings', async (req, res) => {
     if (b.att_lng !== undefined && b.att_lng !== '' && Math.abs(Number(b.att_lng)) > 180) return res.status(400).json({ error: 'Longitude out of range' });
     for (const k of ['att_shift_start', 'att_shift_end']) if (b[k] !== undefined && !isTime(b[k])) return res.status(400).json({ error: 'Shift times must be HH:MM' });
     if (b.att_radius_m !== undefined && !(num(b.att_radius_m) >= 10 && num(b.att_radius_m) <= 1000)) return res.status(400).json({ error: 'Radius must be 10 to 1000 m' });
-    if (b.att_face_threshold !== undefined && !(num(b.att_face_threshold) >= 0.3 && num(b.att_face_threshold) <= 0.7)) return res.status(400).json({ error: 'Face match level must be 0.3 to 0.7' });
+    if (b.att_face_threshold !== undefined && !(num(b.att_face_threshold) >= 0.3 && num(b.att_face_threshold) <= 0.7)) return res.status(400).json({ error: 'Face match must be 30% to 70%' });
+    if (b.att_jobs_scope !== undefined && !['all', 'assigned'].includes(b.att_jobs_scope)) return res.status(400).json({ error: 'Job cards: all or assigned' });
     await saveSettings(b, req.user?.id, 'att_');
     res.json(await getSettings('att_'));
   } catch (err) {

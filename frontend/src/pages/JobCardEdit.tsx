@@ -310,7 +310,8 @@ export default function JobCardEdit() {
   // A move was refused because vehicle checks are not finished: show the checks panel
   const showChecksIfBlocked = (err: unknown) => {
     const data = (err as { response?: { data?: { code?: string; error?: string } } })?.response?.data;
-    if (data?.code !== 'checks_missing') return false;
+    // Missing checks, or the car is not approved for invoicing yet: show the checks panel
+    if (data?.code !== 'checks_missing' && data?.code !== 'approval_needed') return false;
     setShowModal(null);
     setChecksRefresh(k => k + 1);
     showToast(data.error || 'Finish the vehicle checks first', 'error');

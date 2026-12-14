@@ -177,6 +177,28 @@ async function ensurePhase3Schema() {
     await moveToInspectionLists();
   }
 
+  // Staff link: job cards per staff member, and which staff member finished a checklist on the link
+  if (Object.keys(await columns('staff')).length) await addColumns('staff', [['app_jobs', 'TINYINT(1) NOT NULL DEFAULT 1']]);
+  if (Object.keys(await columns('job_checklists')).length) await addColumns('job_checklists', [['completed_by_staff', 'INT NULL']]);
+  // Attendance rules: 50 m from the studio and a 60% face match. Only the old defaults are moved;
+  // a value the garage chose itself is kept. Once.
+  const [[rulesDone]] = await db.query("SELECT 1 x FROM settings WHERE setting_key = 'att_rules_v2'");
+  if (!rulesDone) {
+    await db.query("UPDATE settings SET setting_value = '50' WHERE setting_key = 'att_radius_m' AND setting_value = '30'");
+    await db.query("UPDATE settings SET setting_value = '0.4' WHERE setting_key = 'att_face_threshold' AND setting_value = '0.5'");
+    await db.query("INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('att_rules_v2', '1')");
+  }
+
+  // Approval for invoicing: an admin, manager or accountant checks the post-inspection, then the job can be billed
+  await addColumns('job_cards', [
+    ['invoice_approved_at', 'DATETIME NULL'],
+    ['invoice_approved_by', 'VARCHAR(100) NULL'],
+    ['invoice_approval_note', 'VARCHAR(300) NULL'],
+    ['invoice_returned_at', 'DATETIME NULL'],
+    ['invoice_returned_by', 'VARCHAR(100) NULL'],
+    ['invoice_returned_note', 'VARCHAR(300) NULL'],
+  ]);
+
   // Leads page permission: roles that can manage customers start with it
   const roleCols = await columns('roles');
   if (Object.keys(roleCols).length && !roleCols.perm_leads) {
@@ -211,12 +233,17 @@ async function ensurePhase3Schema() {
       if (r.affectedRows) console.log(`Added a basic permission row for role '${role}' (edit it in Super Admin → Roles)`);
     }
   }
+  if (Object.keys(roleCols).length && !roleCols.perm_approve_invoice) {
+    await db.query('ALTER TABLE roles ADD COLUMN `perm_approve_invoice` TINYINT(1) NOT NULL DEFAULT 0');
+    await db.query("UPDATE roles SET perm_approve_invoice = 1 WHERE role_name IN ('admin', 'accountant', 'manager')");
+  }
   if (Object.keys(roleCols).length) await addAccountantRole();
+  if (Object.keys(roleCols).length) await addManagerRole();
 }
 
 // Accountant login: sees money and the Cars & Earnings report, cannot change job cards.
 // Added once; if the admin deletes or edits the role later it is left alone.
-const ACCOUNTANT_PERMS = ['perm_view_accounts', 'perm_view_payments', 'perm_reports', 'perm_expenses', 'perm_vendors'];
+const ACCOUNTANT_PERMS = ['perm_view_accounts', 'perm_view_payments', 'perm_reports', 'perm_expenses', 'perm_vendors', 'perm_approve_invoice'];
 async function addAccountantRole() {
   const [[done]] = await db.query("SELECT 1 x FROM settings WHERE setting_key = 'role_accountant_added'");
   if (done) return;
@@ -228,6 +255,22 @@ async function addAccountantRole() {
   );
   if (r.affectedRows) console.log("Added the 'accountant' login role (Cars & Earnings, accounts, payments, expenses, vendors)");
   await db.query("INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('role_accountant_added', '1')");
+}
+
+// Manager login: runs the workshop (job cards, customers, stock, attendance, money, reports) and
+// approves cars for invoicing. No system settings, payroll or deleting bills. Added once.
+const MANAGER_OFF = ['perm_settings', 'perm_payroll', 'perm_delete_invoice'];
+async function addManagerRole() {
+  const [[done]] = await db.query("SELECT 1 x FROM settings WHERE setting_key = 'role_manager_added'");
+  if (done) return;
+  const perms = Object.keys(await columns('roles')).filter((c) => c.startsWith('perm_'));
+  if (!perms.length) return;
+  const [r] = await db.query(
+    `INSERT IGNORE INTO roles (role_name, ${perms.map((c) => '`' + c + '`').join(', ')}) VALUES ('manager', ${perms.map(() => '?').join(', ')})`,
+    perms.map((c) => (MANAGER_OFF.includes(c) ? 0 : 1))
+  );
+  if (r.affectedRows) console.log("Added the 'manager' login role (edit it in Super Admin → Roles)");
+  await db.query("INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('role_manager_added', '1')");
 }
 
 // Arrival and handover lists still on the first default list become the pre- and post-inspection

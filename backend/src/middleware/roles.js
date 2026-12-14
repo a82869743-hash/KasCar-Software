@@ -24,12 +24,15 @@ const readOnlyForTechnician = (req, res, next) => {
 };
 
 // The accountant login looks at the workshop but does not change it: on the routers this guards
-// (job cards, customers, staff, stock, settings...) it may only read. Money pages (payments, expenses,
+// (job cards, customers, staff, stock, settings...) it may only read, apart from approving a car for
+// invoicing. Money pages (payments, expenses,
 // vendors, accounts, client billing) are not guarded here and follow the role's permissions.
 const readOnlyForAccountant = (req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   return require('./auth')(req, res, () => {
-    if (req.user && req.user.role === 'accountant') {
+    // Approving a car for invoicing is the accountant's job
+    const approval = req.baseUrl === '/api/vehicle-checks' && req.method === 'POST' && /^\/job\/\d+\/invoice-approval\/?$/.test(req.path);
+    if (req.user && req.user.role === 'accountant' && !approval) {
       return res.status(403).json({ error: 'The accountant login can only view this' });
     }
     next();

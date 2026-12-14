@@ -59,6 +59,7 @@ function mapStaffRoleToAdminRole(staffRole) {
   if (!staffRole) return 'staff';
   const sr = staffRole.toLowerCase();
   if (sr === 'admin') return 'admin';
+  if (sr.includes('manager')) return 'manager';
   if (sr.includes('advisor')) return 'service_advisor';
   if (sr.includes('accountant') || sr.includes('accounts')) return 'accountant';
   if (sr.includes('cashier')) return 'cashier';

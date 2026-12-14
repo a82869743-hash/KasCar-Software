@@ -5,6 +5,7 @@ import api from '../api/axios';
 import AnimatedPage from '../components/shared/AnimatedPage';
 import Modal from '../components/shared/Modal';
 import { showToast } from '../components/shared/Toast';
+import { BRAND } from '../config/brand';
 
 type Tab = 'today' | 'month' | 'requests' | 'staff' | 'settings';
 const errMsg = (e: unknown, f: string) => (e as { response?: { data?: { error?: string } } })?.response?.data?.error || f;
@@ -13,8 +14,10 @@ const localToday = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/** Face distance (0 = same face) shown as a match %: 0.4 → 60% */
+const facePct = (d: number | string | null) => `${Math.max(0, Math.round((1 - Number(d)) * 100))}% face match`;
 const REASONS: Record<string, string> = {
-  no_location_set: 'Garage location not set', no_gps: 'No location', gps_weak: 'Weak GPS', too_far: 'Too far from garage',
+  no_location_set: 'Studio location not set', no_gps: 'No location', gps_weak: 'Weak GPS', too_far: 'Too far from the studio',
   no_face_enrolled: 'Face not registered', face_missing: 'No face seen', no_blink: 'No blink', face_mismatch: 'Face did not match',
 };
 const STATE: Record<string, [string, string]> = {
@@ -69,7 +72,7 @@ export default function Attendance() {
       <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
         <div>
           <h1 className="text-2xl font-extrabold text-on-surface font-headline">Attendance</h1>
-          <p className="text-sm text-on-surface-variant">Staff check in on their phone at the garage with face check. You can also mark it here.</p>
+          <p className="text-sm text-on-surface-variant">Staff check in on their phone at the studio with a live selfie, location and face check. The same link shows them their job cards. You can also mark attendance here.</p>
         </div>
         <StaffLinkButton />
       </div>
@@ -97,10 +100,12 @@ function StaffLinkButton() {
     <div className="flex items-center gap-2 glass-card-solid px-3 py-2">
       <span className="material-symbols-outlined text-primary">smartphone</span>
       <div className="text-xs">
-        <p className="text-on-surface-muted">Staff attendance link</p>
+        <p className="text-on-surface-muted">Staff link: attendance + job cards</p>
         <p className="font-mono font-semibold text-on-surface">{link}</p>
       </div>
       <button className="btn-secondary text-xs px-3 py-1.5" onClick={() => { navigator.clipboard?.writeText(link); showToast('Link copied'); }}>Copy</button>
+      <a className="btn-secondary text-xs px-3 py-1.5" target="_blank" rel="noreferrer"
+        href={`https://wa.me/?text=${encodeURIComponent(`${BRAND.name} staff link (attendance and job cards): ${link}\nLog in with your mobile number and the PIN the admin gives you.`)}`}>WhatsApp</a>
     </div>
   );
 }
@@ -184,7 +189,7 @@ function TodayTab() {
                   </td>
                   <td className="p-3 text-xs text-on-surface-variant">
                     {r.in_distance !== null ? <>{r.in_distance} m away<br /></> : null}
-                    {r.in_face !== null ? <>face {Number(r.in_face).toFixed(2)}</> : null}
+                    {r.in_face !== null ? <>{facePct(r.in_face)}</> : null}
                   </td>
                   <td className="p-3"><div className="flex gap-1">{r.in_photo && <PrivatePhoto path={r.in_photo} className="w-10 h-10" />}{r.out_photo && <PrivatePhoto path={r.out_photo} className="w-10 h-10" />}</div></td>
                   <td className="p-3 text-right whitespace-nowrap">
@@ -271,7 +276,7 @@ function DayDetail({ staffId, name, date, onClose }: { staffId: number; name: st
                 <div className="flex-1">
                   <p className="font-semibold text-on-surface">{e.event === 'check_in' ? 'Check in' : 'Check out'} · {String(e.event_at).slice(11, 16)}
                     <span className={`ml-2 text-xs ${e.result === 'ok' || e.result === 'approved' ? 'text-green-600' : e.result === 'pending' ? 'text-amber-600' : 'text-red-600'}`}>{e.result}</span></p>
-                  <p className="text-xs text-on-surface-variant">{e.reason ? REASONS[e.reason] || e.reason : 'All checks passed'}{e.distance !== null ? ` · ${e.distance} m away` : ''}{e.accuracy !== null ? ` · GPS ±${e.accuracy} m` : ''}{e.face_distance !== null ? ` · face ${Number(e.face_distance).toFixed(2)}` : ''}{e.note ? ` · “${e.note}”` : ''}</p>
+                  <p className="text-xs text-on-surface-variant">{e.reason ? REASONS[e.reason] || e.reason : 'All checks passed'}{e.distance !== null ? ` · ${e.distance} m away` : ''}{e.accuracy !== null ? ` · GPS ±${e.accuracy} m` : ''}{e.face_distance !== null ? ` · ${facePct(e.face_distance)}` : ''}{e.note ? ` · “${e.note}”` : ''}</p>
                 </div>
               </div>
             ))}
@@ -393,7 +398,7 @@ function RequestsTab({ onChange }: { onChange: () => void }) {
             <PrivatePhoto path={e.photo} className="w-16 h-16 shrink-0" />
             <div className="flex-1 text-sm">
               <p className="font-semibold text-on-surface">{e.name} · {e.event === 'check_in' ? 'Check in' : 'Check out'} at {String(e.event_at).slice(0, 16)}</p>
-              <p className="text-xs text-red-600">{REASONS[e.reason || ''] || e.reason}{e.distance !== null ? ` · ${e.distance} m away` : ''}{e.accuracy !== null ? ` · GPS ±${e.accuracy} m` : ''}{e.face_distance !== null ? ` · face ${Number(e.face_distance).toFixed(2)}` : ''}</p>
+              <p className="text-xs text-red-600">{REASONS[e.reason || ''] || e.reason}{e.distance !== null ? ` · ${e.distance} m away` : ''}{e.accuracy !== null ? ` · GPS ±${e.accuracy} m` : ''}{e.face_distance !== null ? ` · ${facePct(e.face_distance)}` : ''}</p>
               {e.note && <p className="text-xs text-on-surface-variant">“{e.note}”</p>}
               <div className="flex gap-2 mt-2">
                 <button className="btn-primary text-xs px-3 py-1.5" onClick={() => act(`/attendance-admin/requests/${e.id}/approve`)}>Approve</button>
@@ -432,7 +437,7 @@ function RequestsTab({ onChange }: { onChange: () => void }) {
                   <td className="p-2 text-on-surface-variant">{String(e.event_at).slice(0, 16)}</td>
                   <td className="p-2">{e.event === 'check_in' ? 'In' : 'Out'}</td>
                   <td className={`p-2 text-xs font-semibold ${e.result === 'approved' ? 'text-green-600' : 'text-red-600'}`}>{e.result}</td>
-                  <td className="p-2 text-xs text-on-surface-variant">{REASONS[e.reason || ''] || e.reason}{e.distance !== null ? ` · ${e.distance} m` : ''}{e.face_distance !== null ? ` · face ${Number(e.face_distance).toFixed(2)}` : ''}</td>
+                  <td className="p-2 text-xs text-on-surface-variant">{REASONS[e.reason || ''] || e.reason}{e.distance !== null ? ` · ${e.distance} m` : ''}{e.face_distance !== null ? ` · ${facePct(e.face_distance)}` : ''}</td>
                 </tr>
               ))}
               {d.recent.length === 0 && <tr><td className="p-3 text-on-surface-muted">None yet.</td></tr>}
@@ -445,7 +450,7 @@ function RequestsTab({ onChange }: { onChange: () => void }) {
 }
 
 // ───────── Staff & shifts ─────────
-interface StaffApp { id: number; name: string; code: string; role: string; mobile: string | null; pin_set: boolean; app_enabled: boolean; shift_start: string | null; shift_end: string | null; weekly_off: string | null; face: string; face_photo: string | null; last_punch: string | null }
+interface StaffApp { id: number; name: string; code: string; role: string; mobile: string | null; pin_set: boolean; app_enabled: boolean; app_jobs: boolean; shift_start: string | null; shift_end: string | null; weekly_off: string | null; face: string; face_photo: string | null; last_punch: string | null }
 function StaffTab() {
   const [d, setD] = useState<{ defaults: { shift_start: string; shift_end: string; weekly_off: string }; staff: StaffApp[] } | null>(null);
   const [edit, setEdit] = useState<StaffApp | null>(null);
@@ -459,6 +464,9 @@ function StaffTab() {
   const toggle = async (s: StaffApp) => {
     try { await api.put(`/attendance-admin/staff/${s.id}`, { app_enabled: !s.app_enabled }); load(); } catch (e) { showToast(errMsg(e, 'Failed'), 'error'); }
   };
+  const toggleJobs = async (s: StaffApp) => {
+    try { await api.put(`/attendance-admin/staff/${s.id}`, { app_jobs: !s.app_jobs }); load(); } catch (e) { showToast(errMsg(e, 'Failed'), 'error'); }
+  };
   const resetFace = async (s: StaffApp) => {
     if (!window.confirm(`Remove ${s.name}'s face? They must register again on their phone.`)) return;
     try { await api.post(`/attendance-admin/faces/${s.id}/reset`, {}); showToast('Face removed'); load(); } catch (e) { showToast(errMsg(e, 'Failed'), 'error'); }
@@ -467,11 +475,21 @@ function StaffTab() {
   const offText = (w: string | null) => (w === 'none' ? 'No weekly off' : w === null || w === '' ? `Default (${String(d.defaults.weekly_off).split(',').map((x) => DAYS[Number(x)]).join(', ')})` : w.split(',').map((x) => DAYS[Number(x)]).join(', '));
   const FACE: Record<string, string> = { approved: 'text-green-600', pending: 'text-amber-600', rejected: 'text-red-600', none: 'text-on-surface-muted' };
   return (
+    <div className="space-y-3">
+    <div className="glass-card-solid p-4 text-sm text-on-surface-variant">
+      <p className="font-bold text-on-surface mb-1">Give a staff member the staff link</p>
+      <ol className="list-decimal pl-5 space-y-0.5 text-xs">
+        <li>Add them on the Staff page with their mobile number (once).</li>
+        <li>Here, press <b>Make PIN</b> and send the link + PIN on WhatsApp.</li>
+        <li>They log in on their phone, register their face once, and you approve it in Requests.</li>
+        <li><b>Job cards</b> On / Off chooses if they also see the job cards (rules in Location &amp; rules).</li>
+      </ol>
+    </div>
     <div className="glass-card-solid overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
           <tr className="text-left text-[11px] uppercase tracking-wider text-on-surface-muted border-b border-black/5 dark:border-white/10">
-            <th className="p-3">Staff</th><th className="p-3">Mobile</th><th className="p-3">Shift</th><th className="p-3">Weekly off</th><th className="p-3">Face</th><th className="p-3">App</th><th className="p-3 text-right">Actions</th>
+            <th className="p-3">Staff</th><th className="p-3">Mobile</th><th className="p-3">Shift</th><th className="p-3">Weekly off</th><th className="p-3">Face</th><th className="p-3">App</th><th className="p-3">Job cards</th><th className="p-3 text-right">Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -485,6 +503,12 @@ function StaffTab() {
               <td className="p-3">
                 <button onClick={() => toggle(s)} className={`text-xs font-semibold px-2 py-1 rounded-full ${s.app_enabled && s.pin_set ? 'bg-green-500/15 text-green-700' : 'bg-slate-500/15 text-on-surface-variant'}`}>
                   {!s.pin_set ? 'No PIN' : s.app_enabled ? 'On' : 'Off'}
+                </button>
+              </td>
+              <td className="p-3">
+                <button onClick={() => toggleJobs(s)} title="Show job cards in this person's staff link"
+                  className={`text-xs font-semibold px-2 py-1 rounded-full ${s.app_jobs ? 'bg-green-500/15 text-green-700' : 'bg-slate-500/15 text-on-surface-variant'}`}>
+                  {s.app_jobs ? 'On' : 'Off'}
                 </button>
               </td>
               <td className="p-3 text-right whitespace-nowrap">
@@ -504,13 +528,14 @@ function StaffTab() {
             <p className="text-sm text-on-surface-variant">Give this PIN to {pin.name}. It is shown only now.</p>
             {pin.mobile && (
               <a className="btn-primary inline-flex" target="_blank" rel="noreferrer"
-                href={`https://wa.me/91${pin.mobile.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(`Attendance link: ${window.location.origin}/attend\nLogin with your mobile number and PIN: ${pin.pin}`)}`}>
+                href={`https://wa.me/91${pin.mobile.replace(/\D/g, '').slice(-10)}?text=${encodeURIComponent(`${BRAND.name} staff link (attendance and job cards): ${window.location.origin}/attend\nLog in with your mobile number and PIN: ${pin.pin}`)}`}>
                 Send link + PIN on WhatsApp
               </a>
             )}
           </div>
         </Modal>
       )}
+    </div>
     </div>
   );
 }
@@ -580,25 +605,61 @@ function SettingsTab() {
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
   };
+  const pct = s.att_face_threshold === '' || s.att_face_threshold === undefined ? '' : String(Math.round((1 - Number(s.att_face_threshold)) * 100));
+  const setPct = (v: string) => set('att_face_threshold', v === '' ? '' : String(Math.round((1 - Number(v) / 100) * 100) / 100));
+  const tick = (k: string, label: string, hint = '') => (
+    <label className="flex items-start gap-2 text-sm text-on-surface">
+      <input type="checkbox" className="mt-1" checked={s[k] === 'true'} onChange={(e) => set(k, e.target.checked ? 'true' : 'false')} />
+      <span>{label}{hint && <span className="block text-[11px] text-on-surface-muted">{hint}</span>}</span>
+    </label>
+  );
   const field = (k: string, label: string, type = 'text', hint = '') => (
     <div><label className="input-label">{label}</label><input type={type} className="input-field" value={s[k] ?? ''} onChange={(e) => set(k, e.target.value)} />{hint && <p className="text-[11px] text-on-surface-muted mt-1">{hint}</p>}</div>
   );
   return (
     <div className="grid lg:grid-cols-2 gap-5">
       <div className="glass-card-solid p-5 space-y-4">
-        <h3 className="font-bold text-on-surface">Garage location</h3>
-        <p className="text-xs text-on-surface-muted">Stand inside the garage with this phone or laptop and press the button, or paste the numbers from Google Maps.</p>
+        <h3 className="font-bold text-on-surface">Studio location</h3>
+        <div className="rounded-xl bg-black/5 dark:bg-white/5 p-3 text-xs">
+          <p className="font-bold text-on-surface">{BRAND.name}</p>
+          <p className="text-on-surface-variant whitespace-pre-line">{BRAND.address}</p>
+          <p className="text-on-surface-muted mt-1">The address comes from Super Admin → Business Profile. For a {s.att_radius_m || 50} m limit the map pin must be exact, so set it from a phone standing inside the studio.</p>
+        </div>
+        <p className="text-xs text-on-surface-muted">Stand inside the studio with your phone, open this page and press the button, then Save. Or paste the numbers from Google Maps.</p>
         <button className="btn-secondary" onClick={useMine} disabled={locating}><span className="material-symbols-outlined text-[18px] mr-1 align-middle">my_location</span>{locating ? 'Finding…' : 'Use my current location'}</button>
         <div className="grid grid-cols-2 gap-3">{field('att_lat', 'Latitude')}{field('att_lng', 'Longitude')}</div>
         {s.att_lat && s.att_lng && <a className="text-xs text-primary font-semibold" target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${s.att_lat},${s.att_lng}`}>Check on Google Maps →</a>}
         <div className="grid grid-cols-2 gap-3">
-          {field('att_radius_m', 'Allowed distance (m)', 'number', 'Staff must be within this distance')}
+          {field('att_radius_m', 'Allowed distance (m)', 'number', 'Staff must be within this distance of the studio (50 m)')}
           {field('att_max_accuracy_m', 'Needed GPS accuracy (m)', 'number', 'Weaker GPS readings are refused')}
         </div>
         <label className="flex items-center gap-2 text-sm text-on-surface"><input type="checkbox" checked={s.att_require_face === 'true'} onChange={(e) => set('att_require_face', e.target.checked ? 'true' : 'false')} />Face check with blink is required</label>
-        {field('att_face_threshold', 'Face match strictness (0.3 strict – 0.6 loose)', 'number', '0.5 is a good balance')}
+        <div>
+          <label className="input-label">Face must match at least (%)</label>
+          <input type="number" min={30} max={70} step={1} className="input-field" value={pct} onChange={(e) => setPct(e.target.value)} />
+          <p className="text-[11px] text-on-surface-muted mt-1">60–70% is a good range. Higher is stricter: a real person can fail more often in poor light.</p>
+        </div>
       </div>
       <div className="space-y-5">
+        <div className="glass-card-solid p-5 space-y-3">
+          <h3 className="font-bold text-on-surface">Staff link: job cards</h3>
+          <p className="text-xs text-on-surface-muted">What staff can do with job cards on their phone. No prices or customer mobile numbers are shown. Turn it off for one person in Staff &amp; shifts.</p>
+          {tick('att_jobs_enabled', 'Show job cards in the staff link')}
+          {s.att_jobs_enabled === 'true' && (
+            <>
+              <div>
+                <label className="input-label">Which job cards</label>
+                <select className="input-field" value={s.att_jobs_scope || 'all'} onChange={(e) => set('att_jobs_scope', e.target.value)}>
+                  <option value="all">All open job cards</option>
+                  <option value="assigned">Only the ones given to them</option>
+                </select>
+              </div>
+              {tick('att_jobs_inspect', 'Do the pre / post inspection', 'Checklists, 360° photos, walk-around video, belongings')}
+              {tick('att_jobs_status', 'Press Start work and Work done', 'Billing and delivery stay at the counter')}
+            </>
+          )}
+          <div className="flex justify-end"><button className="btn-primary" onClick={save}>Save settings</button></div>
+        </div>
         <div className="glass-card-solid p-5 space-y-4">
           <h3 className="font-bold text-on-surface">Default shift</h3>
           <div className="grid grid-cols-2 gap-3">{field('att_shift_start', 'Starts', 'time')}{field('att_shift_end', 'Ends', 'time')}</div>
