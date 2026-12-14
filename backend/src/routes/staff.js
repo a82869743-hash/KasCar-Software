@@ -32,8 +32,13 @@ async function pickLoginRole(conn, req, wanted, jobTitle) {
     if (wanted === 'admin' && req.user.role !== 'admin') return { error: 'Only admins can assign the admin role', status: 403 };
     return { role: String(wanted) };
   }
-  const guess = mapStaffRoleToAdminRole(jobTitle);
+  let guess = mapStaffRoleToAdminRole(jobTitle);
   if (guess === 'admin' && req.user.role !== 'admin') return { error: 'Only admins can assign the admin role', status: 403 };
+  // A guessed role the garage has deleted falls back to the basic staff role
+  if (guess !== 'admin') {
+    const [[r]] = await conn.query('SELECT role_name FROM roles WHERE role_name = ?', [guess]);
+    if (!r) guess = 'staff';
+  }
   return { role: guess };
 }
 
@@ -55,7 +60,8 @@ function mapStaffRoleToAdminRole(staffRole) {
   const sr = staffRole.toLowerCase();
   if (sr === 'admin') return 'admin';
   if (sr.includes('advisor')) return 'service_advisor';
-  if (sr.includes('cashier') || sr.includes('accountant')) return 'cashier';
+  if (sr.includes('accountant') || sr.includes('accounts')) return 'accountant';
+  if (sr.includes('cashier')) return 'cashier';
   if (sr.includes('tech') || sr.includes('mechanic') || sr.includes('electrician') || sr.includes('painter')) return 'technician';
   return 'staff';
 }

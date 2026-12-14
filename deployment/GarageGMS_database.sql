@@ -601,5 +601,9 @@ ALTER TABLE roles ADD COLUMN IF NOT EXISTS `perm_leads` TINYINT(1) NOT NULL DEFA
 UPDATE roles SET perm_leads = perm_customer;
 ALTER TABLE roles ADD COLUMN IF NOT EXISTS `perm_edit_job_card` TINYINT(1) NOT NULL DEFAULT 1;
 UPDATE roles SET perm_edit_job_card = IF(perm_create_job_card OR perm_edit_estimate, 1, 0);
+-- Accountant login: Cars & Earnings, accounts, payments, expenses, vendors; read-only on job cards
+INSERT IGNORE INTO roles (role_name, perm_create_job_card, perm_delete_invoice, perm_view_accounts, perm_view_payments, perm_edit_estimate, perm_inventory, perm_customer, perm_reports, perm_settings, perm_attendance, perm_payroll, perm_expenses, perm_vendors, perm_leads, perm_edit_job_card)
+  VALUES ('accountant', 0, 0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0);
+INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('role_accountant_added', '1');
 
 SET FOREIGN_KEY_CHECKS = 1;

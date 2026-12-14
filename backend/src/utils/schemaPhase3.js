@@ -211,6 +211,23 @@ async function ensurePhase3Schema() {
       if (r.affectedRows) console.log(`Added a basic permission row for role '${role}' (edit it in Super Admin → Roles)`);
     }
   }
+  if (Object.keys(roleCols).length) await addAccountantRole();
+}
+
+// Accountant login: sees money and the Cars & Earnings report, cannot change job cards.
+// Added once; if the admin deletes or edits the role later it is left alone.
+const ACCOUNTANT_PERMS = ['perm_view_accounts', 'perm_view_payments', 'perm_reports', 'perm_expenses', 'perm_vendors'];
+async function addAccountantRole() {
+  const [[done]] = await db.query("SELECT 1 x FROM settings WHERE setting_key = 'role_accountant_added'");
+  if (done) return;
+  const perms = Object.keys(await columns('roles')).filter((c) => c.startsWith('perm_'));
+  if (!perms.length) return;
+  const [r] = await db.query(
+    `INSERT IGNORE INTO roles (role_name, ${perms.map((c) => '`' + c + '`').join(', ')}) VALUES ('accountant', ${perms.map(() => '?').join(', ')})`,
+    perms.map((c) => (ACCOUNTANT_PERMS.includes(c) ? 1 : 0))
+  );
+  if (r.affectedRows) console.log("Added the 'accountant' login role (Cars & Earnings, accounts, payments, expenses, vendors)");
+  await db.query("INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('role_accountant_added', '1')");
 }
 
 // Arrival and handover lists still on the first default list become the pre- and post-inspection

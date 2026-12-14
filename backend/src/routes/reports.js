@@ -8,6 +8,56 @@ router.use(auth);
 router.use(require('../middleware/roles').denyTechnician);
 router.use(require('../middleware/permissions').requirePerm('perm_reports'));
 
+// ───── GET /api/reports/cars-earnings?from=&to=[&format=xlsx] ─────
+// Cars in / out by type of work, billed, collected by payment mode, dues, day by day, car list.
+router.get('/cars-earnings', async (req, res) => {
+  try {
+    const ymd = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`))
+      && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+    for (const k of ['from', 'to']) {
+      if (req.query[k] && !ymd(String(req.query[k]))) return res.status(400).json({ error: `Bad ${k} date: use YYYY-MM-DD` });
+    }
+    const from = req.query.from ? String(req.query.from) : todayLocal();
+    const to = req.query.to ? String(req.query.to) : from;
+    if (to < from) return res.status(400).json({ error: 'The end date is before the start date' });
+    if ((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000 > 366) {
+      return res.status(400).json({ error: 'Pick a range of one year or less' });
+    }
+    const data = await require('../utils/carsEarnings').report(from, to);
+    if (req.query.format !== 'xlsx') return res.json(data);
+
+    const { createExcelResponse } = require('../utils/excel');
+    const s = data.summary;
+    createExcelResponse(res, `cars-earnings-${from}${to !== from ? `-to-${to}` : ''}.xlsx`, [
+      { sheetName: 'Summary', data: [
+        { Item: 'From', Value: from }, { Item: 'To', Value: to },
+        { Item: 'Cars received', Value: s.cars_in }, { Item: 'Cars delivered', Value: s.cars_out },
+        { Item: 'Bills made', Value: s.bills }, { Item: 'Billed (₹)', Value: s.billed }, { Item: 'Average bill (₹)', Value: s.avg_bill },
+        { Item: 'Collected from cars (₹)', Value: s.collected_cars }, { Item: 'Counter sales (₹)', Value: s.counter_sales },
+        { Item: 'Total collected (₹)', Value: s.collected }, { Item: 'Discounts given (₹)', Value: s.discounts },
+        { Item: 'Still due on these bills (₹)', Value: s.due },
+      ] },
+      { sheetName: 'By type of work', data: data.types.map((t) => ({
+        'Type of work': t.label, 'Cars received': t.cars_in, 'Cars delivered': t.cars_out, 'Billed (₹)': t.billed, 'Collected (₹)': t.collected,
+      })) },
+      { sheetName: 'By payment mode', data: data.modes.map((m) => ({
+        Mode: m.label, 'From cars (₹)': m.cars, 'Counter sales (₹)': m.counter, 'Total (₹)': m.total,
+      })) },
+      { sheetName: 'Day by day', data: data.days.map((d) => ({
+        Date: d.date, 'Cars received': d.cars_in, 'Cars delivered': d.cars_out, 'Billed (₹)': d.billed, 'Collected (₹)': d.collected,
+      })) },
+      { sheetName: 'Cars', data: data.cars.map((c) => ({
+        'Job / bill': c.ref, 'Vehicle no': c.reg_no, Car: c.car, Customer: c.customer, 'Type of work': c.types, Status: c.status,
+        Received: c.received, Delivered: c.delivered, 'Bill no': c.bill_no, 'Billed (₹)': c.billed,
+        'Paid in this period (₹)': c.paid_in_range, 'Still due (₹)': c.due, 'Job value (₹)': c.job_value,
+      })) },
+    ]);
+  } catch (err) {
+    console.error('GET /reports/cars-earnings error:', err);
+    res.status(500).json({ error: 'Could not make the report' });
+  }
+});
+
 // ───── GET /api/reports/daily?date= ─────
 router.get('/daily', async (req, res) => {
   try {

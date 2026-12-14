@@ -98,6 +98,14 @@ app.use('/uploads', (req, res) => res.status(404).end());
 // Routes
 app.use('/api', require('./utils/wakeJobs').wakeJobs);
 app.use('/api/auth', require('./routes/auth'));
+// Accountant login: read-only on workshop data (see middleware/roles.js)
+app.use([
+  '/api/job-cards', '/api/quick-job-cards', '/api/estimate-jobs', '/api/vehicle-checks', '/api/inspections',
+  '/api/customers', '/api/companies', '/api/vehicles', '/api/vehicle-master', '/api/service-catalog',
+  '/api/staff', '/api/staff-ledger', '/api/attendance', '/api/attendance-admin', '/api/salary', '/api/payroll',
+  '/api/leads', '/api/offers', '/api/advance-bookings', '/api/service-bookings', '/api/service-reminders',
+  '/api/warranties', '/api/parts', '/api/parts-sales', '/api/product-sales', '/api/settings', '/api/imports', '/api/automation',
+], require('./middleware/roles').readOnlyForAccountant);
 app.use('/api/dashboard', require('./routes/dashboard'));
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/job-cards', require('./routes/jobCards'));

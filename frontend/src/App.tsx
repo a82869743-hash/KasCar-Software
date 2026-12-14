@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { canOpen } from './utils/permissions';
+import { canOpen, accountantMayOpen, homeFor } from './utils/permissions';
 import ScrollToTop from './components/shared/ScrollToTop';
 import ToastContainer from './components/shared/Toast';
 import DemoBanner from './components/shared/DemoBanner';
@@ -22,6 +22,7 @@ import PartsSales from './pages/PartsSales';
 import CashLedger from './pages/CashLedger';
 import Accounts from './pages/Accounts';
 import DailyReport from './pages/DailyReport';
+import CarsEarnings from './pages/CarsEarnings';
 import Parts from './pages/Parts';
 import Exports from './pages/Exports';
 import PublicJobCardView from './pages/PublicJobCardView';
@@ -69,14 +70,21 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
       }
     }
 
-    // 2. Everyone but admin: no Super Admin, and only the pages their role allows
+    // 2. Everyone but admin: no Super Admin, and only the pages their role allows.
+    //    The accountant also only gets the money pages, and lands on Cars & Earnings.
     if (role !== 'admin') {
-      if (path === '/super-admin' || path.startsWith('/super-admin/')) {
-        return <Navigate to="/dashboard" replace />;
-      }
       const quick = new URLSearchParams(location.search).get('quick') === 'true';
-      if (!canOpen(user, quick ? `${path}?quick=true` : path)) {
-        return <Navigate to="/dashboard" replace />;
+      const blocked = path === '/super-admin' || path.startsWith('/super-admin/')
+        || (role === 'accountant' && !accountantMayOpen(path))
+        || !canOpen(user, quick ? `${path}?quick=true` : path);
+      if (blocked) {
+        const home = homeFor(user);
+        if (home && home !== path) return <Navigate to={home} replace />;
+        return (
+          <div className="min-h-screen flex items-center justify-center p-6 text-center text-sm text-slate-600">
+            Your login has no pages yet. Ask the admin to give your role access in Super Admin → Roles.
+          </div>
+        );
       }
     }
   }
@@ -145,6 +153,7 @@ export default function App() {
             <Route path="/cash-ledger" element={<CashLedger />} />
             <Route path="/accounts" element={<Accounts />} />
             <Route path="/daily-report" element={<DailyReport />} />
+            <Route path="/cars-earnings" element={<CarsEarnings />} />
             <Route path="/parts-sales" element={<PartsSales />} />
             <Route path="/parts" element={<Parts />} />
             <Route path="/exports" element={<Exports />} />

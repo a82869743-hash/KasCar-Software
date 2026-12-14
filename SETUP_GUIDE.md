@@ -19,7 +19,7 @@ To make these files again after a change, run `bash scripts/pack.sh` in the sour
 
 Change it right after the first login. Passwords must be at least 6 characters. After 10 wrong passwords, that login is blocked for 15 minutes from that device.
 
-Every login role needs its permissions set in Super Admin → Roles. A role with no permissions row gets no access. On the Staff screen, pick the **Login role** for each login; if you leave it, it is guessed from the job title (cashier, advisor, technician, otherwise **staff**, which starts with job cards, customers and leads only). "Edit Job Cards" controls changing a job's details and services and deleting it; without it (cashier by default) the job card is view-only, but payments, invoices and delivery still work.
+Every login role needs its permissions set in Super Admin → Roles. A role with no permissions row gets no access. On the Staff screen, pick the **Login role** for each login; if you leave it, it is guessed from the job title (accountant, cashier, advisor, technician, otherwise **staff**, which starts with job cards, customers and leads only). "Edit Job Cards" controls changing a job's details and services and deleting it; without it (cashier by default) the job card is view-only, but payments, invoices and delivery still work.
 
 ## Step 1: Database (cPanel → MySQL Databases)
 1. Create a new database and a user, then give the user ALL PRIVILEGES on it.
@@ -125,6 +125,16 @@ Exports (needs **Access Performance Reports**) now also has **Expenses**, **Payr
 10. **Staying signed in:** a login lasts 3 hours from the last use. While someone keeps working it renews by itself, up to 12 hours after signing in. 5 minutes before an idle sign-out a warning shows; clicking anywhere keeps them in.
 11. **Backups:** once a day the software saves a full database backup in `backend/backups` (the last 14 are kept). These stay on the same server, so also download one each week (Exports → **SQL backup**) and turn on cPanel's own backups (cPanel → Backup or JetBackup) if your host offers them. To restore: `node restore_backup.js <file> --yes` in the backend folder.
 12. **Video size:** the walk-around video can be up to 80 MB (about 1 minute on most phones). If uploads fail on your host with "too big", ask the host to allow uploads of at least 100 MB (Apache `LimitRequestBody`, or ModSecurity's request body limit), or record shorter videos.
+
+## Step 4f: Cars & Earnings and the accountant login
+1. **Cars & Earnings** (Finance menu, needs **Access Performance Reports**) shows, for today, yesterday, this week, this month, last month or any dates you pick:
+   - cars received and cars delivered, bills made, billed, collected (cash, UPI, card, bank transfer) and what is still due on those bills;
+   - the same split by type of work: Wash, Detailing, PPF, Ceramic / coating, Denting & painting, Mechanical & service;
+   - for a range, the money collected each day; and the list of every car, with its bill, what was paid in the period and what is still due.
+   **Excel** downloads all of it (5 sheets) and **Print** prints the page. The money follows the same rules as Accounts → Turnover, so the two always agree.
+2. **How a car's type of work is found:** from each service line. A wash or detailing package from Super Admin → Wash & Detailing Prices uses its package type. Otherwise the name decides: PPF, paint protection → PPF; ceramic, graphene, coating → coating; detailing, polish, wax, interior → detailing; wash, foam, vacuum → wash; dent, paint, scratch → denting; service, oil, brake, battery, tyre, AC → mechanical. Lines that say nothing (a part, a wiper blade) follow the job's type. A job with two types of work (wash + polish) counts as a car under both, and its money is split by the price of each line. A job with no services yet shows as **Other / not set**. Name your services and packages clearly and the report sorts itself.
+3. **Accountant login:** a new role **accountant** is added by itself. On the Staff page give the person a login and pick **accountant** as the Login role (a job title with "Accountant" or "Accounts" picks it by itself). The accountant opens straight onto Cars & Earnings and only sees the money pages: Cars & Earnings, Daily Report, Accounts, Cash Ledger, Payments, Client Billing, Expenses, Vendors and Exports. They can record payments, expenses and vendor bills, and open a job's printed view from the car list, but they cannot create, change or bill job cards, or change customers, staff, stock or settings. You can narrow what they see in Super Admin → Roles (for example, take away Expenses); the job card lock stays.
+4. The cashier role is unchanged. Give it **Access Performance Reports** in Super Admin → Roles if the cashier should also see Cars & Earnings and the Daily Report.
 
 ## Step 5: Your details, prices and printed terms (no rebuild needed)
 Everything here is typed into the app as admin. It shows on printed job cards, estimates and invoices, the sidebar, the login page and WhatsApp / SMS messages as soon as you save. Open pages pick it up after a refresh.

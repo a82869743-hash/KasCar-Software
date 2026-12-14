@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../context/AuthContext';
 
 import { BRAND } from '../../config/brand';
-import { can, canOpen } from '../../utils/permissions';
+import { can, canOpen, accountantMayOpen } from '../../utils/permissions';
 const navSections = [
   {
     label: 'Operations',
@@ -39,6 +39,7 @@ const navSections = [
       { path: '/expenses', icon: 'trending_down', label: 'Expenses' },
       { path: '/vendors', icon: 'local_shipping', label: 'Vendors' },
       { path: '/accounts', icon: 'account_balance', label: 'Accounts' },
+      { path: '/cars-earnings', icon: 'directions_car', label: 'Cars & Earnings' },
       { path: '/daily-report', icon: 'assessment', label: 'Daily Report' },
       { path: '/customer-payments', icon: 'payments', label: 'Payments' },
       { path: '/client-billing', icon: 'request_quote', label: 'Client Billing' },
@@ -165,6 +166,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                 return item.path === '/dashboard' || (item.path === '/attendance' && canOpen(user, item.path));
               }
               if (role !== 'admin' && item.path === '/super-admin') return false;
+              if (role === 'accountant' && !accountantMayOpen(item.path)) return false;
               return canOpen(user, item.path);
             });
             return { ...section, items };

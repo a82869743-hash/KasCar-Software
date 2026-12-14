@@ -13,6 +13,7 @@ const PAGE_PERMS: [string, PermKey][] = [
   ['/accounts', 'perm_view_accounts'],
   ['/cash-ledger', 'perm_view_accounts'],
   ['/daily-report', 'perm_reports'],
+  ['/cars-earnings', 'perm_reports'],
   ['/exports', 'perm_reports'],
   ['/customer-payments', 'perm_view_payments'],
   ['/client-billing', 'perm_view_payments'],
@@ -47,4 +48,18 @@ export function pagePerm(path: string): PermKey | null {
 export function canOpen(user: Parameters<typeof can>[0], path: string): boolean {
   const key = pagePerm(path);
   return key ? can(user, key) : true;
+}
+
+/** The accountant login sees only money pages; anything else sends it to the first of these it may open. */
+const ACCOUNTANT_HOMES = ['/cars-earnings', '/daily-report', '/accounts', '/customer-payments', '/cash-ledger',
+  '/client-billing', '/expenses', '/vendors', '/exports'];
+export function accountantMayOpen(path: string): boolean {
+  return path.startsWith('/print/') || path.startsWith('/invoice/')
+    || ACCOUNTANT_HOMES.some((p) => path === p || path.startsWith(p + '/'));
+}
+
+/** Where a role lands after login and when it opens a page it may not see; null = no page at all. */
+export function homeFor(user: Parameters<typeof can>[0]): string | null {
+  if (user?.role !== 'accountant') return '/dashboard';
+  return ACCOUNTANT_HOMES.find((p) => canOpen(user, p)) || null;
 }
