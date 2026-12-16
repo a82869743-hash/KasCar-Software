@@ -2618,7 +2618,7 @@ const mediaStorage = multer.diskStorage({
 });
 const uploadMedia = multer({
   storage: mediaStorage,
-  limits: { fileSize: 80 * 1024 * 1024 }, // 80 MB max (walk-around videos); photos are shrunk on the phone first
+  limits: { fileSize: 30 * 1024 * 1024 }, // 30 MB max: videos are recorded at 720p (~5 MB a minute), photos are shrunk on the phone first
   fileFilter: (_req, file, cb) => {
     if (MEDIA_EXTENSIONS[file.mimetype]) {
       cb(null, true);
@@ -2647,7 +2647,7 @@ router.get('/:id/media', async (req, res) => {
 router.post('/:id/media', (req, res, next) => {
   uploadMedia.single('media')(req, res, (err) => {
     if (err && err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(413).json({ error: 'This file is bigger than 80 MB. Record a shorter video (about 1 minute) and try again.' });
+      return res.status(413).json({ error: 'This file is bigger than 30 MB. Record a shorter video (1 to 2 minutes) and try again.' });
     }
     if (err) {
       console.error('Multer error:', err);
@@ -2721,7 +2721,7 @@ router.delete('/:id/media/:mediaId', requirePerm('perm_edit_job_card'), async (r
 
     // Delete from disk
     const fullPath = path.join(__dirname, '../..', rows[0].file_path);
-    if (fs.existsSync(fullPath)) {
+    if (fullPath.startsWith(path.join(__dirname, '../../uploads/media')) && fs.existsSync(fullPath)) {
       fs.unlinkSync(fullPath);
     }
 

@@ -12,7 +12,17 @@ import { apiError } from '../utils/apiError';
 type Stage = 'arrival' | 'job_open' | 'job_close' | 'handover';
 interface Answer { item_id: number; group: string; label: string; answer: string | null; note: string | null }
 interface Template { id: number; stage: string; group_name: string | null; label: string }
-interface Shot { id: number; media_type: 'image' | 'video'; stage: string; slot: string; file_path: string }
+interface Shot { id: number; media_type: 'image' | 'video'; stage: string; slot: string; file_path: string; removed_at?: string | null }
+
+/** Shown in place of a video deleted after the keep period (backend utils/mediaCleanup.js). */
+function RemovedVideo({ small }: { small?: boolean }) {
+  return (
+    <span className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-surface-hover text-on-surface-muted text-center px-1" title="Videos are deleted some days after delivery to save space">
+      <span className={`material-symbols-outlined ${small ? 'text-[18px]' : 'text-[24px]'}`}>videocam_off</span>
+      {!small && <span className="text-[10px] font-semibold leading-tight">Video removed after delivery</span>}
+    </span>
+  );
+}
 interface Belonging { id: number; item: string; qty: number; note: string | null; is_returned: number }
 interface Checklist {
   answers: Answer[]; note: string | null; complete: boolean; completed_at: string | null;
@@ -288,7 +298,7 @@ function VideoRecorder({ onDone, onClose }: { onDone: (file: File) => void; onCl
   const start = () => {
     if (!streamRef.current || !type) return;
     chunks.current = [];
-    const rec = new MediaRecorder(streamRef.current, { mimeType: type.mime, videoBitsPerSecond: 1_500_000 });
+    const rec = new MediaRecorder(streamRef.current, { mimeType: type.mime, videoBitsPerSecond: 700_000, audioBitsPerSecond: 64_000 });
     rec.ondataavailable = (e) => { if (e.data.size) chunks.current.push(e.data); };
     rec.onstop = () => {
       const blob = new Blob(chunks.current, { type: type.fileType });
@@ -348,7 +358,7 @@ function ShotTile({ label, shot, video, busy, onPick, onRecord, compare, optiona
       <div className={`grid ${compare !== undefined ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5`}>
         {compare !== undefined && (
           <div className="relative aspect-[4/3] rounded-lg overflow-hidden bg-surface-hover border border-black/5">
-            {compare
+            {compare?.removed_at ? <RemovedVideo /> : compare
               ? compare.media_type === 'video'
                 ? <video src={uploadUrl(compare.file_path)} muted playsInline preload="metadata" className="w-full h-full object-cover opacity-90" />
                 : <img src={uploadUrl(compare.file_path)} alt="" className="w-full h-full object-cover opacity-90" />
@@ -357,7 +367,7 @@ function ShotTile({ label, shot, video, busy, onPick, onRecord, compare, optiona
           </div>
         )}
         <div className="relative aspect-[4/3] rounded-lg overflow-hidden bg-surface-hover border border-dashed border-black/15 dark:border-white/20">
-          {shot ? (
+          {shot?.removed_at ? <RemovedVideo /> : shot ? (
             <a href={uploadUrl(shot.file_path)} target="_blank" rel="noreferrer" className="block w-full h-full">
               {video || shot.media_type === 'video'
                 ? <video src={uploadUrl(shot.file_path)} muted playsInline preload="metadata" className="w-full h-full object-cover" />
@@ -500,12 +510,12 @@ function ItemMedia({ jobId, itemId, stage, files, onChanged }: {
       <input ref={inputRef} type="file" multiple capture="environment" className="hidden" onChange={(e) => upload(e.target.files)} />
       {files.map((f) => (
         <div key={f.id} className="relative w-14 h-14 rounded-md overflow-hidden border border-black/10 dark:border-white/15 bg-surface-hover">
-          <a href={uploadUrl(f.file_path)} target="_blank" rel="noreferrer" className="block w-full h-full">
+          {f.removed_at ? <RemovedVideo small /> : <a href={uploadUrl(f.file_path)} target="_blank" rel="noreferrer" className="block w-full h-full">
             {f.media_type === 'video'
               ? <video src={uploadUrl(f.file_path)} muted playsInline preload="metadata" className="w-full h-full object-cover" />
               : <img src={uploadUrl(f.file_path)} alt="" className="w-full h-full object-cover" />}
             {f.media_type === 'video' && <span className="material-symbols-outlined absolute inset-0 m-auto w-fit h-fit text-white text-[20px] drop-shadow pointer-events-none">play_circle</span>}
-          </a>
+          </a>}
           {!staff && (
             <button type="button" onClick={() => remove(f)} aria-label="Delete file"
               className="absolute top-0 right-0 bg-black/60 text-white rounded-bl-md leading-none p-0.5">

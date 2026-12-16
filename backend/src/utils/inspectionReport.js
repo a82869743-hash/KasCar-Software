@@ -13,7 +13,8 @@ const vc = require('./vehicleChecks');
 const EVENT = { pre: 'inspection_pre', post: 'inspection_post' };
 const TITLE = { pre: 'Pre-inspection report', post: 'Post-inspection report' };
 
-const fileOut = (m) => (m ? { url: m.file_path, type: m.media_type } : null);
+// A video removed after the keep period (see mediaCleanup.js) is left out
+const fileOut = (m) => (m && !m.removed_at ? { url: m.file_path, type: m.media_type } : null);
 
 /** What the customer sees for one report, or null when the job is not found. */
 async function buildReport(jobId, which) {
@@ -43,7 +44,7 @@ async function buildReport(jobId, which) {
     label: a.label,
     answer: a.answer,
     note: a.note,
-    media: (media[String(a.item_id)] || []).map(fileOut),
+    media: (media[String(a.item_id)] || []).map(fileOut).filter(Boolean),
   }));
   const shots = (s) => Object.fromEntries(vc.SLOTS.map((sl) => [sl, fileOut(s[sl])]));
   return {

@@ -9,6 +9,7 @@ function runDueJobs() {
   require('./stockAlerts').sendLowStockAlert().catch(quiet('stock alert'));
   require('./leadAlerts').sendLeadAlert().catch(quiet('lead alert'));
   require('./autoBackup').dailyBackup().catch(quiet('daily backup'));
+  require('./mediaCleanup').removeOldVideos().catch(quiet('video cleanup'));
 }
 
 function wakeJobs(req, res, next) {

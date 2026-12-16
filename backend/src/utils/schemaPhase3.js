@@ -189,6 +189,9 @@ async function ensurePhase3Schema() {
     await db.query("INSERT IGNORE INTO settings (setting_key, setting_value) VALUES ('att_rules_v2', '1')");
   }
 
+  // Videos are deleted some days after delivery to save disk; the row stays, marked removed
+  if (Object.keys(await columns('job_card_media')).length) await addColumns('job_card_media', [['removed_at', 'DATETIME NULL']]);
+
   // Approval for invoicing: an admin, manager or accountant checks the post-inspection, then the job can be billed
   await addColumns('job_cards', [
     ['invoice_approved_at', 'DATETIME NULL'],

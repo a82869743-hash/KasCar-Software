@@ -202,5 +202,9 @@ app.listen(PORT, () => {
   const backupNow = () => require('./utils/autoBackup').dailyBackup().catch((e) => console.error('[backup]', e.message));
   setTimeout(backupNow, 2 * 60 * 1000).unref();
   setInterval(backupNow, 60 * 60 * 1000).unref();
+  // Delete videos of cars delivered more than chk_video_keep_days ago (checked hourly)
+  const videoCleanup = () => require('./utils/mediaCleanup').removeOldVideos().catch((e) => console.error('[media cleanup]', e.message));
+  setTimeout(videoCleanup, 3 * 60 * 1000).unref();
+  setInterval(videoCleanup, 60 * 60 * 1000).unref();
 });
 // Nodemon trigger comment

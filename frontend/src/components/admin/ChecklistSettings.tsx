@@ -66,7 +66,7 @@ export default function ChecklistSettings() {
   };
   const copyArrival = () => setLists((prev) => (prev ? { ...prev, handover: prev.arrival.map((i) => ({ label: i.label, group_name: i.group_name })) } : prev));
 
-  const saveRule = async (key: string, on: boolean) => {
+  const saveRule = async (key: string, on: boolean | string) => {
     try {
       const r = await api.put('/vehicle-checks/settings', { [key]: on });
       setRules(r.data.settings);
@@ -91,6 +91,19 @@ export default function ChecklistSettings() {
               </span>
             </label>
           ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-black/5 dark:border-white/10 p-3">
+          <span className="material-symbols-outlined text-on-surface-variant">auto_delete</span>
+          <span className="flex-1 min-w-[200px]">
+            <span className="block text-sm font-bold text-on-surface">Delete videos after the car leaves</span>
+            <span className="block text-xs text-on-surface-variant">Videos fill the server disk. They are deleted this many days after the car is delivered or billed; photos, checklists and reports are kept. 0 = keep for ever.</span>
+          </span>
+          <label className="flex items-center gap-2 text-sm">
+            <input key={rules.chk_video_keep_days} type="number" min={0} max={3650} defaultValue={rules.chk_video_keep_days ?? '60'} aria-label="Days to keep videos"
+              className="w-20 rounded-lg border border-black/10 dark:border-white/15 bg-transparent px-2 py-1 text-right"
+              onBlur={(e) => { if (e.target.value !== rules.chk_video_keep_days) saveRule('chk_video_keep_days', e.target.value); }} />
+            days
+          </label>
         </div>
       </div>
 

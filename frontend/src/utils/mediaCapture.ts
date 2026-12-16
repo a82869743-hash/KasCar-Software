@@ -1,10 +1,11 @@
 // Photo and video helpers for the vehicle checks.
-// Photos are shrunk on the phone before upload (a 12 MP photo becomes ~300 KB).
+// Photos are shrunk on the phone before upload (a 12 MP photo becomes ~150 KB).
+// Videos are recorded at 720p and about 700 kbps (~5 MB a minute) to save server disk.
 
-export const MAX_VIDEO_MB = 80;
+export const MAX_VIDEO_MB = 25;
 
 /** Shrink a photo to at most `maxSide` px on the long side, as JPEG. Falls back to the original file. */
-export async function compressImage(file: File, maxSide = 1600, quality = 0.8): Promise<File> {
+export async function compressImage(file: File, maxSide = 1280, quality = 0.7): Promise<File> {
   if (!file.type.startsWith('image/') || file.type === 'image/gif') return file;
   try {
     const bitmap = await createImageBitmap(file);

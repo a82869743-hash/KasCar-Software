@@ -68,7 +68,7 @@ router.get('/job-card/:token', async (req, res) => {
     let media = [];
     try {
       const [mediaRows] = await db.query(
-        `SELECT file_path, stage, caption, slot, media_type FROM job_card_media WHERE job_card_id = ? ORDER BY stage, id`,
+        `SELECT file_path, stage, caption, slot, media_type FROM job_card_media WHERE job_card_id = ? AND removed_at IS NULL ORDER BY stage, id`,
         [job.id]
       );
       media = mediaRows.map(m => ({

@@ -6,6 +6,7 @@ import AnimatedPage from '../components/shared/AnimatedPage';
 import { showToast } from '../components/shared/Toast';
 import VehicleSpecFields from '../components/shared/VehicleSpecFields';
 import { formatCurrency, getLocalDateString } from '../utils/format';
+import { compressImage } from '../utils/mediaCapture';
 
 
 interface StaffMember { id: number; full_name: string; }
@@ -1139,7 +1140,7 @@ export default function JobCardNew() {
       if (carImages.length > 0) {
         for (const file of carImages) {
           const formData = new FormData();
-          formData.append('media', file);
+          formData.append('media', file.type.startsWith('image/') ? await compressImage(file) : file);
           formData.append('stage', 'before');
           try {
             await api.post(`/job-cards/${jobId}/media`, formData, {

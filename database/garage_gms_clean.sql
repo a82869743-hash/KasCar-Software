@@ -525,6 +525,8 @@ ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `belongings_confirmed_at` DATET
 ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `belongings_confirmed_via` VARCHAR(20) NULL;
 ALTER TABLE `job_cards` ADD COLUMN IF NOT EXISTS `car_size` VARCHAR(20) NULL;
 ALTER TABLE `job_card_media` ADD COLUMN IF NOT EXISTS `slot` VARCHAR(20) NULL;
+-- Videos are deleted some days after delivery (setting chk_video_keep_days); the row stays, marked removed
+ALTER TABLE `job_card_media` ADD COLUMN IF NOT EXISTS `removed_at` DATETIME NULL;
 -- The customer approves each inspection report (on the WhatsApp link, or marked at the counter)
 ALTER TABLE job_checklists ADD COLUMN IF NOT EXISTS `customer_approved_at` DATETIME NULL;
 ALTER TABLE job_checklists ADD COLUMN IF NOT EXISTS `customer_approved_via` VARCHAR(20) NULL;

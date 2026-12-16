@@ -40,6 +40,7 @@ const DEFAULTS = {
   chk_require_video: 'true',
   chk_require_after_photos: 'true', // post-inspection needs the 4 after-service photos
   chk_require_invoice_approval: 'true', // admin / manager / accountant approves the post-inspection before any bill
+  chk_video_keep_days: '60', // videos are deleted this many days after the car is delivered / billed (0 = keep)
   chk_require_post_approval: 'false', // customer must approve the post-inspection report before Delivered / invoice
   // Inventory
   inv_alert_enabled: 'false', // daily WhatsApp list of low-stock parts

@@ -31,6 +31,11 @@ router.put('/settings', requirePerm('perm_settings'), async (req, res) => {
   try {
     const patch = {};
     for (const [k, v] of Object.entries(req.body || {})) patch[k] = v === true ? 'true' : v === false ? 'false' : v;
+    if ('chk_video_keep_days' in patch) {
+      const d = Number(patch.chk_video_keep_days);
+      if (!Number.isInteger(d) || d < 0 || d > 3650) return res.status(400).json({ error: 'Keep videos for 0 to 3650 days (0 = keep for ever)' });
+      patch.chk_video_keep_days = String(d);
+    }
     await saveSettings(patch, req.user.id, 'chk_');
     res.json({ settings: await getSettings('chk_') });
   } catch (err) { sendErr(res, err, 'PUT /vehicle-checks/settings'); }

@@ -4,6 +4,7 @@ import api from '../api/axios';
 import { showToast } from './shared/Toast';
 import { uploadUrl } from '../utils/serverUrl';
 import { apiError } from '../utils/apiError';
+import { compressImage, MAX_VIDEO_MB, fileSizeMb } from '../utils/mediaCapture';
 
 interface MediaItem {
   id: number;
@@ -16,6 +17,7 @@ interface MediaItem {
   file_size: number | null;
   caption: string | null;
   created_at: string;
+  removed_at?: string | null; // video deleted after the keep period
 }
 
 interface Props {
@@ -61,7 +63,13 @@ export default function JobCardMediaSection({ jobCardId }: Props) {
     let lastError = '';
 
     for (let i = 0; i < files.length; i++) {
-      const file = files[i];
+      const raw = files[i];
+      if (raw.type.startsWith('video/') && raw.size > MAX_VIDEO_MB * 1024 * 1024) {
+        lastError = `${raw.name} is ${fileSizeMb(raw.size)} MB. Keep videos under ${MAX_VIDEO_MB} MB (record a shorter clip).`;
+        continue;
+      }
+      // Photos are shrunk before upload to save server space
+      const file = raw.type.startsWith('image/') ? await compressImage(raw) : raw;
       const formData = new FormData();
       formData.append('media', file);
       formData.append('stage', uploadStage);
@@ -203,9 +211,14 @@ export default function JobCardMediaSection({ jobCardId }: Props) {
                     exit={{ opacity: 0, scale: 0.95 }}
                     transition={{ delay: idx * 0.03 }}
                     className="group relative rounded-xl overflow-hidden bg-gray-100 aspect-square cursor-pointer shadow-sm hover:shadow-md transition-all"
-                    onClick={() => setLightboxItem(item)}
+                    onClick={() => { if (!item.removed_at) setLightboxItem(item); }}
                   >
-                    {item.media_type === 'image' ? (
+                    {item.removed_at ? (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-1 bg-gray-200 text-gray-500 text-center px-2" title="Videos are deleted some days after delivery to save space">
+                        <span className="material-symbols-outlined text-3xl">videocam_off</span>
+                        <span className="text-[10px] font-semibold">Video removed after delivery</span>
+                      </div>
+                    ) : item.media_type === 'image' ? (
                       <img
                         src={getThumbUrl(item)}
                         alt={item.caption || item.file_name}

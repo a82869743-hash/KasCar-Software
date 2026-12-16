@@ -104,7 +104,7 @@ async function jobCheckStatus(jobId, conn = db) {
   const s = await getSettings('chk_');
   const [lists] = await conn.query('SELECT * FROM job_checklists WHERE job_card_id = ?', [jobId]);
   const [media] = await conn.query(
-    "SELECT id, media_type, stage, slot, file_path, created_at FROM job_card_media WHERE job_card_id = ? AND slot IS NOT NULL ORDER BY id",
+    "SELECT id, media_type, stage, slot, file_path, created_at, removed_at FROM job_card_media WHERE job_card_id = ? AND slot IS NOT NULL ORDER BY id",
     [jobId]
   );
   const [belongings] = await conn.query('SELECT * FROM job_belongings WHERE job_card_id = ? ORDER BY id', [jobId]);

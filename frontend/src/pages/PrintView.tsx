@@ -64,6 +64,8 @@ interface PrintJob {
 
 interface MediaItem {
   id: number;
+  media_type?: 'image' | 'video';
+  removed_at?: string | null;
   file_path: string;
   stage: string;
   caption: string | null;
@@ -205,7 +207,8 @@ export default function PrintView() {
         if (printType === 'job_card_share' || printType === 'full_job_card') {
           try {
             const mediaRes = await api.get(`/job-cards/${id}/media`);
-            setMediaItems(mediaRes.data.data || []);
+            // Print photos only (videos cannot print; old ones are removed after delivery)
+            setMediaItems(((mediaRes.data.data || []) as MediaItem[]).filter((m) => m.media_type !== 'video' && !m.removed_at));
           } catch {
             setMediaItems([]);
           }
